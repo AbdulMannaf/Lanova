@@ -1,0 +1,254 @@
+# Lanova REST API Contract (v1)
+
+**Canonical contract for every Lanova backend** (Go on Windows/Linux, Kotlin/Ktor on Android,
+and any future platform). The frontend client is `web/indigo/src/services/api/ApiServices.ts`;
+the TypeScript models are in `web/indigo/src/types/index.ts`. Change all three together.
+
+## General
+
+- Base URL: `<page origin>/api`, e.g. `http://192.168.1.5:7468/api`. The web UI derives it from the URL it was opened with (`VITE_API_BASE_URL` only overrides this in development).
+- JSON bodies, camelCase keys, ISO-8601 UTC timestamps, sizes in bytes.
+- The top-level folder id is the string `root`. Item ids are opaque; on real hosts they encode volume + path, so a move or rename may return a new id (ADR-11). Clients refetch after mutations and never derive meaning from ids. (The mock service keeps ids stable, which is also valid.)
+- Cookies are sent (`credentials: 'include'`); backends must enforce authentication and per-device access on every route.
+- `204` responses have no body.
+- Errors: JSON `{ message, details?: string[] }` with status `400` (invalid), `401`/`403` (forbidden), `404` (not found), `409` (conflict). Move/copy conflicts return `409 { conflicts: MoveConflict[] }`.
+
+## Authentication and access control (implemented by the desktop and Android hosts)
+
+| Method | Path | Body → response |
+|---|---|---|
+| POST | `/auth/login` | `{ username, password }` → `200 { user: AuthUser, csrfToken }`; `401 { code: "invalid_credentials" }`; `429 { code: "locked", retryAfterSeconds }` |
+| POST | `/auth/logout` | → `204` (revokes the session) |
+| GET | `/auth/me` | → `200 { user: AuthUser, csrfToken }` or `401` |
+| PATCH | `/auth/me` | `{ displayName }` → `200 { user, csrfToken }`; `400 invalid_displayName` (max 80 characters) |
+| POST | `/auth/password` | `{ currentPassword, newPassword }` → `204` (other sessions are signed out; this one stays); `400 wrong_password` (counts toward the sign-in lockout) · `400 weak_password` (empty) · `429 locked` |
+
+- `AuthUser = { id, username, displayName, initials, roles: { id, name }[], permissions: string[], accessLevel: AccessLevel, isRoot }`
+- **Session:** login sets the `lanova_session` cookie (HttpOnly, SameSite=Strict). It expires after 7 days without use, and logout or an administrator can revoke it. CLI and API clients may send `Authorization: Bearer <token>` instead.
+- **CSRF:** every mutating request (POST, PUT, PATCH, DELETE) authenticated by cookie must send the header `X-Lanova-CSRF: <csrfToken>`, or it gets `403 { code: "csrf" }`.
+- **Authentication required:** every `/api` route except `/health` and `/auth/login` requires a session, or it gets `401 { code: "unauthenticated" }`.
+- **Permission ids** (stable; UIs show translated names): `files.browse`, `files.read`, `files.download`, `files.upload`, `files.create`, `files.rename`, `files.copy`, `files.move`, `files.trash`, `files.deletePermanent`, `files.restore`, `files.archive`, `files.extract`, `files.star`, `devices.manage`, `activity.viewAll`.
+  - A missing permission gets `403 { code: "forbidden", permission }`.
+  - A path outside the user's allowed folders gets `403 { code: "outside_scope" }`. It is checked after resolving symbolic links and junctions.
+- **Media and downloads:** `GET /files/:id/content`, `/files/:id/thumbnail` and `/files/download` are authorized by the session cookie alone, because `<img>`, `<video>` and download links cannot send headers. GET requests never need the CSRF header.
+  - `/thumbnail` currently returns the original image.
+  - HTML, SVG and XML content is served with `Content-Security-Policy: sandbox`, so files from disk can never run script in Lanova's origin.
+- **`429 locked`** also sends a `Retry-After` header. **`403 forbidden`** includes `permission`.
+- **Error body:** `{ message, code?, details? }`. `code` is stable, so UIs translate it; `message` is an English fallback.
+
+## Server (implemented by the desktop and Android hosts)
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/health` | `{ status: "ok", version }` (no auth) |
+| GET | `/server` | `ServerInfo` (`addresses[].kind` is `localhost` or `ipv4`; `currentUser` is filled once auth lands) |
+
+Requests from outside loopback/private/link-local ranges get `403`; an unknown `Host` header gets `421`.
+
+**`ServerInfo.webThemes`** lists the web interface themes the host packages: `{ available: string[], default: string }`.
+- `available` holds theme ids (`web/<theme>/` folder names), the host default first, then alphabetical. `default` is the theme the host operator chose (fallback `aurora`, then `indigo`).
+- A browser chooses its own theme with the cookie `lanova_theme=<id>` (`Path=/`, `SameSite=Strict`, not HttpOnly; the web interface's Settings page sets it). The server serves that theme for page loads when it is packaged, otherwise the default. Page responses carry `Vary: Cookie`. Removing the cookie follows the host default again.
+- Changing either takes effect on the next page load; the API itself is identical for every theme.
+
+**`ServerInfo.client`** tells the UI whether the browser runs on the host itself: `{ ip: string, isHost: boolean }`.
+- The server computes it from the TCP peer address of the request, never from headers the client could forge.
+- `isHost` is `true` when that address is:
+  - a loopback address (`127.0.0.0/8`, `::1`), or
+  - any address assigned to any of the host's network interfaces, IPv4 or IPv6, including interfaces the server doesn't listen on. This covers opening the UI through the host's own LAN IP, and machines with several network adapters.
+- IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) are normalised first.
+- **UI labels:** the web UI shows the localhost address as **"This Device"** when `isHost` is true, and as **"Host Device" (only works on the host)** when it is false.
+
+## Files and folders (implemented by the desktop host on the real filesystem and by the Android host on its volumes)
+
+- **Ids:** `p<base64url(absolute path)>` for files and folders, and `t<n>` for items in the trash. The virtual folder `root` lists the user's top-level locations: every drive for users with all-drive access, otherwise their allowed folders.
+- **Android ids:** `p<base64url("volumeId:relative/path")>` (opaque like the desktop ids). Other apps' data (`Android/data`, `Android/obb`) is never listed or served (`403 protected`).
+- **Folder counts:** folders have no `itemCount` yet; it is computed in a later stage.
+- **Transfers:** `POST /files/move`, `/files/copy`, `/files/delete` and `DELETE /trash` still run synchronously (older clients). The web interface runs these operations, and archive extraction and compression, as background tasks with progress: see "Background tasks".
+- **Shares:** `GET /shares` and `/files/shared` return `[]`, and creating a share returns `501 not_implemented`.
+- **Error codes:** `invalid_name`, `exists` (409), `invalid_move`, `read_only`, `outside_scope`, `os_denied` (the OS refused access), `trash_unavailable`, `too_large` (413), `not_found`, `conflict` (409 with `conflicts`).
+
+
+| Method | Path | Body / query → response |
+|---|---|---|
+| GET | `/folders/:id/children` | → `FileItem[]` |
+| GET | `/folders/:id/path` | → `FileItem[]` ancestors, root → folder |
+| GET | `/folders/tree` | → `FileItem[]` (folders) |
+| POST | `/folders` | `{ name, parentId }` → `FileItem` |
+| GET | `/files/:id` | → `FileItem` |
+| GET | `/files/:id/content` | raw bytes (preview) |
+| GET | `/files/:id/thumbnail` | image |
+| PATCH | `/files/:id` | `{ name }` |
+| POST | `/files/delete` | `{ ids, permanent }` |
+| POST | `/files/validate-move` | `{ itemIds, destinationFolderId, mode: 'move'\|'copy' }` → `MoveValidation` |
+| POST | `/files/move` | `{ itemIds, destinationFolderId, resolution? }` (atomic) |
+| POST | `/files/copy` | `{ itemIds, destinationFolderId, resolution? }` → `FileItem[]` |
+| POST | `/files/:id/duplicate` | → `FileItem` |
+| POST | `/files/star` | `{ ids, starred }` |
+| POST | `/files/upload` | multipart: `parentId`, `files` (filename = relative path for folder uploads) → `FileItem[]` |
+| GET | `/files/download?ids=a,b` | file stream, or zip for several items/folders |
+| GET | `/search?q=&folderId=&global=&kinds=&date=&limit=` | → `FileItem[]` |
+| GET | `/files/recent?limit=` · `/files/starred` · `/files/shared` | → `FileItem[]` |
+
+`resolution` is `'replace' | 'keepBoth'`.
+
+## File type and editing (desktop and Android hosts)
+
+**`GET /files/{id}/type`** (`files.browse`) returns `FileTypeInfo` `{ mimeType, detectedExtension, extensionMatches, editable, text }`.
+- The type comes from the file's first 4096 bytes, never from its extension. The extension is only compared with it.
+- The signature table is the same on both hosts: `desktop/internal/files/sniff.go` and `android/.../files/FileSniffer.kt`. It covers images, ISO media (MP4/MOV/HEIC/AVIF/3GP/M4A), PDF, ZIP and its containers (docx, xlsx, epub, apk…), archives, audio/video, SQLite, executables and fonts.
+- Text is valid UTF-8 (a BOM is allowed) without NUL bytes, or UTF-16 with a BOM. It is reported as `text/plain`, `image/svg+xml` or `text/html`.
+- `extensionMatches` is `false` in two cases: a known binary signature whose extensions don't include the file's extension, or text named like a binary format (`.png`, `.pdf`, …). Unknown binary data always matches.
+- `detectedExtension` is the extension to suggest, or `null`.
+- `editable` = text, at most 5 MiB, the user has `files.upload`, and the file can be modified.
+
+**`PUT /files/{id}/content`** (`files.upload`) has a raw body, which becomes the new file content (at most 5 MiB, otherwise 413 `too_large`).
+- Optional header `X-Lanova-Base-Modified: <modifiedAt the client loaded>`. If the file changed since (compared to the second), the response is 409 `{ code: "modified" }` and nothing is written.
+- Desktop hosts write to a temporary file and rename it over the original. Android does the same on normal folders and rewrites in place on SAF storage.
+- Returns the updated `FileItem` and records activity `edit`, which cannot be undone.
+
+## Duplicate scans (desktop and Android hosts)
+
+Background jobs that find duplicate files below a folder or volume. They never change files: deleting uses `POST /files/delete` after the user reviewed the result. All routes need `files.read`, and each user sees only their own scans.
+
+| Route | Result |
+|---|---|
+| `POST /duplicates/scans` `{ folderIds: string[], mode: "exact" \| "visual" }` | `202 DuplicateScan`. 1 to 20 folders or drives; `["root"]` = every location of the user. Folders inside another chosen folder are scanned once. The older `{ folderId }` (one id) is still accepted. |
+| `GET /duplicates/scans` | `DuplicateScan[]`, newest first |
+| `GET /duplicates/scans/{id}` | `{ scan: DuplicateScan, groups: DuplicateGroup[] }`; `groups` is empty until `done` |
+| `POST /duplicates/scans/{id}/{pause\|resume\|cancel}` | `200 DuplicateScan`; 409 `invalid_state` when the action does not apply |
+| `DELETE /duplicates/scans/{id}` | `204`; cancels it first when active |
+
+- **`DuplicateScan`** `{ id, folderIds, folderNames, folderId, folderName, mode, status, phase, processed, total, filesFound, skipped, groupCount, duplicateCount, reclaimableBytes, truncated, startedAt, finishedAt, error }`
+  - `folderIds` / `folderNames`: the scanned folders as requested (`["root"]` / `[""]` for every location). `folderId` and `folderName` repeat the first one, for older clients.
+  - `status`: `queued`, `running`, `paused`, `done`, `cancelled` or `error`. At most 2 scans run at a time; others are `queued`. A paused scan gives its slot back and is `queued` again after `resume` until one is free.
+  - `phase`: `listing` (`total` is 0: unknown), `hashing`, `comparing`. `processed` / `total` count files of the current phase.
+  - `skipped`: files and folders that could not be read or decoded. `truncated`: a limit below was reached.
+  - `finishedAt` and `error` are `null` when they do not apply.
+- **`DuplicateGroup`** `{ id, kind: "exact" | "visual", items: DuplicateItem[] }`. Items are sorted best first (visual: most pixels, then largest; exact: oldest modification time).
+- **`DuplicateItem`** = `FileItem` plus `similarity` (0-100 compared with the first item), `width`, `height` (`null` for exact scans) and `exactSet` (a number shared by byte-identical items of the group, `null` when the item has no identical twin).
+  - `kind` is `exact` only when every item of the group is byte-identical.
+- **Listing:** recursive, inside the user's locations. Links and junctions, Lanova's trash, hidden or dot entries, protected trees and empty files are skipped. Two hard links to one file count once.
+- **`exact`:** files of equal size, then SHA-256 of the first 64 KiB, then SHA-256 of the whole content. Names and dates are ignored.
+- **`visual`:** images the host can decode (both: JPEG, PNG, GIF first frame, WebP, BMP; desktop also TIFF; Android also HEIC/AVIF where the device supports it). Images above 100 megapixels are skipped.
+  - EXIF orientation is applied, transparency is flattened on white, and the image is box-averaged to grey (0.299 R + 0.587 G + 0.114 B).
+  - Fingerprint: 128 bits = 64 horizontal differences on a 9x8 grid + 64 vertical differences on an 8x9 grid; a bit is 1 when the next cell is darker by more than 2.
+  - Images whose 9x8 grid spans less than 12 grey levels (nearly uniform) are not compared.
+  - Two images match when at most 12 of the 128 bits differ, the aspect ratios differ by at most 6 %, and each mean colour channel differs by at most 28. `similarity = round(100 * (1 - differing / 128))`.
+  - Every member of a group matches its first item directly (no chains of "similar to similar").
+- **Limits:** 500 000 listed files, 20 000 images, 2 000 groups (most reclaimable space first). Scans live in memory: they are lost when the host app closes, finished ones are dropped after 24 h or when a user has more than 10.
+- `GET /duplicates/scans/{id}` re-checks every item against the user's current locations and the disk: items that are gone or changed since the scan (size or modification time) are left out, and so are groups with fewer than 2 items. When the first item of a visual group is gone, the rest is compared with the new first item.
+- Progress is polled (about once a second while a scan is active).
+
+## Background tasks (desktop and Android hosts)
+
+Long file operations run on the host as tasks, so the browser can keep working and show real progress. Each user sees only their own tasks; they live in memory (lost when the host app closes; finished ones are dropped after 24 h or beyond 30 per user). At most 2 run at once per host; the rest are `queued`.
+
+| Route | Result |
+|---|---|
+| `POST /tasks` `{ type, ...params }` | `202 Task`, or the usual 400/403/404/409 errors when the request is wrong before anything starts |
+| `GET /tasks` | `Task[]`, newest first |
+| `GET /tasks/{id}` | `Task` (404 for another user's task) |
+| `POST /tasks/{id}/cancel` | `200 Task`; 409 `invalid_state` when it already finished |
+| `DELETE /tasks/{id}` | `204`; cancels it first when active |
+
+**Types** (permissions as for the matching synchronous route):
+
+| `type` | Params | Progress unit | Notes |
+|---|---|---|---|
+| `move` | `{ itemIds, destinationFolderId, resolution? }` | bytes (items when everything is a same-volume rename) | Clients call `POST /files/validate-move` first, as today. A conflict that appears meanwhile ends the task with `errorCode: "conflict"`. |
+| `copy` | same | bytes | `files.copy` |
+| `trash` | `{ ids }` | items | `files.trash` |
+| `delete` | `{ ids }` | items | permanent; `files.deletePermanent`; accepts trash ids like `/files/delete` |
+| `emptyTrash` | `{}` | items | `files.deletePermanent` |
+| `extract` | `{ itemId, destinationFolderId? }` | bytes (uncompressed) | `files.extract`. Into a new folder named after the archive (made unique) in `destinationFolderId`, default the archive's folder. |
+| `compress` | `{ itemIds, destinationFolderId?, name }` | bytes (of the sources) | `files.archive`. Writes a ZIP named `name` (".zip" added when missing, made unique) in `destinationFolderId`, default the first item's folder. Folders are added recursively; links are skipped. |
+
+**`Task`** `{ id, type, status, name, processed, total, unit, startedAt, finishedAt, error, errorCode, resultIds }`
+- `status`: `queued`, `running`, `done`, `cancelled` or `error`. `name` describes it ("3 items", the archive name…). `total` is 0 while unknown.
+- `resultIds`: ids of the new items when `done` (moved/copied items, the extracted folder, the archive); `[]` otherwise.
+- `error` is a message, `errorCode` a stable code (`conflict`, `read_only`, `outside_scope`, `protected`, `not_found`, `os_denied`, `no_space`, `unsupported_archive`, `bad_archive`, `internal`); both `null` when there is none, including a task the user cancelled.
+- **Cancel** stops between items or between 1 MiB blocks. What was finished stays done (moved items stay moved); a file being written is removed. Trash, delete and empty trash can't be undone by cancelling.
+- Every finished item is recorded in the activity log as with the synchronous routes, and live `files` events follow from the folder watcher.
+
+**Archives**
+- Extract reads `.zip`, `.tar`, `.tar.gz` / `.tgz` and single-file `.gz`; other types → 400 `unsupported_archive`.
+- Entry names are cleaned: absolute paths, drive letters, `..` and names that would leave the target folder are refused (`bad_archive`), links and special files inside archives are skipped, and the sum of the declared sizes must fit in the free space (`no_space`).
+- Compress always writes ZIP (deflate) with UTF-8 names.
+
+## Protected locations (desktop host)
+
+Destructive or modifying operations are refused with `403 { code: "protected", message }`, for every user including root, and also for direct API requests:
+- **Drive, volume and mount-point roots** (`C:\`, `D:\`, `/`, `/media/usb`…) and the user's top-level folders cannot be renamed, moved, trashed or deleted.
+- **System folders and their contents** are read-only: no rename, move, trash, delete, upload, new folder, or copy or move into them. These are separate lists per OS:
+  - **Windows:** `%SystemRoot%`, `Program Files`, `Program Files (x86)`, `ProgramData`, `Recovery`, `System Volume Information`, `$Recycle.Bin`, `Boot`, `Documents and Settings`, and `pagefile.sys`, `hiberfil.sys`, `swapfile.sys` on any drive.
+  - **Linux:** `/bin`, `/boot`, `/dev`, `/etc`, `/lib*`, `/proc`, `/root`, `/run`, `/sbin`, `/snap`, `/sys`, `/usr`, `/var`, `/lost+found`.
+- **Container folders** can't themselves be renamed, moved or deleted, but their contents can be changed. On Windows these are `Users`, each user profile folder (`Users\<name>`) and the `Users\Public` folder. On Linux they are `/home`, each `/home/<user>`, `/media`, `/mnt` and `/opt`.
+- Lanova's own data folder is protected the same way.
+
+Items carry `protected: "item" | "tree"` when restricted (absent otherwise), so UIs can disable actions in advance:
+- `"item"`: this item cannot be renamed, moved or deleted.
+- `"tree"`: nothing in it can be modified.
+
+## Live server events
+
+`GET /events`: a Server-Sent Events stream (`text/event-stream`, cookie auth).
+
+- **Events:** `hello` (on connect), `heartbeat` (every 15 s), and `shutdown` (sent right before the server stops, after which the stream closes).
+- **Online status:** clients show the server offline when the stream ends or errors, and online again when `EventSource` reconnects. Browsers retry automatically every 3 s.
+- **`storage`** `{ "change": "mounted" | "ejected" | "granted" | "revoked", "volumeId": string, "name": string }`: a volume (USB drive, SD card, network drive) was connected or removed, or access to one was granted or revoked (Android storage permissions). `volumeId` is the volume's `id` in `GET /storage`; each user only receives events for volumes they can open. Clients refetch `/storage`, the folder tree and open folders, and tell the user.
+- **`files`** `{ "folderIds": string[] }`: the direct contents of these folders changed, through the API or outside Lanova (another program on the host, a phone's camera, a sync tool). Clients refetch the folders they show and tell the user when an open folder changed by something other than their own action.
+  - Scope: the server watches only folders that a client listed (`GET /folders/{id}/children`) in the last 10 minutes, at most 256, by polling a cheap signature (entry names, sizes and modification times) every 3 s. Changes are coalesced.
+  - Each stream only receives ids inside that user's accessible locations.
+- **Disconnected storage is hidden:** `GET /storage` volumes, the folder tree and the root listing omit volumes and granted folders whose device is not connected; they reappear when it is connected again.
+
+## Recent activity (current user)
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/activity/mine?limit=` | `UserActivity[]`, newest first |
+| POST | `/activity/{id}/undo` | `204`; or `409 { code: "undo_unavailable" \| "undo_conflict" }` |
+
+- `UserActivity = { id, type, itemName, itemType: "file" | "folder", location, timestamp, device, details?, undo: { available: boolean, reason?: string } }`
+- `type` is one of: `upload`, `download`, `rename`, `move`, `copy`, `create_folder`, `trash`, `delete_permanent`, `restore`.
+- **What can be undone:**
+  - rename: renamed back
+  - move: moved back
+  - copy and upload: the new item goes to the trash
+  - create_folder: the folder goes to the trash, if it is still empty
+  - trash: the item is restored
+- **What cannot:** permanent delete, download, restore, items changed since, and actions already undone.
+- `undo.reason` is one of: `irreversible`, `already_undone`, `changed`, `missing`, `not_owner`, `forbidden`. `forbidden` means the user lacks the permission the undo needs, or the location is protected or outside their folders.
+
+## Trash
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/trash` | → `FileItem[]` |
+| DELETE | `/trash` | → number of items removed |
+| POST | `/trash/:id/restore` | → `{ restoredToRoot: boolean }` |
+| POST | `/trash/restore` | `{ ids }` → `{ restoredToRoot: number }` |
+| GET | `/trash/:id/children` | → `FileItem[]`: the contents of a trashed folder (or of a folder inside one), for preview. `files.browse`, owner only (root: any), original location inside the user's locations. 400 for a file. |
+| GET | `/files/:trashId/content` | the trashed file's bytes (`files.read`), like the content of any file: same headers, MIME type from the original name, Range support. Folders → 400. Only for the user who trashed it (root: any) and inside their locations. Thumbnails (`/files/:trashId/thumbnail`) work the same way. |
+
+**Items inside a trashed folder** get ids of the form `t<n>.<base64url(relative path)>` (opaque to clients, like every id), with `isTrashed: true`, `parentId` = the id of the folder they are in, and `location` = the original location of that folder. They work with `GET /files/:id`, `/content`, `/thumbnail` and `/trash/:id/children`, and nothing else: restore, delete and download act on the whole trashed item.
+- Hosts never follow links inside the trash and reject relative paths that are empty, absolute, contain `..` or point outside the trashed item (400 `invalid_id`).
+- Listings skip nothing but links: hidden files are shown, because the user is reviewing what they deleted.
+
+## Devices, storage, activity, shares
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/devices` · `/devices/:id` | → `Device[]` · `Device` |
+| POST | `/devices/:id/disconnect` · `/block` · `/unblock` | |
+| PATCH | `/devices/:id` | `{ accessLevel }` |
+| GET | `/storage` | → `StorageInfo` |
+| GET | `/server` | → `ServerInfo` |
+| GET | `/activity?limit=` | → `Activity[]` |
+| GET | `/shares` | → `Share[]` |
+| POST | `/shares` | `{ itemId, permission, expiresInDays }` → `Share` |
+| PATCH | `/shares/:id` | `{ permission?, status? }` |
+| DELETE | `/shares/:id` | |
+
+Public share links are `http://<host>:<port>/s/:token` (served outside `/api`).
+
+Settings are stored per browser (`localStorage`) and have no API route.
