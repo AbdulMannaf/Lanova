@@ -1,0 +1,3 @@
+/* Shared design system: same tokens, fonts and base styles as the web interface. */
+@import '../../../web/indigo/src/styles/index.css';
+@source './';
