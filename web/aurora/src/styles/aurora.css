@@ -1,0 +1,165 @@
+/*
+ * Aurora — glassmorphism theme for the Lanova web interface.
+ *
+ * Presentation only (web/README.md). It loads the Indigo theme's base styles (Tailwind, shared
+ * design tokens, fonts, keyframes) and then overrides tokens and surfaces:
+ *   - a layered indigo / violet / blue aurora backdrop behind the whole app,
+ *   - translucent frosted-glass surfaces (sidebar, top bar, cards, panels, menus, dialogs),
+ *   - gradient accents, softer borders, deeper shadows, larger radii and smooth transitions.
+ * Light and dark variants follow the same `.dark` class as Indigo (Light / Dark / System).
+ */
+@import '../../../indigo/src/styles/index.css';
+
+/* Tailwind must see the class names used by the shared components. */
+@source '../../../indigo/src';
+
+:root {
+  --c-bg: transparent;
+  --c-surface: rgba(255, 255, 255, 0.58);
+  --c-surface-2: rgba(255, 255, 255, 0.5);
+  --c-elevated: rgba(255, 255, 255, 0.86);
+  --c-hover: rgba(99, 102, 241, 0.09);
+  --c-line: rgba(99, 102, 241, 0.14);
+  --c-line-strong: rgba(99, 102, 241, 0.28);
+  --c-fg: #161634;
+  --c-muted: #4b4e6d;
+  --c-faint: #767a96;
+  --c-accent: #5b4ff0;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: rgba(99, 82, 240, 0.13);
+  --c-danger: #d42f45;
+  --c-danger-soft: rgba(212, 47, 69, 0.11);
+  --c-success: #0e9b63;
+  --c-warning: #c27b06;
+
+  --aurora-base: #eef0fb;
+  --aurora-1: rgba(99, 102, 241, 0.34);
+  --aurora-2: rgba(168, 85, 247, 0.28);
+  --aurora-3: rgba(59, 130, 246, 0.3);
+  --aurora-glass-edge: rgba(255, 255, 255, 0.75);
+  --aurora-shadow: 0 10px 34px -12px rgba(49, 46, 129, 0.22), 0 2px 6px -2px rgba(49, 46, 129, 0.08);
+  --aurora-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #3b82f6 100%);
+  --aurora-blur: blur(20px) saturate(165%);
+}
+
+.dark {
+  --c-bg: transparent;
+  --c-surface: rgba(24, 24, 52, 0.52);
+  --c-surface-2: rgba(36, 36, 72, 0.5);
+  --c-elevated: rgba(28, 28, 60, 0.88);
+  --c-hover: rgba(139, 132, 255, 0.12);
+  --c-line: rgba(165, 160, 255, 0.14);
+  --c-line-strong: rgba(165, 160, 255, 0.26);
+  --c-fg: #eceaff;
+  --c-muted: #aeb0d4;
+  --c-faint: #7f82a8;
+  --c-accent: #8e88ff;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: rgba(142, 136, 255, 0.18);
+  --c-danger: #ff6b7d;
+  --c-danger-soft: rgba(255, 107, 125, 0.14);
+  --c-success: #3ad69a;
+  --c-warning: #f5b544;
+
+  --aurora-base: #0a0a1c;
+  --aurora-1: rgba(79, 70, 229, 0.42);
+  --aurora-2: rgba(147, 51, 234, 0.32);
+  --aurora-3: rgba(37, 99, 235, 0.34);
+  --aurora-glass-edge: rgba(255, 255, 255, 0.08);
+  --aurora-shadow: 0 14px 40px -14px rgba(0, 0, 0, 0.65), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+  --aurora-gradient: linear-gradient(135deg, #6d6af8 0%, #9b5cf6 52%, #3b82f6 100%);
+}
+
+/* ── Backdrop ─────────────────────────────────────────────────────────────── */
+html {
+  min-height: 100%;
+  background-color: var(--aurora-base);
+  background-image:
+    radial-gradient(60vmax 45vmax at 8% 4%, var(--aurora-1), transparent 62%),
+    radial-gradient(55vmax 45vmax at 96% 12%, var(--aurora-2), transparent 60%),
+    radial-gradient(70vmax 50vmax at 60% 108%, var(--aurora-3), transparent 62%);
+  background-attachment: fixed;
+  transition: background-color 0.3s ease;
+}
+
+/* ── Frosted glass surfaces ───────────────────────────────────────────────── */
+/* Menus, dialogs and the preview are portalled to <body>, so blurred ancestors never trap them. */
+.bg-surface,
+.bg-elevated {
+  -webkit-backdrop-filter: var(--aurora-blur);
+  backdrop-filter: var(--aurora-blur);
+}
+.bg-elevated,
+.shadow-lg,
+.shadow-xl,
+.shadow-2xl {
+  box-shadow: var(--aurora-shadow), inset 0 1px 0 var(--aurora-glass-edge);
+}
+.rounded-lg.bg-surface,
+.rounded-xl.bg-surface,
+.rounded-lg.bg-elevated,
+.rounded-xl.bg-elevated {
+  box-shadow: var(--aurora-shadow), inset 0 1px 0 var(--aurora-glass-edge);
+}
+.rounded-lg.border,
+.rounded-xl {
+  border-radius: 0.9rem;
+}
+
+/* Modal backdrops: a deeper frost. */
+.backdrop-blur-\[2px\] {
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+}
+
+/* ── Accent gradients ─────────────────────────────────────────────────────── */
+.bg-accent {
+  background-image: var(--aurora-gradient);
+  box-shadow: 0 6px 18px -8px rgba(99, 82, 240, 0.7);
+}
+.bg-accent:hover {
+  filter: brightness(1.06) saturate(1.05);
+}
+
+/* Interactive states: smooth, subtle (base layer, so component transition utilities still win). */
+@layer base {
+button,
+a,
+[role='button'],
+[role='menuitem'],
+[role='option'],
+input,
+select,
+textarea {
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease,
+    transform 0.15s ease;
+}
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+}
+
+* {
+  scrollbar-color: var(--c-line-strong) transparent;
+}
+::selection {
+  background: rgba(139, 92, 246, 0.28);
+}
+
+/* Full-screen overlays (the file editor) need their own backdrop: the page background is transparent. */
+.lanova-overlay {
+  background-color: var(--aurora-base);
+  background-image:
+    radial-gradient(60vmax 45vmax at 8% 4%, var(--aurora-1), transparent 62%),
+    radial-gradient(55vmax 45vmax at 96% 12%, var(--aurora-2), transparent 60%),
+    radial-gradient(70vmax 50vmax at 60% 108%, var(--aurora-3), transparent 62%);
+}
+.lanova-overlay .cm-editor {
+  background-color: var(--c-elevated);
+}
