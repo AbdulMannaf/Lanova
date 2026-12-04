@@ -1,0 +1,163 @@
+/*
+ * Meridian — Material-inspired theme for the Lanova web interface.
+ *
+ * Tonal palette built around a deep teal primary with a warm amber tertiary, Material-style shape
+ * scale (12 / 16 / 28 px, pill buttons and navigation indicators), flat tonal surfaces with soft
+ * elevation, state layers on hover and focus, and a larger type scale. Light and dark variants
+ * follow the shared `.dark` class (Light / Dark / System, chosen per browser).
+ *
+ * Layout components (navigation rail / drawer, top app bar, bottom navigation) are in src/overrides.
+ */
+@import '../../../indigo/src/styles/index.css';
+
+/* Tailwind must see the class names used by the shared components and the overrides. */
+@source '../../../indigo/src';
+@source '../overrides';
+
+@theme {
+  --font-sans: 'Roboto', 'Roboto Flex', 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans Devanagari', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-tertiary: var(--m-tertiary);
+  --color-tertiary-soft: var(--m-tertiary-soft);
+  --color-container: var(--m-container);
+  --color-container-high: var(--m-container-high);
+}
+
+:root {
+  --c-bg: #f4fbf9;
+  --c-surface: #ffffff;
+  --c-surface-2: #e8f1ee;
+  --c-elevated: #ffffff;
+  --c-hover: rgba(0, 106, 106, 0.08);
+  --c-line: #d5e3df;
+  --c-line-strong: #b4c8c3;
+  --c-fg: #151d1b;
+  --c-muted: #3e4946;
+  --c-faint: #6d7a77;
+  --c-accent: #006a6a;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: #c9ebe8;
+  --c-danger: #ba1a1a;
+  --c-danger-soft: #ffdad6;
+  --c-success: #1f7a3d;
+  --c-warning: #9a5b00;
+
+  --m-tertiary: #8a5100;
+  --m-tertiary-soft: #ffdcbd;
+  --m-container: #eef5f3;
+  --m-container-high: #e3ecea;
+  --m-shadow-1: 0 1px 2px rgba(0, 32, 30, 0.12), 0 1px 3px 1px rgba(0, 32, 30, 0.06);
+  --m-shadow-3: 0 4px 8px 3px rgba(0, 32, 30, 0.1), 0 1px 3px rgba(0, 32, 30, 0.16);
+}
+
+.dark {
+  --c-bg: #0e1514;
+  --c-surface: #161e1c;
+  --c-surface-2: #1d2725;
+  --c-elevated: #232d2b;
+  --c-hover: rgba(128, 213, 210, 0.1);
+  --c-line: #2b3734;
+  --c-line-strong: #3f4b48;
+  --c-fg: #dde4e1;
+  --c-muted: #bdc9c5;
+  --c-faint: #879490;
+  --c-accent: #80d5d2;
+  --c-accent-fg: #003735;
+  --c-accent-soft: #1d4f4c;
+  --c-danger: #ffb4ab;
+  --c-danger-soft: #5c1a14;
+  --c-success: #86d79a;
+  --c-warning: #ffb95c;
+
+  --m-tertiary: #ffb86e;
+  --m-tertiary-soft: #4f3000;
+  --m-container: #1a2321;
+  --m-container-high: #242e2c;
+  --m-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px 1px rgba(0, 0, 0, 0.25);
+  --m-shadow-3: 0 4px 8px 3px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+body {
+  font-size: 14.5px;
+  letter-spacing: 0.01em;
+}
+
+/* ── Shape scale ─────────────────────────────────────────────────────────── */
+.rounded {
+  border-radius: 8px;
+}
+.rounded-md {
+  border-radius: 12px;
+}
+.rounded-lg {
+  border-radius: 16px;
+}
+.rounded-xl,
+[role='dialog'].sm\:rounded-xl {
+  border-radius: 28px;
+}
+@media (max-width: 639px) {
+  [role='dialog'].rounded-t-xl {
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+/* ── Elevation: tonal surfaces with soft shadows instead of outlines ─────── */
+[role='menu'],
+[role='dialog'].bg-elevated {
+  border-color: transparent;
+  box-shadow: var(--m-shadow-3);
+}
+[role='menu'] {
+  padding: 6px;
+  border-radius: 16px;
+}
+[role='menu'] [role='menuitem'],
+[role='menu'] [role='menuitemradio'],
+[role='menu'] [role='menuitemcheckbox'] {
+  min-height: 2.5rem;
+  border-radius: 10px;
+}
+.shadow-sm {
+  box-shadow: var(--m-shadow-1);
+}
+.shadow-xl,
+.shadow-2xl {
+  box-shadow: var(--m-shadow-3);
+}
+
+/* Modal scrim: Material uses a plain dim, no blur. */
+.backdrop-blur-\[2px\] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ── State layers & motion (base layer, so component utilities still win) ── */
+@layer base {
+  button,
+  a,
+  [role='button'],
+  [role='menuitem'],
+  input,
+  select,
+  textarea {
+    transition:
+      background-color 0.2s cubic-bezier(0.2, 0, 0, 1),
+      border-color 0.2s cubic-bezier(0.2, 0, 0, 1),
+      color 0.2s cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--c-accent) 70%, transparent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--c-accent) 26%, transparent);
+}
+
+/* Bottom navigation (mobile) leaves room for the Drop Zone and toasts above it. */
+.m-bottom-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
