@@ -1,0 +1,120 @@
+/*
+ * Neon Light — neon-inspired theme for the Lanova web interface, designed light first.
+ *
+ * Presentation only (web/README.md): it loads Indigo's base styles and overrides tokens and
+ * surfaces. Near-white lavender surfaces, a violet → magenta accent, cyan and pink light as
+ * decoration. Neon hues are never used for text: every text and control colour meets WCAG AA
+ * (checked by scripts/contrast.mjs, part of the build). The dark variant is a night version.
+ */
+@import '../../../indigo/src/styles/index.css';
+@source '../../../indigo/src';
+
+:root {
+  --c-bg: #f7f5ff;
+  --c-surface: #ffffff;
+  --c-surface-2: #efebff;
+  --c-elevated: #ffffff;
+  --c-hover: #ebe5ff;
+  --c-line: #d9d0fa;
+  --c-line-strong: #8f7fd1;
+  --c-fg: #150b33;
+  --c-muted: #4c4270;
+  --c-faint: #625889;
+  --c-accent: #7600e0;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: #eee0ff;
+  --c-danger: #c2003f;
+  --c-danger-soft: #ffe3ec;
+  --c-success: #00704a;
+  --c-warning: #8a4b00;
+
+  --neon-gradient: linear-gradient(120deg, #7600e0, #c10094);
+  --neon-cyan: #00d5ff;
+  --neon-pink: #ff2fb9;
+  --neon-glow: 0 0 0 1px rgba(118, 0, 224, 0.25), 0 4px 18px -4px rgba(193, 0, 148, 0.45);
+  --neon-card: 0 1px 2px rgba(60, 20, 140, 0.06), 0 10px 26px -18px rgba(118, 0, 224, 0.45);
+  --neon-backdrop: radial-gradient(48vmax 30vmax at 100% 0%, rgba(255, 47, 185, 0.12), transparent 65%), radial-gradient(50vmax 34vmax at 0% 100%, rgba(0, 213, 255, 0.16), transparent 65%);
+}
+
+.dark {
+  --c-bg: #0c0819;
+  --c-surface: #140e27;
+  --c-surface-2: #1d1536;
+  --c-elevated: #1b1333;
+  --c-hover: #291d4a;
+  --c-line: #33265c;
+  --c-line-strong: #7c68bd;
+  --c-fg: #f3eeff;
+  --c-muted: #c3b7e6;
+  --c-faint: #a195c9;
+  --c-accent: #5fe9ff;
+  --c-accent-fg: #06222b;
+  --c-accent-soft: #123b52;
+  --c-danger: #ff82a6;
+  --c-danger-soft: #45122a;
+  --c-success: #4ff0ab;
+  --c-warning: #ffc35c;
+
+  --neon-gradient: linear-gradient(120deg, #5fe9ff, #ff8ad8);
+  --neon-glow: 0 0 0 1px rgba(95, 233, 255, 0.35), 0 4px 20px -4px rgba(255, 138, 216, 0.5);
+  --neon-card: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 28px -18px rgba(95, 233, 255, 0.5);
+  --neon-backdrop: radial-gradient(48vmax 30vmax at 100% 0%, rgba(255, 47, 185, 0.14), transparent 65%), radial-gradient(50vmax 34vmax at 0% 100%, rgba(0, 213, 255, 0.12), transparent 65%);
+}
+
+/* Page background with soft neon light in two corners. */
+main.bg-bg,
+body {
+  background-image: var(--neon-backdrop);
+  background-attachment: fixed;
+}
+
+/* Neon tube under the top bar and on the edge of the active navigation entry. */
+header.border-b {
+  border-image: linear-gradient(90deg, var(--neon-cyan), #7600e0, var(--neon-pink)) 1;
+}
+nav a[aria-current='page'] {
+  box-shadow: inset 3px 0 0 var(--neon-pink);
+}
+
+/* Filled accent and danger controls (some shared components set white text). */
+.bg-accent {
+  background-image: var(--neon-gradient);
+  color: var(--c-accent-fg);
+}
+.dark .bg-danger {
+  color: #3a0418;
+}
+button.bg-accent:not(:disabled) {
+  box-shadow: var(--neon-glow);
+}
+
+/* Cards, menus and dialogs: white panels with a violet-tinted shadow. */
+.rounded-lg.border.bg-surface,
+.rounded-xl.border.bg-surface {
+  box-shadow: var(--neon-card);
+}
+[role='menu'],
+[role='dialog'].bg-elevated {
+  border-color: var(--c-line-strong);
+  box-shadow: var(--neon-card), 0 24px 60px -20px rgba(60, 20, 140, 0.45);
+}
+
+.rounded-md {
+  border-radius: 0.55rem;
+}
+.rounded-lg {
+  border-radius: 0.85rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--neon-cyan) 40%, transparent);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --neon-backdrop: none;
+    --c-line: var(--c-line-strong);
+  }
+}
