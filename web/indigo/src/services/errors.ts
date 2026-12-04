@@ -1,0 +1,57 @@
+import type { MoveConflict } from '../types';
+import { t } from '../i18n';
+
+export type ServiceErrorCode = 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'FORBIDDEN' | 'UNAUTHENTICATED' | 'NOT_IMPLEMENTED' | 'NETWORK' | 'UNKNOWN';
+
+/** Stable `code` values from the API error body (docs/API.md) that the UI translates. */
+export const KNOWN_API_CODES = ['invalid_credentials', 'locked', 'forbidden', 'outside_scope', 'csrf', 'not_found', 'conflict', 'not_implemented', 'unauthenticated', 'protected'] as const;
+export type ApiErrorCode = (typeof KNOWN_API_CODES)[number];
+
+export interface ServiceErrorExtra {
+  /** `code` from the API error body, e.g. `invalid_credentials`. */
+  apiCode?: string;
+  status?: number;
+  retryAfterSeconds?: number;
+  permission?: string;
+}
+
+export class ServiceError extends Error {
+  apiCode?: string;
+  status?: number;
+  retryAfterSeconds?: number;
+  permission?: string;
+  constructor(
+    public code: ServiceErrorCode,
+    message: string,
+    public details?: string[],
+    extra: ServiceErrorExtra = {},
+  ) {
+    super(message);
+    this.name = 'ServiceError';
+    Object.assign(this, extra);
+  }
+}
+
+export class ConflictError extends ServiceError {
+  constructor(public conflicts: MoveConflict[]) {
+    super('CONFLICT', t('service.conflict', { count: conflicts.length }));
+    this.name = 'ConflictError';
+  }
+}
+
+/** Translated message for a known API error code, or undefined. */
+export function apiCodeMessage(code: string | undefined, extra: { retryAfterSeconds?: number } = {}): string | undefined {
+  if (!code || !(KNOWN_API_CODES as readonly string[]).includes(code)) return undefined;
+  if (code === 'locked') {
+    const minutes = Math.max(1, Math.ceil((extra.retryAfterSeconds ?? 60) / 60));
+    return t('service.api.locked', { count: minutes });
+  }
+  return t(`service.api.${code}`);
+}
+
+export function errorMessage(e: unknown): string {
+  if (e instanceof ServiceError) return apiCodeMessage(e.apiCode, e) ?? e.message;
+  if (e instanceof Error) return e.message;
+  return t('service.generic');
+}
+

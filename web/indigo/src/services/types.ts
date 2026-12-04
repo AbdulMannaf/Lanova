@@ -1,0 +1,151 @@
+import type {
+  Activity,
+  AppSettings,
+  ConflictResolution,
+  Device,
+  FileItem,
+  FilePreviewData,
+  FileTypeInfo,
+  DuplicateGroup,
+  HostTask,
+  TaskRequest,
+  DuplicateMode,
+  DuplicateScan,
+  MoveValidation,
+  SearchOptions,
+  ServerInfo,
+  Share,
+  SharePermission,
+  StorageInfo,
+  UploadDescriptor,
+  AccessLevel,
+  AuthSession,
+} from '../types';
+
+/**
+ * Contract shared by MockFileService and ApiFileService.
+ * React code only ever talks to this interface (via services/index.ts).
+ */
+export interface FileService {
+  getFiles(folderId: string | null): Promise<FileItem[]>;
+  getFileById(id: string): Promise<FileItem>;
+  /** Ancestors from root to the folder itself (empty for root). */
+  getFolderPath(folderId: string | null): Promise<FileItem[]>;
+  getFolderTree(): Promise<FileItem[]>;
+  createFolder(name: string, parentId: string | null): Promise<FileItem>;
+  renameFile(id: string, newName: string): Promise<void>;
+  /** Moves a single item to Trash. */
+  deleteFile(id: string): Promise<void>;
+  deleteItems(ids: string[], options?: { permanent?: boolean }): Promise<void>;
+  moveFile(id: string, destinationId: string | null, resolution?: ConflictResolution): Promise<void>;
+  validateMove(itemIds: string[], destinationFolderId: string | null, mode?: 'move' | 'copy'): Promise<MoveValidation>;
+  /** Atomic: validates the whole selection first, throws ConflictError / ServiceError without partial changes. */
+  moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution): Promise<void>;
+  copyFile(id: string, destinationId: string | null, resolution?: ConflictResolution): Promise<FileItem[]>;
+  copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution): Promise<FileItem[]>;
+  duplicateFile(id: string): Promise<FileItem>;
+  searchFiles(query: string, options?: SearchOptions): Promise<FileItem[]>;
+  getRecentFiles(limit?: number): Promise<FileItem[]>;
+  getStarredFiles(): Promise<FileItem[]>;
+  getSharedFiles(): Promise<FileItem[]>;
+  getTrashFiles(): Promise<FileItem[]>;
+  /** Read-only contents of a trashed folder (or a folder inside one), for preview. */
+  getTrashChildren(id: string): Promise<FileItem[]>;
+  restoreFile(id: string): Promise<{ restoredToRoot: boolean }>;
+  restoreItems(ids: string[]): Promise<{ restoredToRoot: number }>;
+  emptyTrash(): Promise<number>;
+  setStarred(ids: string[], starred: boolean): Promise<void>;
+  uploadFiles(files: UploadDescriptor[], parentId: string | null): Promise<FileItem[]>;
+  /** Records a download; mock mode does not transfer bytes. */
+  recordDownload(ids: string[]): Promise<void>;
+  getPreview(id: string): Promise<FilePreviewData>;
+  /** Type detected from the content, never from the extension. */
+  getFileType(id: string): Promise<FileTypeInfo>;
+  /** Replaces a text file's content. baseModified = the modifiedAt the editor loaded (409 "modified" if it changed); null overwrites. */
+  saveFileContent(id: string, text: string, baseModified: string | null): Promise<FileItem>;
+  /** Synchronous URL for thumbnails (lazy-loaded by <img>). */
+  getThumbnailUrl(item: FileItem): string | undefined;
+}
+
+/** Background file tasks on the host with progress (docs/API.md "Background tasks"). */
+export interface TaskService {
+  startTask(req: TaskRequest): Promise<HostTask>;
+  getTasks(): Promise<HostTask[]>;
+  getTask(id: string): Promise<HostTask>;
+  cancelTask(id: string): Promise<HostTask>;
+}
+
+/** Background duplicate scans on the host; they only read (docs/API.md "Duplicate scans"). */
+export interface DuplicateService {
+  /** Folder or drive ids; null = every location of the user. */
+  startScan(folderIds: string[] | null, mode: DuplicateMode): Promise<DuplicateScan>;
+  getScans(): Promise<DuplicateScan[]>;
+  getScan(id: string): Promise<{ scan: DuplicateScan; groups: DuplicateGroup[] }>;
+  controlScan(id: string, action: 'pause' | 'resume' | 'cancel'): Promise<DuplicateScan>;
+  deleteScan(id: string): Promise<void>;
+}
+
+export interface DeviceService {
+  getDevices(): Promise<Device[]>;
+  getDevice(id: string): Promise<Device>;
+  disconnectDevice(id: string): Promise<void>;
+  blockDevice(id: string): Promise<void>;
+  unblockDevice(id: string): Promise<void>;
+  setDeviceAccess(id: string, level: AccessLevel): Promise<void>;
+}
+
+export interface StorageService {
+  getStorageInfo(): Promise<StorageInfo>;
+  getServerInfo(): Promise<ServerInfo>;
+}
+
+/** Recent activity of the signed-in user (docs/API.md "Recent activity (current user)"). */
+export type UserActivityType = 'upload' | 'download' | 'rename' | 'move' | 'copy' | 'create_folder' | 'trash' | 'delete_permanent' | 'restore' | 'edit';
+export type UndoUnavailableReason = 'irreversible' | 'already_undone' | 'changed' | 'missing' | 'not_owner' | 'forbidden';
+
+export interface UserActivity {
+  id: string;
+  type: UserActivityType;
+  itemName: string;
+  itemType: 'file' | 'folder';
+  location: string;
+  timestamp: string;
+  device: string;
+  /** Free text (mock) or `{ from?, to?, undone? }` with names only, never absolute paths. */
+  details?: string | { from?: string; to?: string; undone?: boolean };
+  undo: { available: boolean; reason?: UndoUnavailableReason | string };
+}
+
+export interface ActivityService {
+  getActivities(limit?: number): Promise<Activity[]>;
+  /** Current user's activity, newest first. */
+  getMyActivity(limit?: number): Promise<UserActivity[]>;
+  /** Throws ServiceError (409, apiCode `undo_unavailable` | `undo_conflict`) when it cannot be undone. Emits 'files' + 'activity'. */
+  undoActivity(id: string): Promise<void>;
+}
+
+export interface ShareService {
+  getShares(): Promise<Share[]>;
+  createShare(itemId: string, permission: SharePermission, expiresInDays: number | null): Promise<Share>;
+  updateShare(id: string, patch: Partial<Pick<Share, 'permission' | 'status'>>): Promise<void>;
+  removeShare(id: string): Promise<void>;
+  getShareLink(share: Share): string;
+}
+
+export interface SettingsService {
+  getSettings(): Promise<AppSettings>;
+  saveSettings(settings: AppSettings): Promise<void>;
+  resetSettings(): Promise<AppSettings>;
+}
+
+export interface AuthService {
+  /** Throws ServiceError with apiCode `invalid_credentials` or `locked` (retryAfterSeconds). */
+  login(username: string, password: string): Promise<AuthSession>;
+  logout(): Promise<void>;
+  /** Current session, or null when not signed in (401). */
+  me(): Promise<AuthSession | null>;
+  /** PATCH /auth/me. Throws ServiceError with apiCode `invalid_displayName`. */
+  updateProfile(displayName: string): Promise<AuthSession>;
+  /** POST /auth/password; other sessions are signed out. apiCode `wrong_password` | `weak_password` | `locked`. */
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+}
