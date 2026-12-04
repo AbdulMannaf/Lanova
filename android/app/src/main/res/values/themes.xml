@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Window theme matching LanovaLightColors/LanovaDarkColors (ui/Theme.kt), so the window, splash and
+     system bars never flash a different colour before Compose draws. -->
+<resources>
+    <color name="lanova_background">#F6F7F9</color>
+    <style name="Theme.Lanova" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/lanova_background</item>
+        <item name="colorPrimary">#4F4FE0</item>
+        <item name="colorAccent">#4F4FE0</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
