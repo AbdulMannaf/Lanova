@@ -1,0 +1,122 @@
+{
+  "title": "Duplicate files",
+  "description": "Find duplicates in a folder or drive and review them before deleting anything.",
+  "find": "Find duplicates…",
+  "findHere": "Find duplicates here…",
+  "scanAll": "Scan all locations",
+  "allLocations": "All locations",
+  "scans": "Duplicate scans",
+  "remove": "Remove this scan from the list",
+  "actions": "Duplicate actions",
+  "mode": {
+    "exact": {
+      "name": "Exact duplicates",
+      "description": "Files with identical content, whatever their name or date."
+    },
+    "visual": {
+      "name": "Visually similar images",
+      "description": "Pictures that look alike even with another format, size or compression. Takes longer, and matches need a look."
+    }
+  },
+  "dialog": {
+    "title": "Find duplicates",
+    "description": "In {{name}}, including all subfolders. The scan runs in the background and changes nothing.",
+    "start": "Start scan"
+  },
+  "task": {
+    "exact": "Duplicates in {{name}}",
+    "visual": "Similar images in {{name}}"
+  },
+  "state": {
+    "queued": "Waiting for another scan",
+    "listing": {
+      "one": "Listing files: {{count}} found",
+      "other": "Listing files: {{count}} found"
+    },
+    "hashing": "Checking {{processed}} of {{total}}",
+    "comparing": "Comparing {{processed}} of {{total}}",
+    "done": {
+      "one": "{{count}} group found",
+      "other": "{{count}} groups found"
+    },
+    "none": "No duplicates found",
+    "cancelled": "Cancelled",
+    "error": "The scan failed"
+  },
+  "started": "Scanning {{name}}",
+  "startedHint": "You can keep working; progress is in the task list.",
+  "showTasks": "Show tasks",
+  "startFailed": "Couldn't start the scan",
+  "finished": "Scan of {{name}} finished",
+  "failed": "Duplicate scan failed",
+  "controlFailed": "Couldn't change the scan",
+  "lost": "The host restarted during the scan.",
+  "review": "Review",
+  "kind": {
+    "exact": "Exact duplicates",
+    "visual": "Visually similar"
+  },
+  "files": {
+    "one": "{{count}} file",
+    "other": "{{count}} files"
+  },
+  "reclaim": "up to {{size}} can be freed",
+  "best": "Best quality",
+  "oldest": "Oldest",
+  "identical": "Identical to the first",
+  "similar": "{{pct}}% similar",
+  "select": "Select {{name}} in {{location}}",
+  "preview": "Preview {{name}}",
+  "reviewHint": "Select the files you no longer need",
+  "selected": {
+    "one": "{{count}} file selected · {{size}}",
+    "other": "{{count}} files selected · {{size}}"
+  },
+  "selectExtras": "Select extra exact copies",
+  "keepFirst": "Keep only the first",
+  "clearSelection": "Clear",
+  "trash": "Move to Trash",
+  "more": "Show more ({{count}} left)",
+  "wholeGroup": {
+    "title": "Delete every copy?",
+    "message": {
+      "one": "In {{count}} group you selected all files, so no copy would remain outside Trash.",
+      "other": "In {{count}} groups you selected all files, so no copy would remain outside Trash."
+    },
+    "confirm": "Delete every copy"
+  },
+  "visualNote": "These pictures look alike but may differ in quality, editing or moment. Compare them before deleting.",
+  "truncated": "A scan limit was reached, so there may be more duplicates. Scan a smaller folder to see the rest.",
+  "noneTitle": "No duplicates",
+  "noneHint": {
+    "exact": "Every file in this location is unique.",
+    "visual": "No similar pictures were found in this location."
+  },
+  "allHandled": "The duplicates found by this scan are gone or have changed.",
+  "emptyTitle": "No scans yet",
+  "emptyHint": "Right-click a folder or drive and choose \"Find duplicates\", or scan all locations.",
+  "gone": "This scan no longer exists.",
+  "runningHint": "You can leave this page; the scan continues on the host.",
+  "andMore": {
+    "one": "{{name}} and {{count}} more",
+    "other": "{{name}} and {{count}} more"
+  },
+  "selectGroup": "Select or unselect every file like {{name}}",
+  "showInFolder": "Show in folder: opens {{location}} and highlights this file",
+  "new": {
+    "title": "New scan",
+    "hint": "Add the folders or drives to search, including their subfolders, or leave it empty to search all locations.",
+    "chosen": "Folders and drives to scan",
+    "add": "Add folder or drive",
+    "removeFolder": "Remove {{name}}",
+    "pickTitle": "Add a folder or drive to scan",
+    "pickConfirm": "Add",
+    "startMany": {
+      "one": "Scan {{count}} location",
+      "other": "Scan {{count}} locations"
+    }
+  },
+  "moreActions": "More actions for {{name}}",
+  "previewGroup": "Preview group",
+  "previewGroupHint": "Look at every file of this group one after another (← → or swipe)"
+}

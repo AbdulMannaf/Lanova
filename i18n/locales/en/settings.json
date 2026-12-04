@@ -1,0 +1,104 @@
+{
+  "title": "Settings",
+  "description": "Preferences are saved in this browser (localStorage). They do not configure the Lanova server.",
+  "resetDefaults": "Reset to defaults",
+  "resetConfirm": {
+    "title": "Reset settings?",
+    "message": "All preferences will return to their defaults.",
+    "confirm": "Reset"
+  },
+  "resetDone": "Settings reset",
+  "sectionsNav": "Settings sections",
+  "sections": {
+    "general": "General",
+    "server": "Server",
+    "storage": "Storage",
+    "simulation": "Simulation"
+  },
+  "general": {
+    "description": "Appearance and formatting.",
+    "languageHint": "Used for all text, dates and numbers. Applies immediately.",
+    "languageOption": "{{nativeName}} ({{name}})",
+    "defaultView": "Default file view",
+    "defaultViewHint": "Used when the app opens.",
+    "view": {
+      "grid": "Grid",
+      "list": "List"
+    },
+    "dateFormat": "Date format",
+    "preview": "Preview: {{value}}",
+    "date": {
+      "short": "Short",
+      "medium": "Medium",
+      "long": "Long",
+      "iso": "ISO (YYYY-MM-DD)",
+      "relative": "Relative (2 days ago)"
+    },
+    "timeFormat": "Time format",
+    "time": {
+      "24h": "24-hour",
+      "12h": "12-hour"
+    },
+    "confirmTrash": "Confirm before moving to Trash",
+    "confirmTrashHint": "Permanent deletion always asks for confirmation.",
+    "showHidden": "Show hidden files",
+    "showHiddenHint": "Show files and folders whose names start with a dot.",
+    "webTheme": "Interface theme",
+    "webThemeHint": "Saved in this browser. Light, dark and system mode work with every theme.",
+    "webThemeHostDefault": "Host default ({{name}})",
+    "webThemePending": "Reload the page to switch themes.",
+    "webThemeWaiting": "Applies after the active transfers finish and the page reloads.",
+    "webThemeReload": "Reload now",
+    "webThemes": {
+      "indigo": "Indigo",
+      "aurora": "Aurora",
+      "meridian": "Meridian",
+      "neon": "Neon Light"
+    },
+    "detectMismatch": "Check file types",
+    "detectMismatchHint": "Warn when a file's content doesn't match its extension, and offer the right extension."
+  },
+  "server": {
+    "description": "Reported by the Lanova server. Read-only.",
+    "status": "Server status",
+    "online": "Online",
+    "offline": "Offline",
+    "statusValue": "{{status}} · {{host}}",
+    "mock": "Mock",
+    "addresses": "Reported addresses",
+    "addressesHint": "Addresses other devices on your network can use.",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "platform": "Platform",
+    "version": "Version",
+    "managedInDesktop": "Server settings (address, port, accounts, storage) are managed in the Lanova desktop app.",
+    "copyAddress": "Copy {{url}}"
+  },
+  "security": {
+    "simulatedAccess": "Simulated access level",
+    "simulatedAccessHint": "Preview how Lanova behaves for a read-only client. Write actions are disabled in read-only mode."
+  },
+  "storage": {
+    "usage": "Storage usage",
+    "usageHint": {
+      "one": "{{used}} of {{total}} · {{count}} file",
+      "other": "{{used}} of {{total}} · {{count}} files"
+    },
+    "resetMock": "Reset mock data",
+    "resetMockHint": "Restores the original mock filesystem, devices and shares. Your changes are kept in localStorage until you reset.",
+    "resetMockConfirm": {
+      "title": "Reset mock data?",
+      "message": "All mock files, folders, shares and device changes made in this browser will be discarded.",
+      "confirm": "Reset data"
+    },
+    "resetMockDone": "Mock data reset",
+    "resetData": "Reset data"
+  },
+  "footer": {
+    "mock": "Running with VITE_USE_MOCK_API=true — no network requests are made.",
+    "api": "Connected to the Lanova API."
+  },
+  "simulation": {
+    "description": "Mock mode only. Preview how the interface behaves for other users."
+  }
+}

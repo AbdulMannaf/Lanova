@@ -1,0 +1,163 @@
+{
+  "home": "Home",
+  "folderFallback": "folder",
+  "failed": "Operation failed",
+  "readOnly": {
+    "title": "Read-only access",
+    "message": "Your access level does not allow changes. Ask the host to grant read/write access."
+  },
+  "itemsLabel": {
+    "one": "\"{{name}}\"",
+    "other": "{{count}} items"
+  },
+  "newFolder": {
+    "title": "New folder",
+    "label": "Folder name",
+    "defaultName": "New folder",
+    "confirm": "Create",
+    "created": "Folder created",
+    "createdBody": "\"{{name}}\" was created.",
+    "failed": "Could not create folder"
+  },
+  "rename": {
+    "titleFile": "Rename file",
+    "titleFolder": "Rename folder",
+    "label": "New name",
+    "done": "Renamed",
+    "doneBody": "\"{{from}}\" → \"{{to}}\"",
+    "failed": "Could not rename",
+    "extTitle": "Change file extension?",
+    "extMessage": "Changing the extension from \"{{from}}\" to \"{{to}}\" may make the file unusable.",
+    "extNone": "none",
+    "extConfirm": "Use new extension"
+  },
+  "trash": {
+    "confirmTitle": "Move to Trash?",
+    "confirmMessage": {
+      "one": "\"{{name}}\" will be moved to Trash. You can restore it later.",
+      "other": "{{count}} items will be moved to Trash. You can restore them later."
+    },
+    "confirmButton": "Move to Trash",
+    "moved": {
+      "one": "Moved \"{{name}}\" to Trash",
+      "other": "Moved {{count}} items to Trash"
+    },
+    "undo": "Undo",
+    "restored": "Restored",
+    "failed": "Could not delete"
+  },
+  "deletePermanently": {
+    "title": "Delete permanently?",
+    "message": {
+      "one": "\"{{name}}\" will be permanently deleted. This cannot be undone.",
+      "other": "{{count}} items will be permanently deleted. This cannot be undone."
+    },
+    "messageWithFolder": {
+      "one": "\"{{name}}\" will be permanently deleted, including everything inside the selected folder. This cannot be undone.",
+      "other": "{{count}} items will be permanently deleted, including everything inside the selected folder. This cannot be undone."
+    },
+    "messageWithFolders": {
+      "one": "\"{{name}}\" will be permanently deleted, including everything inside the selected folders. This cannot be undone.",
+      "other": "{{count}} items will be permanently deleted, including everything inside the selected folders. This cannot be undone."
+    },
+    "confirm": "Delete permanently",
+    "more": {
+      "one": "…and {{count}} more",
+      "other": "…and {{count}} more"
+    },
+    "done": "Permanently deleted"
+  },
+  "transfer": {
+    "nothingToMove": "Nothing to move",
+    "alreadyIn": "The selection is already in \"{{destination}}\".",
+    "cantMove": {
+      "one": "Can't move {{count}} item",
+      "other": "Can't move {{count}} items"
+    },
+    "cantCopy": {
+      "one": "Can't copy {{count}} item",
+      "other": "Can't copy {{count}} items"
+    },
+    "someInvalid": "The operation was cancelled because some items are invalid. Nothing was changed.",
+    "moved": {
+      "one": "Moved {{count}} item",
+      "other": "Moved {{count}} items"
+    },
+    "copied": {
+      "one": "Copied {{count}} item",
+      "other": "Copied {{count}} items"
+    },
+    "to": "To \"{{destination}}\"",
+    "toReplaced": "To \"{{destination}}\" · replaced items moved to Trash",
+    "failedMove": "Could not move",
+    "failedCopy": "Could not copy"
+  },
+  "moveTo": {
+    "titleMove": {
+      "one": "Move \"{{name}}\" to…",
+      "other": "Move {{count}} items to…"
+    },
+    "titleCopy": {
+      "one": "Copy \"{{name}}\" to…",
+      "other": "Copy {{count}} items to…"
+    },
+    "moveHere": "Move here",
+    "copyHere": "Copy here"
+  },
+  "duplicate": {
+    "done": "Duplicated",
+    "doneBody": "Created \"{{name}}\"",
+    "failed": "Could not duplicate"
+  },
+  "download": {
+    "started": "Download started (simulated)",
+    "startedBody": "{{name}} · {{size}}",
+    "cancelled": "Download cancelled",
+    "complete": "Download complete (simulated)",
+    "completeBody": "{{name}} — no file was saved in mock mode.",
+    "failed": "Download failed"
+  },
+  "upload": {
+    "files": {
+      "one": "{{count}} file",
+      "other": "{{count}} files"
+    },
+    "cancelled": "Upload cancelled",
+    "complete": "Upload complete (simulated)",
+    "completeBody": "{{name}} · {{size}} — metadata only, nothing left this browser.",
+    "failed": "Upload failed"
+  },
+  "star": {
+    "added": "Added to Starred",
+    "removed": "Removed from Starred"
+  },
+  "clipboard": {
+    "copied": "Copied to clipboard",
+    "cut": "Cut to clipboard",
+    "body": {
+      "one": "\"{{name}}\" · paste with Ctrl+V",
+      "other": "{{count}} items · paste with Ctrl+V"
+    },
+    "empty": "Clipboard is empty"
+  },
+  "restore": {
+    "done": {
+      "one": "Restored \"{{name}}\"",
+      "other": "Restored {{count}} items"
+    },
+    "toRoot": {
+      "one": "{{count}} item restored to Home because the original folder is gone.",
+      "other": "{{count}} items restored to Home because the original folder is gone."
+    },
+    "failed": "Could not restore"
+  },
+  "compress": {
+    "title": {
+      "one": "Compress \"{{name}}\"",
+      "other": "Compress {{count}} items"
+    },
+    "label": "Archive name",
+    "confirm": "Compress",
+    "defaultName": "Archive"
+  }
+}

@@ -1,0 +1,416 @@
+{
+  "app_name": "Lanova",
+  "nav": {
+    "hint": "File management is in the web interface."
+  },
+  "common": {
+    "close": "Close",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit"
+  },
+  "server": {
+    "title": "Web server",
+    "description": "Browsers on this device and on your local network open Lanova at the addresses below.",
+    "state": {
+      "stopped": "Stopped",
+      "starting": "Starting…",
+      "running": "Running",
+      "stopping": "Stopping…",
+      "error": "Error"
+    },
+    "start": "Start server",
+    "stop": "Stop",
+    "restart": "Restart",
+    "port": {
+      "label": "Port",
+      "hint": "Default 7468. Allowed: 1024–65535.",
+      "invalid": "Enter a port from 1024 to 65535.",
+      "lockedHint": "Stop the server to change the port."
+    },
+    "error": {
+      "portInUse": "Port {{port}} is already in use. Choose another port.",
+      "failed": "The server could not start."
+    },
+    "addresses": {
+      "title": "Addresses",
+      "stoppedHint": "Start the server to see the addresses other devices can use.",
+      "noNetwork": "Not connected to a local network. Connect to Wi-Fi or turn on the hotspot so other devices can reach this one."
+    }
+  },
+  "address": {
+    "kind": {
+      "local": "This device only",
+      "network": "Network · {{interface}}"
+    },
+    "iface": {
+      "wifi": "Wi-Fi",
+      "hotspot": "Hotspot",
+      "usb": "USB tethering",
+      "ethernet": "Ethernet",
+      "other": "Other"
+    },
+    "copy": "Copy",
+    "copied": "Address copied",
+    "qr": "QR code",
+    "qrHint": "Scan with another device on the same network.",
+    "share": "Share",
+    "shareTitle": "Share Lanova address",
+    "openBrowser": "Open in browser",
+    "noBrowser": "No browser app is installed on this device."
+  },
+  "notification": {
+    "channel": "Server status",
+    "title": "Lanova server",
+    "starting": "Starting…",
+    "running": "Running at {{address}}",
+    "runningLocal": "Running at {{address}} (no local network)",
+    "stop": "Stop"
+  },
+  "permissions": {
+    "files": {
+      "browse": {
+        "name": "Browse folders",
+        "description": "List folders and see file names."
+      },
+      "read": {
+        "name": "Open files",
+        "description": "Preview and read file contents."
+      },
+      "download": {
+        "name": "Download",
+        "description": "Download files and folders."
+      },
+      "upload": {
+        "name": "Upload",
+        "description": "Upload files and folders."
+      },
+      "create": {
+        "name": "Create",
+        "description": "Create new folders and files."
+      },
+      "rename": {
+        "name": "Rename",
+        "description": "Rename files and folders."
+      },
+      "copy": {
+        "name": "Copy",
+        "description": "Copy files and folders."
+      },
+      "move": {
+        "name": "Move",
+        "description": "Move files and folders."
+      },
+      "trash": {
+        "name": "Move to trash",
+        "description": "Move items to the trash."
+      },
+      "deletePermanent": {
+        "name": "Delete permanently",
+        "description": "Delete items without the trash. This cannot be undone."
+      },
+      "restore": {
+        "name": "Restore",
+        "description": "Restore items from the trash."
+      },
+      "archive": {
+        "name": "Compress",
+        "description": "Create ZIP archives."
+      },
+      "extract": {
+        "name": "Extract",
+        "description": "Extract archives."
+      },
+      "star": {
+        "name": "Star",
+        "description": "Star files and folders."
+      }
+    },
+    "devices": {
+      "manage": {
+        "name": "Manage devices",
+        "description": "See and sign out devices of all users."
+      }
+    },
+    "activity": {
+      "viewAll": {
+        "name": "Activity of all users",
+        "description": "See the activity history of every user."
+      }
+    }
+  },
+  "users": {
+    "title": "Users",
+    "description": "People who can sign in to the web interface, what they may do and which locations they can open.",
+    "add": "Add user",
+    "empty": "No users yet.",
+    "edit": "Edit user",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "builtinAdmin": "Built-in administrator",
+    "allPermissions": "All permissions",
+    "noRoles": "No roles",
+    "deleteConfirm": {
+      "title": "Delete user?",
+      "body": "{{name}} will be deleted and signed out of every device. This cannot be undone."
+    },
+    "form": {
+      "createTitle": "New user",
+      "editTitle": "Edit {{name}}",
+      "create": "Create user",
+      "username": "Username",
+      "displayName": "Display name",
+      "displayNameHint": "Shown in the web interface. Optional.",
+      "password": "Password",
+      "confirm": "Confirm password",
+      "passwordKeep": "Leave empty to keep the current password.",
+      "enabled": "Can sign in",
+      "enabledHint": "Disabled users cannot sign in.",
+      "permissions": "Permissions",
+      "allPermissions": "Grant all permissions",
+      "allPermissionsHint": "The user can do everything, including actions added in future versions.",
+      "roles": "Roles",
+      "rolesRedundant": "All permissions is on, so roles add nothing. They stay assigned if you turn it off.",
+      "rootNote": "This is the built-in administrator. It cannot be deleted or disabled and always has every permission and location.",
+      "usernameRequired": "Enter a username.",
+      "passwordRequired": "Enter a password.",
+      "passwordMismatch": "The passwords do not match."
+    },
+    "locations": {
+      "title": "Accessible locations"
+    }
+  },
+  "roles": {
+    "title": "Roles",
+    "description": "Named sets of permissions you assign to users.",
+    "add": "Add role",
+    "empty": "No roles yet.",
+    "edit": "Edit role",
+    "builtin": "Built-in",
+    "allPermissions": "All permissions",
+    "permissionCount": {
+      "one": "{{count}} permission",
+      "other": "{{count}} permissions"
+    },
+    "userCount": {
+      "one": "{{count}} user",
+      "other": "{{count}} users"
+    },
+    "groups": {
+      "files": "Files",
+      "admin": "Administration"
+    },
+    "deleteConfirm": {
+      "title": "Delete role?",
+      "body": "The role {{name}} will be deleted.",
+      "bodyUsers": {
+        "one": "The role {{name}} will be deleted and removed from {{count}} user.",
+        "other": "The role {{name}} will be deleted and removed from {{count}} users."
+      }
+    },
+    "form": {
+      "createTitle": "New role",
+      "editTitle": "Edit {{name}}",
+      "create": "Create role",
+      "name": "Name",
+      "description": "Description",
+      "permissions": "Permissions",
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "nameRequired": "Enter a name.",
+      "adminLocked": "The Administrator role always has every permission."
+    }
+  },
+  "tabs": {
+    "server": "Server",
+    "users": "Users",
+    "roles": "Roles",
+    "storage": "Storage",
+    "settings": "Settings"
+  },
+  "scopes": {
+    "all": "All volumes",
+    "allHint": "Includes storage added later.",
+    "none": "No locations: this user cannot open any files.",
+    "rootFixed": "The built-in administrator can always open every volume.",
+    "volumes": "Volumes",
+    "folders": "Folders",
+    "addFolder": "Add folder",
+    "folderOutside": "That folder is not on a volume Lanova can open. Set up access under Storage first.",
+    "noVolumes": "No volumes yet. Set up access under Storage first.",
+    "unavailable": "Not available"
+  },
+  "errors": {
+    "username": "Usernames are 1–64 characters, without spaces or / \\ : * ? \" < > |.",
+    "exists": "A user with this username already exists.",
+    "displayName": "Display names are at most 80 characters.",
+    "roleName": "Role names are 1–60 characters.",
+    "generic": "Could not save. Try again."
+  },
+  "permissionNames": {
+    "title": "Permission names",
+    "description": "Rename permissions as they appear in this app. Leave empty to use the default name.",
+    "reset": "Default: {{name}}"
+  },
+  "defaultPassword": {
+    "title": "First sign-in: default administrator account",
+    "body": "Open the server address (Server tab) in a browser on your network and sign in with:",
+    "username": "Username: {{username}}",
+    "password": "Password: {{password}}",
+    "hint": "Anyone on your network can use this password until you change it. This card disappears once it is changed.",
+    "action": "Change password"
+  },
+  "storage": {
+    "title": "Storage",
+    "description": "Choose what Lanova may open. Other apps’ private data and system partitions are never accessible.",
+    "space": "{{free}} free of {{total}}",
+    "allFiles": {
+      "title": "All files access",
+      "body": "Lets Lanova open everything in shared storage (Download, DCIM, Documents…) and on SD cards and USB drives.",
+      "granted": "Granted",
+      "missing": "Not granted",
+      "grant": "Open settings",
+      "why": "Android asks you to allow this in Settings. You can turn it off there at any time.",
+      "playNote": "This build only opens folders you choose below."
+    },
+    "picked": {
+      "title": "Folders you chose",
+      "body": "Works on every device. Lanova can only open the folders you add here.",
+      "add": "Add folder",
+      "empty": "No folders yet.",
+      "remove": "Remove",
+      "lost": "Access was removed. Add the folder again."
+    },
+    "removable": {
+      "title": "SD cards and USB drives",
+      "body": "Removable storage appears here while it is inserted.",
+      "empty": "No SD card or USB drive found.",
+      "grant": "Allow access",
+      "granted": "Access allowed",
+      "viaAllFiles": "Open through All files access",
+      "unmounted": "Not mounted",
+      "readOnly": "Read-only",
+      "folderOnly": "Android 11 and later let apps open folders on SD cards and USB drives, not the whole drive. Choose a folder, or use the full-access build.",
+      "chooseFolder": "Choose folder"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "saved": "Saved",
+    "server": {
+      "title": "Server",
+      "interfaces": "Network interfaces",
+      "interfacesAll": "All local networks",
+      "interfacesHint": "Choose where other devices can reach Lanova. This device (localhost) always works.",
+      "startOnBoot": "Start on boot",
+      "startOnBootHint": "Start the server after the device restarts and is unlocked once. Some phone makers also require allowing Lanova to start automatically in their battery settings.",
+      "openBrowser": "Open in browser after start",
+      "openBrowserHint": "Opens Lanova on this device when the server starts.",
+      "startOnLaunch": "Start server when Lanova opens",
+      "startOnLaunchHint": "Starts the server whenever you open the app, if it is not already running."
+    },
+    "transfers": {
+      "title": "Transfers",
+      "maxUpload": "Maximum upload size (GB)",
+      "maxUploadHint": "0 = no limit.",
+      "maxConcurrent": "Simultaneous background tasks",
+      "maxConcurrentHint": "Used by background copy and move tasks."
+    },
+    "trash": {
+      "title": "Trash",
+      "method": "App-managed trash",
+      "methodHint": "Deleted items move to a hidden folder on their own storage and can be restored. Storage that cannot move items natively deletes permanently and says so."
+    },
+    "appearance": {
+      "title": "Appearance",
+      "theme": "Theme",
+      "themeSystem": "System",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "language": "Language",
+      "languageSystem": "System default",
+      "webTheme": "Default web interface theme",
+      "webThemeHint": "Browsers use this theme unless they choose another in their own Settings. Applies when a browser reloads the page.",
+      "webThemeName": {
+        "indigo": "Indigo",
+        "aurora": "Aurora",
+        "meridian": "Meridian",
+        "neon": "Neon Light"
+      },
+      "languageName": "{{native}} ({{english}})"
+    },
+    "battery": {
+      "title": "Battery",
+      "ok": "Battery optimisation is off for Lanova.",
+      "warn": "Battery optimisation may pause Lanova in the background and interrupt transfers.",
+      "why": "Lanova keeps a notification while it runs. Allowing it to ignore battery optimisation keeps the server reachable when the screen is off.",
+      "open": "Open battery settings"
+    },
+    "logs": {
+      "title": "Logs and history",
+      "level": "Log level",
+      "retention": "Keep logs for (days)",
+      "view": "View logs",
+      "export": "Export logs",
+      "viewTitle": "Logs",
+      "historyTitle": "Recent activity",
+      "empty": "Nothing logged yet.",
+      "exported": "Logs exported."
+    },
+    "backup": {
+      "title": "Backup",
+      "body": "Users, roles, permission names, stars, activity history and settings. Storage access must be granted again on a new device.",
+      "create": "Back up app data",
+      "restore": "Restore from backup",
+      "created": "Backup saved.",
+      "restored": "Backup restored. Everyone has been signed out.",
+      "confirmTitle": "Restore this backup?",
+      "confirmBody": "All users, roles and settings on this device are replaced by the backup, and every browser is signed out.",
+      "confirm": "Restore"
+    },
+    "about": {
+      "title": "About",
+      "version": "Version {{version}}",
+      "flavorFull": "Full-access build",
+      "flavorPlay": "Google Play build"
+    },
+    "errors": {
+      "port": "Enter a port from 1024 to 65535.",
+      "interfaces": "Choose a valid network interface.",
+      "maxConcurrent": "Enter 1 to 8.",
+      "maxUpload": "Enter a size from 0 to 10000 GB.",
+      "logLevel": "Choose a log level.",
+      "logAge": "Enter 1 to 365 days.",
+      "theme": "Choose a theme.",
+      "webTheme": "Choose a web interface theme.",
+      "backupunreadable": "This file is not a Lanova backup.",
+      "backupformat": "This file is not a Lanova backup.",
+      "backupnewer": "This backup is from a newer version of Lanova.",
+      "backupnoAdmin": "This backup has no administrator.",
+      "backupinconsistent": "This backup is damaged.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "storagePrompt": {
+    "channel": "Storage access",
+    "title": "Allow access to {{name}}?",
+    "body": "{{name}} was connected. Allow Lanova to open it so browsers can manage its files.",
+    "allow": "Allow access",
+    "later": "Not now",
+    "notificationTitle": "{{name}} connected",
+    "notificationText": "Tap to allow Lanova to open it."
+  },
+  "noStorage": {
+    "title": "No storage shared yet",
+    "body": "Lanova has no access to any storage on this device, so browsers will see no files. Allow access first, or start the server anyway and add storage later in Storage.",
+    "allFiles": "Allow all files access",
+    "internal": "Choose a folder on internal storage",
+    "card": "Allow access to {{name}}",
+    "startAnyway": "Start anyway",
+    "cancel": "Cancel",
+    "close": "Close",
+    "notificationTitle": "Lanova shares no storage",
+    "notificationText": "The server is running, but browsers will see no files. Tap to allow storage access."
+  }
+}

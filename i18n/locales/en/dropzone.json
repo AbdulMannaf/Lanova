@@ -1,0 +1,19 @@
+{
+  "title": "Drop Zone",
+  "home": "Home",
+  "moveInto": "Move into \"{{name}}\"",
+  "emptyTitle": "Empty folder",
+  "emptyReadOnly": "This location is read-only.",
+  "emptyHint": "Drag files here from the main browser to move them into this folder.",
+  "resize": "Resize Drop Zone",
+  "gridView": "Grid view",
+  "listView": "List view",
+  "actions": "Drop Zone actions",
+  "newFolderHere": "New folder here",
+  "openInMain": "Open in main browser",
+  "refresh": "Refresh",
+  "expand": "Expand Drop Zone",
+  "shrink": "Shrink Drop Zone",
+  "collapse": "Collapse Drop Zone",
+  "hide": "Hide Drop Zone"
+}

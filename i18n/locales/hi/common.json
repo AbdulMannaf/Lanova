@@ -1,0 +1,111 @@
+{
+  "appName": "Lanova",
+  "actions": {
+    "ok": "ठीक है",
+    "cancel": "रद्द करें",
+    "save": "सहेजें",
+    "close": "बंद करें",
+    "delete": "हटाएँ",
+    "remove": "निकालें",
+    "rename": "नाम बदलें",
+    "copy": "कॉपी करें",
+    "copied": "कॉपी हो गया",
+    "open": "खोलें",
+    "refresh": "रीफ़्रेश करें",
+    "retry": "फिर से कोशिश करें",
+    "back": "पीछे",
+    "next": "अगला",
+    "previous": "पिछला",
+    "confirm": "पुष्टि करें",
+    "apply": "लागू करें",
+    "reset": "रीसेट करें",
+    "clear": "साफ़ करें",
+    "search": "खोजें",
+    "download": "डाउनलोड करें",
+    "upload": "अपलोड करें",
+    "start": "शुरू करें",
+    "stop": "रोकें",
+    "restart": "फिर से शुरू करें",
+    "pause": "रोकें",
+    "resume": "जारी रखें",
+    "showMore": "और दिखाएँ",
+    "selectAll": "सभी चुनें",
+    "create": "बनाएँ"
+  },
+  "states": {
+    "loading": "लोड हो रहा है…",
+    "saving": "सहेजा जा रहा है…",
+    "saved": "सहेजा गया",
+    "empty": "अभी यहाँ कुछ नहीं है",
+    "error": "कुछ गलत हो गया",
+    "unknown": "अज्ञात",
+    "none": "कोई नहीं",
+    "yes": "हाँ",
+    "no": "नहीं",
+    "on": "चालू",
+    "off": "बंद"
+  },
+  "kinds": {
+    "folder": "फ़ोल्डर",
+    "pdf": "PDF",
+    "image": "छवि",
+    "video": "वीडियो",
+    "audio": "ऑडियो",
+    "text": "टेक्स्ट",
+    "document": "दस्तावेज़",
+    "spreadsheet": "स्प्रेडशीट",
+    "presentation": "प्रस्तुति",
+    "archive": "आर्काइव",
+    "code": "कोड",
+    "unknown": "फ़ाइल"
+  },
+  "typeLabel": {
+    "withExt": "{{ext}} {{kind}}",
+    "file": "{{ext}} फ़ाइल"
+  },
+  "units": {
+    "bytes": [
+      "B",
+      "KB",
+      "MB",
+      "GB",
+      "TB",
+      "PB"
+    ],
+    "duration": {
+      "dh": "{{d}} दिन {{h}} घं",
+      "hm": "{{h}} घं {{m}} मि",
+      "m": "{{m}} मि"
+    },
+    "items": {
+      "one": "{{count}} आइटम",
+      "other": "{{count}} आइटम"
+    }
+  },
+  "theme": {
+    "label": "थीम",
+    "system": "सिस्टम",
+    "light": "हल्की",
+    "dark": "गहरी",
+    "systemHint": "आपके डिवाइस के हल्के या गहरे मोड का पालन करती है"
+  },
+  "language": {
+    "label": "भाषा"
+  },
+  "access": {
+    "read-write": "पढ़ें और लिखें",
+    "read-only": "केवल पढ़ें",
+    "none": "कोई पहुँच नहीं"
+  },
+  "errors": {
+    "network": "Lanova सर्वर से संपर्क नहीं हो पा रहा है। जाँचें कि यह चल रहा है और आप उसी नेटवर्क पर हैं।",
+    "requestFailed": "अनुरोध विफल रहा ({{status}})",
+    "generic": "कुछ गलत हो गया। कृपया फिर से कोशिश करें।"
+  },
+  "validation": {
+    "nameEmpty": "नाम खाली नहीं हो सकता।",
+    "nameTooLong": "नाम बहुत लंबा है (अधिकतम {{max}} अक्षर)।",
+    "nameInvalidChars": "नाम में {{chars}} नहीं हो सकते",
+    "nameReserved": "यह नाम आरक्षित है।"
+  }
+}

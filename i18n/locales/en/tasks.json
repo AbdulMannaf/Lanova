@@ -1,0 +1,49 @@
+{
+  "state": {
+    "queued": "Waiting for another task",
+    "cancelled": "Cancelled",
+    "error": "Failed",
+    "preparing": "Preparing…",
+    "items": {
+      "one": "{{processed}} of {{total}} item",
+      "other": "{{processed}} of {{total}} items"
+    }
+  },
+  "title": {
+    "move": "Moving {{name}}",
+    "copy": "Copying {{name}}",
+    "moveTo": {
+      "one": "Moving {{count}} item to {{destination}}",
+      "other": "Moving {{count}} items to {{destination}}"
+    },
+    "copyTo": {
+      "one": "Copying {{count}} item to {{destination}}",
+      "other": "Copying {{count}} items to {{destination}}"
+    },
+    "trash": "Moving {{name}} to Trash",
+    "delete": "Deleting {{name}}",
+    "emptyTrash": "Emptying the Trash",
+    "extract": "Extracting {{name}}",
+    "compress": "Creating {{name}}"
+  },
+  "done": {
+    "move": "Moved {{name}}",
+    "copy": "Copied {{name}}",
+    "trash": "Moved {{name}} to Trash",
+    "delete": "Deleted {{name}}",
+    "emptyTrash": "Trash emptied",
+    "extract": "Extracted {{name}}",
+    "compress": "Created {{name}}"
+  },
+  "failed": {
+    "move": "Couldn't move {{name}}",
+    "copy": "Couldn't copy {{name}}",
+    "trash": "Couldn't move {{name}} to Trash",
+    "delete": "Couldn't delete {{name}}",
+    "emptyTrash": "Couldn't empty the Trash",
+    "extract": "Couldn't extract {{name}}",
+    "compress": "Couldn't create {{name}}"
+  },
+  "lost": "The host restarted while this task was running.",
+  "mockArchive": "Archives need a real Lanova host; mock mode has no file contents."
+}

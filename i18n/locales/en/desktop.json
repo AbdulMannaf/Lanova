@@ -1,0 +1,431 @@
+{
+  "nav": {
+    "server": "Server",
+    "activity": "Activity",
+    "settings": "Settings",
+    "about": "About",
+    "hint": "File management is in the web interface.",
+    "users": "Users",
+    "roles": "Roles",
+    "database": "Database"
+  },
+  "server": {
+    "title": "Web server",
+    "description": "Browsers on this computer and on your local network open Lanova at the addresses below.",
+    "state": {
+      "running": "Running",
+      "starting": "Starting…",
+      "stopping": "Stopping…",
+      "stopped": "Stopped",
+      "error": "Error"
+    },
+    "start": "Start server",
+    "stop": "Stop server",
+    "restart": "Restart",
+    "runningSince": "Running since {{time}}",
+    "restartNeeded": "Settings changed. Restart the server to apply the new port or interfaces.",
+    "noWebUI": "This build does not include the web interface. Build Lanova with the build script.",
+    "localGroup": "Host computer only",
+    "networkGroup": "Local network",
+    "noNetwork": "No network connection found. Connect to Wi-Fi or a LAN to reach Lanova from other devices.",
+    "copyAddress": "Copy address",
+    "openInBrowser": "Open in browser",
+    "qr": "QR code",
+    "qrTitle": "QR code",
+    "qrHint": "Scan with another device on the same network.",
+    "showQr": "Show QR code",
+    "firstLogin": {
+      "title": "Sign in for the first time",
+      "body": "In a browser, sign in with username {{username}} and password {{password}}, then change the password in Users.",
+      "action": "Change password"
+    }
+  },
+  "serverSettings": {
+    "title": "Server settings",
+    "port": "Port",
+    "portHint": "Default 7468. Use a number between 1024 and 65535.",
+    "listenOn": "Listen on",
+    "allInterfaces": "All network interfaces",
+    "allInterfacesHint": "Any device on your local networks can connect. Only private (LAN) addresses are accepted.",
+    "noInterfaces": "No network interfaces found. Lanova stays reachable from this computer.",
+    "localhostAlways": "This computer (localhost) can always connect.",
+    "linkLocal": "link-local",
+    "autoOpen": "Open the browser after starting",
+    "autoOpenHint": "Opens the localhost address in your default browser.",
+    "autoStart": "Start server on launch",
+    "saved": "Settings saved.",
+    "autoStartHint": "Starts the web server when Lanova opens.",
+    "startOnBoot": "Start server on boot",
+    "startOnBootHint": "Opens Lanova minimised when you sign in to this computer; with \"Start server on launch\" the server starts too."
+  },
+  "activity": {
+    "title": "Recent activity",
+    "description": "Application and server events. File operations, sign-ins and admin changes appear here as they are added.",
+    "empty": "No activity yet.",
+    "types": {
+      "app": {
+        "start": "Lanova started",
+        "stop": "Lanova stopped"
+      },
+      "server": {
+        "start": "Server started",
+        "stop": "Server stopped",
+        "error": "Server error"
+      },
+      "config": {
+        "change": "Settings changed"
+      },
+      "db": {
+        "backup": "Database backup",
+        "error": "Database error"
+      }
+    }
+  },
+  "settings": {
+    "appearance": "Appearance",
+    "appearanceDescription": "Applies to this desktop window immediately. The web interface has its own language and theme for each browser.",
+    "languageHint": "Language of the desktop window.",
+    "themeHint": "System follows the light or dark mode of your computer.",
+    "appName": "Application name",
+    "appNameHint": "Shown in this window and in the web interface for every browser. Leave empty to use “Lanova”.",
+    "webInterface": "Web interface",
+    "webInterfaceDescription": "How the web interface looks in every browser that opens this host.",
+    "webTheme": "Default web interface theme",
+    "webThemeHint": "Browsers use this theme unless they choose another in their own Settings. Applies when a browser loads or reloads the page; open pages and transfers are not interrupted. Light, dark or system mode is chosen in each browser.",
+    "webThemes": {
+      "indigo": {
+        "name": "Indigo",
+        "description": "Clean and compact, with an indigo accent."
+      },
+      "aurora": {
+        "name": "Aurora",
+        "description": "Frosted glass over indigo, violet and blue gradients. The default."
+      },
+      "meridian": {
+        "name": "Meridian",
+        "description": "Material-inspired: navigation rail, tonal surfaces and pill controls."
+      },
+      "neon": {
+        "name": "Neon Light",
+        "description": "Bright surfaces with neon violet, cyan and pink accents."
+      }
+    }
+  },
+  "about": {
+    "title": "About this installation",
+    "version": "Version",
+    "computer": "Computer",
+    "system": "System",
+    "configFile": "Configuration file",
+    "dataDir": "Application data",
+    "database": "Database",
+    "logs": "Logs",
+    "cache": "Cache",
+    "showInFolder": "Show in file manager"
+  },
+  "errors": {
+    "bridgeUnavailable": "Desktop bridge unavailable. Open this inside the Lanova app.",
+    "openUrl": "This address cannot be opened: {{url}}",
+    "unknownFolder": "Unknown folder.",
+    "server": {
+      "portInUse": "Port {{port}} is used by another program. Choose a different port.",
+      "alreadyRunning": "The server is already running."
+    },
+    "config": {
+      "invalid": "Some settings are invalid.",
+      "portRange": "The port must be between 1 and 65535.",
+      "bindAddress": "{{address}} is not a valid IPv4 address.",
+      "dsnRequired": "A connection string is required for {{driver}}.",
+      "dbDriver": "Unknown database type: {{driver}}.",
+      "maxConcurrent": "Maximum concurrent tasks must be between 1 and 64.",
+      "chunkSize": "Upload chunk size must be between 1 and 512 MB.",
+      "maxUpload": "Maximum upload size cannot be negative.",
+      "logLevel": "Unknown log level: {{level}}.",
+      "dirAbsolute": "The {{dir}} folder must be a full path.",
+      "language": "{{language}} is not a valid language code.",
+      "theme": "Theme must be System, Light or Dark.",
+      "appName": "The application name can be at most 40 characters.",
+      "dbHostRequired": "Enter the database server address.",
+      "dbNameRequired": "Enter the database name.",
+      "dbPort": "The database port must be between 1 and 65535."
+    },
+    "auth": {
+      "exists": "A user with this name already exists.",
+      "notFound": "It no longer exists. Refresh and try again.",
+      "rootProtected": "The built-in administrator cannot be deleted or disabled.",
+      "builtinRole": "Built-in roles cannot be deleted.",
+      "weakPassword": "The password cannot be empty.",
+      "invalid": {
+        "username": "A username must be 1 to 64 characters, without spaces or / \\ : * ? \" < > |.",
+        "password": "A password is required.",
+        "scopes": "A location must be a full path.",
+        "name": "A role name must be 1 to 60 characters.",
+        "permissions": "Unknown permission.",
+        "permission": "Unknown permission.",
+        "displayName": "The display name can be at most 80 characters."
+      }
+    },
+    "db": {
+      "connect": "Cannot connect to the database. Check the server, port, name, user and password.",
+      "notEmpty": "The new database already contains data. Tick “Replace existing data” to overwrite it.",
+      "versionMismatch": "The database was created by a different Lanova version.",
+      "unsupported": "This database type is not supported.",
+      "badBackup": "This file is not a valid Lanova backup.",
+      "verify": "The copied data did not match the source. Nothing was switched.",
+      "sameDatabase": "This is the database Lanova already uses."
+    }
+  },
+  "users": {
+    "title": "Users",
+    "description": "People who can sign in to the web interface, what they may do and which locations they can open.",
+    "add": "Add user",
+    "empty": "No users yet.",
+    "edit": "Edit user",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "enable": "Enable",
+    "disable": "Disable",
+    "builtinAdmin": "Built-in administrator",
+    "allPermissions": "All permissions",
+    "noRoles": "No roles",
+    "defaultPassword": {
+      "title": "The administrator still uses the default password",
+      "body": "Anyone on your network can sign in as “{{username}}”. Set a new password now.",
+      "action": "Change password",
+      "credentials": "First sign-in: username {{username}}, password {{password}}"
+    },
+    "deleteConfirm": {
+      "title": "Delete user?",
+      "body": "{{name}} will be deleted and signed out of every device. This cannot be undone."
+    },
+    "locations": {
+      "title": "Accessible locations",
+      "hint": "Choose any combination of drives and folders this user can open.",
+      "all": "All drives and volumes",
+      "allHint": "Includes drives connected later.",
+      "none": "No locations",
+      "summary": "{{first}} and {{count}} more",
+      "volumes": "Drives and volumes",
+      "noVolumes": "No drives found.",
+      "folders": "Folders",
+      "noFolders": "No individual folders.",
+      "addFolder": "Add folder",
+      "pickTitle": "Choose a folder this user can open",
+      "space": "{{free}} free of {{total}}",
+      "readOnly": "Read-only",
+      "rootFixed": "The built-in administrator can always open every drive.",
+      "noneWarning": "This user has no locations and cannot open any files.",
+      "kind": {
+        "internal": "Internal",
+        "removable": "Removable",
+        "system": "System",
+        "network": "Network"
+      }
+    },
+    "form": {
+      "createTitle": "New user",
+      "editTitle": "Edit {{name}}",
+      "create": "Create user",
+      "username": "Username",
+      "displayName": "Display name",
+      "displayNameHint": "Shown in the web interface. Optional.",
+      "password": "Password",
+      "confirm": "Confirm password",
+      "passwordKeep": "Leave empty to keep the current password.",
+      "enabled": "Can sign in",
+      "enabledHint": "Disabled users cannot sign in.",
+      "permissions": "Permissions",
+      "allPermissions": "Grant all permissions",
+      "allPermissionsHint": "The user can do everything, including actions added in future versions.",
+      "roles": "Roles",
+      "rolesRedundant": "All permissions is on, so roles add nothing. They stay assigned if you turn it off.",
+      "rootNote": "This is the built-in administrator. It cannot be deleted or disabled and always has every permission and location.",
+      "usernameRequired": "Enter a username.",
+      "passwordRequired": "Enter a password.",
+      "passwordMismatch": "The passwords do not match."
+    }
+  },
+  "roles": {
+    "title": "Roles",
+    "description": "Named sets of permissions you assign to users.",
+    "add": "Add role",
+    "empty": "No roles yet.",
+    "edit": "Edit role",
+    "builtin": "Built-in",
+    "allPermissions": "All permissions",
+    "permissionCount": {
+      "one": "{{count}} permission",
+      "other": "{{count}} permissions"
+    },
+    "userCount": {
+      "one": "{{count}} user",
+      "other": "{{count}} users"
+    },
+    "groups": {
+      "files": "Files",
+      "admin": "Administration"
+    },
+    "deleteConfirm": {
+      "title": "Delete role?",
+      "body": "The role {{name}} will be deleted.",
+      "bodyUsers": {
+        "one": "The role {{name}} will be deleted and removed from {{count}} user.",
+        "other": "The role {{name}} will be deleted and removed from {{count}} users."
+      }
+    },
+    "form": {
+      "createTitle": "New role",
+      "editTitle": "Edit {{name}}",
+      "create": "Create role",
+      "name": "Name",
+      "description": "Description",
+      "permissions": "Permissions",
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "nameRequired": "Enter a name.",
+      "adminLocked": "The Administrator role always has every permission."
+    }
+  },
+  "permissionNames": {
+    "title": "Permission names",
+    "description": "Rename permissions as they appear here and in the web interface. Clear a name to use the built-in one.",
+    "customName": "Custom name for {{name}}"
+  },
+  "permissions": {
+    "files": {
+      "browse": {
+        "name": "Browse folders",
+        "description": "List folders and see file names."
+      },
+      "read": {
+        "name": "Open files",
+        "description": "Preview and read file contents."
+      },
+      "download": {
+        "name": "Download",
+        "description": "Download files and folders."
+      },
+      "upload": {
+        "name": "Upload",
+        "description": "Upload files and folders."
+      },
+      "create": {
+        "name": "Create",
+        "description": "Create new folders and files."
+      },
+      "rename": {
+        "name": "Rename",
+        "description": "Rename files and folders."
+      },
+      "copy": {
+        "name": "Copy",
+        "description": "Copy files and folders."
+      },
+      "move": {
+        "name": "Move",
+        "description": "Move files and folders."
+      },
+      "trash": {
+        "name": "Move to trash",
+        "description": "Move items to the trash."
+      },
+      "deletePermanent": {
+        "name": "Delete permanently",
+        "description": "Delete items without the trash. This cannot be undone."
+      },
+      "restore": {
+        "name": "Restore",
+        "description": "Restore items from the trash."
+      },
+      "archive": {
+        "name": "Compress",
+        "description": "Create ZIP archives."
+      },
+      "extract": {
+        "name": "Extract",
+        "description": "Extract archives."
+      },
+      "star": {
+        "name": "Star",
+        "description": "Star files and folders."
+      }
+    },
+    "devices": {
+      "manage": {
+        "name": "Manage devices",
+        "description": "See and sign out devices of all users."
+      }
+    },
+    "activity": {
+      "viewAll": {
+        "name": "Activity of all users",
+        "description": "See the activity history of every user."
+      }
+    }
+  },
+  "database": {
+    "current": "Current database",
+    "currentDescription": "Users, roles, permissions, settings and history are stored here. Your files are never stored in the database.",
+    "driver": "Type",
+    "location": "Location",
+    "schema": "Schema version",
+    "schemaValue": "{{version}} of {{latest}}",
+    "upToDate": "Up to date",
+    "outdated": "Update pending",
+    "backup": "Back up…",
+    "restore": "Restore…",
+    "backupDone": "Backup saved to {{path}}",
+    "restoreDone": "Restored from {{path}}",
+    "restoreConfirm": {
+      "title": "Restore a backup?",
+      "body": "The current database will be replaced by the backup you choose. Changes made after that backup will be lost."
+    },
+    "fields": {
+      "host": "Server",
+      "port": "Port",
+      "database": "Database name",
+      "user": "User",
+      "password": "Password",
+      "params": "Extra parameters",
+      "paramsHint": "Optional, for example sslmode=require.",
+      "path": "Database file",
+      "pathHint": "Full path of the SQLite file to create or use."
+    },
+    "switch": {
+      "title": "Switch database",
+      "description": "Move all Lanova data to another database.",
+      "start": "Switch database…",
+      "intro": "Use SQLite for a single computer, or PostgreSQL, MySQL, MariaDB or SQL Server to keep data on a database server.",
+      "stepNames": {
+        "driver": "Type",
+        "connection": "Connection",
+        "confirm": "Confirm",
+        "progress": "Copy",
+        "result": "Done"
+      },
+      "steps": {
+        "driver": "Choose the type of the new database.",
+        "connection": "Enter the connection details and test the connection.",
+        "confirm": "Check what will happen before copying.",
+        "progress": "Copying data…",
+        "result": "The data was copied."
+      },
+      "serverDriver": "Database server, default port {{port}}",
+      "fileDriver": "A single file on this computer",
+      "noDrivers": "No database types available.",
+      "test": "Test connection",
+      "testOk": "Connection works.",
+      "confirmBody": "All data (users, roles, permissions, settings and history) will be copied to the new {{driver}} database.",
+      "confirmSafe": "The current database stays untouched, so you can switch back at any time.",
+      "clearTarget": "Replace existing data in the new database",
+      "clearTargetHint": "Only needed if the new database already contains Lanova tables.",
+      "copy": "Copy data",
+      "preparing": "Preparing…",
+      "progress": "Copying {{table}} ({{done}} of {{total}})",
+      "done": "Copy finished in {{seconds}} s.",
+      "restartRequired": "Restart Lanova to start using the new database.",
+      "table": "Table",
+      "rows": "Rows"
+    }
+  }
+}

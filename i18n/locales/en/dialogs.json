@@ -1,0 +1,111 @@
+{
+  "conflict": {
+    "titleOne": "\"{{name}}\" already exists",
+    "titleMany": {
+      "one": "{{count}} item already exists",
+      "other": "{{count}} items already exist"
+    },
+    "descriptionMove": {
+      "one": "The destination \"{{destination}}\" already contains an item with the same name. Choose how to move it — the choice applies to every conflict.",
+      "other": "The destination \"{{destination}}\" already contains items with the same name. Choose how to move them — the choice applies to every conflict."
+    },
+    "descriptionCopy": {
+      "one": "The destination \"{{destination}}\" already contains an item with the same name. Choose how to copy it — the choice applies to every conflict.",
+      "other": "The destination \"{{destination}}\" already contains items with the same name. Choose how to copy them — the choice applies to every conflict."
+    },
+    "keepBoth": "Keep both",
+    "keepBothHint": "The incoming item is renamed, e.g. “{{example}}”.",
+    "replace": "Replace",
+    "replaceHint": {
+      "one": "The existing item is moved to Trash and replaced.",
+      "other": "The existing items are moved to Trash and replaced."
+    }
+  },
+  "folderPicker": {
+    "destination": "Destination:",
+    "home": "Home",
+    "readOnly": "Read-only",
+    "beingMoved": "being moved",
+    "noSubfolders": "No subfolders. Select “{{name}}” as destination.",
+    "hint": "Click to select, double-click or use › to open a folder.",
+    "openFolder": "Open folder",
+    "newFolder": "New folder",
+    "rename": "Rename",
+    "cantCreate": "A folder can't be created here",
+    "newFolderTitle": "New folder in {{name}}",
+    "newFolderName": "New folder"
+  },
+  "share": {
+    "title": "Share \"{{name}}\"",
+    "description": "Simulated share link — it is not reachable on the network in mock mode.",
+    "done": "Done",
+    "createLink": "Create link",
+    "created": "Share created (simulated)",
+    "createdBody": "\"{{name}}\" · {{permission}}",
+    "failed": "Could not share",
+    "linkCopied": "Link copied",
+    "copyFailed": "Copy failed",
+    "permission": "Permission",
+    "permissions": {
+      "view": "Can view",
+      "download": "Can view & download",
+      "edit": "Can edit"
+    },
+    "expires": "Expires",
+    "inDays": {
+      "one": "In {{count}} day",
+      "other": "In {{count}} days"
+    },
+    "never": "Never",
+    "descriptionApi": "Create a link to this item.",
+    "notAvailable": "Sharing links are not available yet",
+    "notAvailableBody": "This Lanova server does not support share links yet."
+  },
+  "info": {
+    "type": "Type",
+    "size": "Size",
+    "sizeBytes": "{{size}} ({{bytes}} bytes)",
+    "location": "Location",
+    "mimeType": "MIME type",
+    "created": "Created",
+    "modified": "Modified",
+    "lastOpened": "Last opened",
+    "permissions": "Permissions",
+    "id": "ID",
+    "readOnly": "Read-only",
+    "readWrite": "Read & write",
+    "starred": "Starred",
+    "shared": "Shared"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "touchHint": "On touch screens: tap to open, long-press to select (then tap to add more), use the ⋯ button for actions.",
+    "keys": {
+      "arrows": "Arrow keys",
+      "click": "Click",
+      "drop": "Drop"
+    },
+    "items": {
+      "openPreview": "Open / preview",
+      "quickPreview": "Quick preview",
+      "backForward": "Back / forward",
+      "parentFolder": "Parent folder",
+      "selectAll": "Select all",
+      "rangeSelect": "Range / multi select",
+      "moveFocus": "Move focus",
+      "copyCutPaste": "Copy / cut / paste",
+      "duplicate": "Duplicate file",
+      "rename": "Rename",
+      "getInfo": "Get info",
+      "moveToTrash": "Move to Trash",
+      "deletePermanently": "Delete permanently",
+      "newFolder": "New folder",
+      "uploadFiles": "Upload files",
+      "search": "Search",
+      "toggleDropZone": "Toggle Drop Zone",
+      "toggleSidebar": "Toggle sidebar",
+      "copyWhileDragging": "Copy instead of move while dragging",
+      "clearClose": "Clear selection / close"
+    }
+  }
+}

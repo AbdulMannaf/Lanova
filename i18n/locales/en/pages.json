@@ -1,0 +1,276 @@
+{
+  "common": {
+    "gridView": "Grid view",
+    "listView": "List view",
+    "viewMode": "View mode",
+    "never": "Never",
+    "actions": "Actions",
+    "status": "Status",
+    "access": "Access",
+    "updatedMockOnly": "Updated in mock state only.",
+    "actionFailed": "Action failed",
+    "copyFailed": "Copy failed",
+    "itemCount": {
+      "one": "{{count}} item",
+      "other": "{{count}} items"
+    }
+  },
+  "overview": {
+    "title": "Overview",
+    "description": "Managing files on {{host}} · {{platform}} · up since {{since}}",
+    "loadingServer": "Loading server…",
+    "browseFiles": "Browse files",
+    "freeSpace": "Free space",
+    "ofTotal": "of {{total}}",
+    "files": "Files",
+    "indexedMock": "indexed in mock filesystem",
+    "folders": "Folders",
+    "connectedDevices": "Connected devices",
+    "knownDevices": {
+      "one": "{{count}} known",
+      "other": "{{count}} known"
+    },
+    "storageTitle": "Storage",
+    "usedOf": "{{used}} used of {{total}}",
+    "volumes": "Volumes",
+    "used": "used",
+    "free": "{{size}} free",
+    "storageByType": "Storage by file type",
+    "breakdownTooltip": "{{kind}}: {{size}}",
+    "kindPlural": {
+      "folder": "Folders",
+      "pdf": "PDFs",
+      "image": "Images",
+      "video": "Videos",
+      "audio": "Audio",
+      "text": "Text files",
+      "document": "Documents",
+      "spreadsheet": "Spreadsheets",
+      "presentation": "Presentations",
+      "archive": "Archives",
+      "code": "Code",
+      "unknown": "Other"
+    },
+    "manage": "Manage",
+    "you": "you",
+    "recentFiles": "Recent files",
+    "viewAll": "View all",
+    "recentActivity": "Recent activity",
+    "activity": {
+      "upload": "Uploaded",
+      "download": "Downloaded",
+      "rename": "Renamed",
+      "move": "Moved",
+      "create_folder": "Created folder",
+      "delete": "Deleted",
+      "share": "Shared",
+      "copy": "Copied",
+      "restore": "Restored",
+      "edit": "Edited"
+    },
+    "footer": "Lanova {{version}} · signed in as {{name}} ·"
+  },
+  "volumes": {
+    "title": "Volumes",
+    "description": "Storage locations exposed by {{host}} ({{platform}}). Available locations and permissions depend on the host platform.",
+    "kind": {
+      "internal": "Internal",
+      "removable": "Removable",
+      "sdcard": "SD card",
+      "system": "System"
+    },
+    "used": "{{size}} used",
+    "freeOf": "{{free}} free of {{total}}",
+    "open": "Open",
+    "openInDropZone": "Open in Drop Zone"
+  },
+  "recent": {
+    "title": "Recent",
+    "description": "Files you opened or changed most recently",
+    "empty": "No recent files"
+  },
+  "starred": {
+    "title": "Starred",
+    "description": "Files and folders you marked for quick access",
+    "emptyTitle": "Nothing starred yet",
+    "emptyDescription": "Right-click any file or folder and choose “Add to Starred”."
+  },
+  "flatList": {
+    "description": {
+      "one": "{{description}} · {{count}} item",
+      "other": "{{description}} · {{count}} items"
+    },
+    "filterPlaceholder": "Filter by name…",
+    "filter": "Filter"
+  },
+  "shared": {
+    "title": "Shared",
+    "description": "Simulated share links — not reachable on the network in mock mode",
+    "filterByStatus": "Filter by status",
+    "allStatuses": "All statuses",
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "disabled": "Disabled"
+    },
+    "permission": {
+      "view": "Can view",
+      "download": "View & download",
+      "edit": "Can edit"
+    },
+    "linkCopied": "Link copied (simulated)",
+    "stopConfirm": {
+      "title": "Stop sharing?",
+      "message": "The link for \"{{name}}\" will stop working for everyone it was shared with.",
+      "confirm": "Remove sharing"
+    },
+    "removed": "Sharing removed",
+    "removeFailed": "Could not remove sharing",
+    "updated": "Share updated",
+    "updateFailed": "Update failed",
+    "emptyTitle": "No shared items",
+    "emptyDescription": "Right-click a file and choose Share… to create a link.",
+    "col": {
+      "item": "Item",
+      "sharedWith": "Shared with",
+      "created": "Created",
+      "expires": "Expires"
+    },
+    "accessPermission": "Access permission",
+    "opens": {
+      "one": "{{count}} open",
+      "other": "{{count}} opens"
+    },
+    "copyLink": "Copy link",
+    "disable": "Disable",
+    "enable": "Enable",
+    "showInFolder": "Show in folder",
+    "removeSharing": "Remove sharing"
+  },
+  "devices": {
+    "title": "Connected devices",
+    "description": "Devices on your local network that have connected to this Lanova server",
+    "filter": {
+      "all": "All",
+      "online": "Online",
+      "idle": "Idle",
+      "offline": "Offline",
+      "blocked": "Blocked"
+    },
+    "access": {
+      "readWrite": "Read & write",
+      "readOnly": "Read-only",
+      "none": "No access"
+    },
+    "disconnectConfirm": {
+      "title": "Disconnect {{name}}?",
+      "message": "The device will be signed out and must reconnect to access files.",
+      "confirm": "Disconnect"
+    },
+    "disconnected": "{{name}} disconnected",
+    "blockConfirm": {
+      "title": "Block {{name}}?",
+      "message": "{{ip}} ({{mac}}) will be refused by the server until you unblock it.",
+      "confirm": "Block device"
+    },
+    "blocked": "{{name}} blocked",
+    "unblocked": "{{name}} unblocked",
+    "accessChanged": "Access level changed",
+    "detailsLabel": "{{name}} details",
+    "hostDevice": "Host device",
+    "thisDevice": "This device",
+    "clientDevice": "Client device",
+    "row": {
+      "os": "Operating system",
+      "browser": "Browser / client",
+      "ipv4": "IPv4 address",
+      "mac": "MAC address",
+      "connectedSince": "Connected since",
+      "duration": "Connection duration",
+      "lastActivity": "Last activity",
+      "lastActivityValue": "{{relative}} ({{date}})",
+      "transferred": "Data transferred",
+      "accessLevel": "Access level",
+      "changeAccess": "Change access"
+    },
+    "lockedNote": "The host and the device you're using can't be disconnected or blocked.",
+    "unblockDevice": "Unblock device",
+    "disconnect": "Disconnect",
+    "block": "Block",
+    "unblock": "Unblock",
+    "mockNote": "Actions update mock frontend state only. Real enforcement happens on the Lanova server.",
+    "emptyFilter": "No devices match this filter",
+    "col": {
+      "device": "Device",
+      "ipv4": "IPv4",
+      "connectedFor": "Connected for",
+      "lastActivity": "Last activity"
+    },
+    "host": "Host",
+    "you": "You",
+    "viewDetails": "View details"
+  },
+  "trash": {
+    "title": "Trash",
+    "description": {
+      "one": "{{count}} item · restore items to their original location",
+      "other": "{{count}} items · restore items to their original location"
+    },
+    "emptyConfirm": {
+      "title": "Empty Trash?",
+      "message": {
+        "one": "All {{count}} item in Trash will be permanently deleted. This cannot be undone.",
+        "other": "All {{count}} items in Trash will be permanently deleted. This cannot be undone."
+      },
+      "confirm": "Empty Trash"
+    },
+    "emptied": "Trash emptied",
+    "emptiedDetail": {
+      "one": "{{count}} item permanently deleted",
+      "other": "{{count}} items permanently deleted"
+    },
+    "emptyFailed": "Could not empty Trash",
+    "restoreCount": "Restore {{count}}",
+    "deleteCount": "Delete {{count}}",
+    "emptyTrash": "Empty Trash",
+    "warning": "Items deleted permanently from Trash cannot be recovered. Folder contents are deleted with the folder.",
+    "searchPlaceholder": "Search in Trash…",
+    "searchLabel": "Search Trash",
+    "clearSearch": "Clear search",
+    "shownOf": "{{shown}} of {{total}} shown",
+    "selectAll": "Select all",
+    "selectItem": "Select {{name}}",
+    "emptyTitle": "Trash is empty",
+    "emptyDescription": "Items you delete are kept here until you empty the Trash.",
+    "noMatchTitle": "No matching items",
+    "noMatchDescription": "Nothing in Trash matches \"{{query}}\".",
+    "restore": "Restore",
+    "deletePermanently": "Delete permanently",
+    "col": {
+      "name": "Name",
+      "location": "Original location",
+      "size": "Size",
+      "deleted": "Deleted"
+    },
+    "preview": "Preview {{name}}",
+    "folderTitle": "Inside {{name}}",
+    "folderHint": "Read-only view of a deleted folder. Restore it to use its files again.",
+    "folderEmpty": "This folder is empty",
+    "openFolder": "Folder",
+    "summary": {
+      "one": "{{count}} item · {{size}} used",
+      "other": "{{count}} items · {{size}} used"
+    }
+  },
+  "files": {
+    "home": "Home",
+    "dropInto": "Drop to move into \"{{name}}\"",
+    "noResults": "No results for \"{{query}}\"",
+    "tryDifferent": "Try a different name.",
+    "trySearchAll": "Try searching all files instead.",
+    "searchAll": "Search all files",
+    "noFilterMatch": "No items match the current filters",
+    "clearFilters": "Clear filters",
+    "goHome": "Go to Home"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "title": "Recent activity",
+  "description": "What you did recently, on every device. Undo a change in one click.",
+  "count": {
+    "one": "{{count}} entry",
+    "other": "{{count}} entries"
+  },
+  "empty": "No activity yet",
+  "emptyDescription": "Uploads, renames, moves and other changes you make show up here.",
+  "type": {
+    "upload": "Uploaded",
+    "download": "Downloaded",
+    "rename": "Renamed",
+    "move": "Moved",
+    "copy": "Copied",
+    "create_folder": "Created folder",
+    "trash": "Moved to Trash",
+    "delete_permanent": "Deleted permanently",
+    "restore": "Restored",
+    "edit": "Edited"
+  },
+  "location": "Location",
+  "device": "Device",
+  "undo": {
+    "button": "Undo",
+    "aria": "Undo: {{action}} {{name}}",
+    "success": "Undone",
+    "successDescription": "{{action}} “{{name}}” was undone.",
+    "failed": "Couldn't undo",
+    "unavailable": "This action can no longer be undone.",
+    "conflict": "The item changed or its original place is taken, so it can't be undone.",
+    "reason": {
+      "irreversible": "This action can't be undone.",
+      "already_undone": "Already undone.",
+      "changed": "The item has changed since, so this can't be undone.",
+      "missing": "The item no longer exists.",
+      "not_owner": "Only the person who did this can undo it.",
+      "forbidden": "You don't have permission to undo this here, or the location is protected.",
+      "unknown": "Undo isn't available for this action."
+    }
+  },
+  "pdf": {
+    "fitWidth": "Fit width",
+    "openInNewTab": "Open in new tab",
+    "pageIndicator": "{{page}} / {{total}}",
+    "pageAria": "Page {{page}}"
+  },
+  "fromTo": "{{from}} → {{to}}"
+}

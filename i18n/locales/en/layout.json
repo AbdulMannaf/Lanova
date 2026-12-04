@@ -1,0 +1,159 @@
+{
+  "nav": {
+    "main": "Main",
+    "overview": "Overview",
+    "allFiles": "All Files",
+    "volumes": "Volumes",
+    "recent": "Recent Files",
+    "starred": "Starred",
+    "shared": "Shared",
+    "trash": "Trash",
+    "activity": "Recent activity",
+    "more": "More",
+    "duplicates": "Duplicate Files"
+  },
+  "sidebar": {
+    "recentTasks": "Recent tasks",
+    "viewAll": "View all",
+    "tasks": "Tasks",
+    "tasksActive": {
+      "one": "Tasks ({{count}} active)",
+      "other": "Tasks ({{count}} active)"
+    },
+    "noRecentTasks": "No recent tasks. Uploads, downloads and scans appear here.",
+    "storage": "Storage",
+    "storageUsedOf": "{{used}} of {{total}} used",
+    "used": "{{size}} used",
+    "free": "{{size}} free",
+    "closeNavigation": "Close navigation"
+  },
+  "breadcrumbs": {
+    "label": "Breadcrumb",
+    "home": "Home",
+    "showFull": "Show the full path",
+    "fullPath": "Full path"
+  },
+  "topbar": {
+    "openNavigation": "Open navigation",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "goToOverview": "Go to overview",
+    "mockMode": "Mock mode",
+    "serverOnline": "Server online",
+    "serverOffline": "Server offline",
+    "online": "Online",
+    "offline": "Offline",
+    "serverStatusOn": "Server {{status}} on {{host}}",
+    "addressesHeader": "Server addresses · click to copy",
+    "showAllAddresses": "Show all server addresses",
+    "copyAddress": "Copy {{url}}",
+    "copyServerUrl": "Copy server URL",
+    "serverAddresses": "Server addresses",
+    "copyFailed": "Copy failed",
+    "clipboardBlocked": "Your browser blocked clipboard access.",
+    "connectedDevices": {
+      "one": "{{count}} connected device",
+      "other": "{{count}} connected devices"
+    },
+    "connected": "connected",
+    "tasks": "Tasks",
+    "tasksActive": {
+      "one": "Tasks ({{count}} active)",
+      "other": "Tasks ({{count}} active)"
+    },
+    "showDropZone": "Show Drop Zone",
+    "hideDropZone": "Hide Drop Zone",
+    "themeCurrent": "Theme: {{theme}}",
+    "settings": "Settings",
+    "user": "User",
+    "roleOnDevice": "{{role}} · on {{device}}",
+    "thisDevice": "this device",
+    "readWriteAccess": "Read & write access",
+    "readOnlyAccess": "Read-only access",
+    "connectedDevicesMenu": "Connected devices",
+    "keyboardShortcuts": "Keyboard shortcuts",
+    "signOut": "Sign out",
+    "accountMenu": "Account menu",
+    "signOutFailed": "Could not sign out",
+    "rootRole": "Administrator",
+    "noRole": "No role",
+    "profile": "Profile"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "summary": "{{running}} running · {{paused}} paused",
+    "noActive": "No active tasks",
+    "pauseAll": "Pause all",
+    "resumeAll": "Resume all",
+    "cancelAll": "Cancel all",
+    "clearFinished": "Clear finished",
+    "filterLabel": "Filter tasks",
+    "filter": {
+      "all": "All",
+      "active": "Active",
+      "done": "Finished"
+    },
+    "selected": {
+      "one": "{{count}} selected",
+      "other": "{{count}} selected"
+    },
+    "pause": "Pause",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "noMatch": "No tasks match this filter",
+    "noTasks": "No tasks yet",
+    "emptyHint": "Uploads and downloads appear here while they run.",
+    "selectAllShown": "Select all shown tasks",
+    "selectAll": "Select all",
+    "selectItem": "Select {{name}}",
+    "progress": "{{loaded}} / {{total}}",
+    "kind": {
+      "upload": "Upload",
+      "download": "Download",
+      "scan": "Scan"
+    },
+    "status": {
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "paused": "Paused · {{pct}}%",
+      "percent": "{{pct}}%"
+    }
+  },
+  "transfers": {
+    "inProgress": {
+      "one": "{{count}} transfer in progress",
+      "other": "{{count}} transfers in progress"
+    },
+    "complete": "Transfers complete",
+    "simulated": "· simulated",
+    "openTaskList": "Open task list",
+    "expand": "Expand",
+    "minimize": "Minimize",
+    "clear": "Clear",
+    "scansRunning": {
+      "one": "{{count}} duplicate scan running",
+      "other": "{{count}} duplicate scans running"
+    },
+    "tasksRunning": {
+      "one": "{{count}} task in progress",
+      "other": "{{count}} tasks in progress"
+    },
+    "scansComplete": "Duplicate scans finished",
+    "tasksComplete": "Tasks finished"
+  },
+  "live": {
+    "storage": {
+      "mounted": "{{name}} connected",
+      "ejected": "{{name}} was ejected",
+      "granted": "Access to {{name}} granted",
+      "revoked": "Access to {{name}} removed",
+      "changed": "Storage on the host changed",
+      "hint": "Volumes and folders were refreshed."
+    },
+    "files": {
+      "title": "This folder changed on the host",
+      "hint": "The list was refreshed automatically."
+    }
+  }
+}

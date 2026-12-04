@@ -1,0 +1,62 @@
+{
+  "title": "Profile",
+  "description": "Your account on this Lanova server.",
+  "account": {
+    "title": "Account",
+    "description": "How you appear to others, and what you can do.",
+    "displayName": "Display name",
+    "displayNameHint": "Shown in the top bar and in activity.",
+    "displayNameRequired": "Enter a display name.",
+    "invalidDisplayName": "This display name can't be used. Use 1 to 64 characters.",
+    "save": "Save",
+    "saved": "Display name updated",
+    "username": "Username",
+    "roles": "Roles",
+    "accessLevel": "Access level"
+  },
+  "permissions": {
+    "title": "Permissions",
+    "all": "Administrator: every permission.",
+    "none": "No permissions.",
+    "managedOnHost": "Users and roles are managed in the Lanova desktop app on the host.",
+    "names": {
+      "files_browse": "Browse folders",
+      "files_read": "Open files",
+      "files_download": "Download",
+      "files_upload": "Upload",
+      "files_create": "Create folders",
+      "files_rename": "Rename",
+      "files_copy": "Copy",
+      "files_move": "Move",
+      "files_trash": "Move to Trash",
+      "files_deletePermanent": "Delete permanently",
+      "files_restore": "Restore from Trash",
+      "files_archive": "Create archives",
+      "files_extract": "Extract archives",
+      "files_star": "Star items",
+      "devices_manage": "Manage devices",
+      "activity_viewAll": "View all activity"
+    }
+  },
+  "password": {
+    "title": "Password",
+    "description": "Change the password you use to sign in.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "show": "Show passwords",
+    "hide": "Hide passwords",
+    "submit": "Change password",
+    "missing": "Fill in all three password fields.",
+    "mismatch": "The new passwords don't match.",
+    "wrongPassword": "The current password is wrong.",
+    "weakPassword": "The new password is too weak. Use a longer password.",
+    "locked": {
+      "one": "Too many failed attempts. Try again in {{count}} minute.",
+      "other": "Too many failed attempts. Try again in {{count}} minutes."
+    },
+    "changed": "Password changed",
+    "otherDevicesSignedOut": "Your other devices were signed out. This one stays signed in.",
+    "note": "Changing the password signs you out on all other devices."
+  }
+}

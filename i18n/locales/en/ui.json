@@ -1,0 +1,32 @@
+{
+  "errorState": {
+    "title": "Couldn't load this content",
+    "retry": "Try again"
+  },
+  "dismiss": "Dismiss",
+  "deviceStatus": {
+    "online": "Online",
+    "idle": "Idle",
+    "offline": "Offline",
+    "blocked": "Blocked"
+  },
+  "mockClip": "Lanova sample clip · mock mode",
+  "qr": {
+    "title": "QR code",
+    "hint": "Scan with another device on the same network.",
+    "aria": "QR code for {{url}}",
+    "show": "Show QR code for {{url}}"
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "text": "This page ran into a problem and could not be shown.",
+    "filesSafe": "Your files on the host are not affected. Reloading usually helps.",
+    "notFoundTitle": "Page not found",
+    "notFoundText": "This address doesn't lead to a page in Lanova.",
+    "reload": "Reload",
+    "home": "Go to Overview",
+    "back": "Go back",
+    "details": "Technical details",
+    "copy": "Copy details"
+  }
+}

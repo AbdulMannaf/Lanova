@@ -1,0 +1,65 @@
+{
+  "home": "Home",
+  "generic": "Something went wrong.",
+  "conflict": {
+    "one": "{{count}} item with the same name already exists in the destination.",
+    "other": "{{count}} items with the same name already exist in the destination."
+  },
+  "notFound": {
+    "destination": "The destination folder no longer exists.",
+    "item": "The item no longer exists.",
+    "selected": "One of the selected items no longer exists.",
+    "device": "Device not found.",
+    "share": "Share not found.",
+    "scan": "This scan no longer exists."
+  },
+  "readOnlyAccess": "Your access level is read-only. Ask the host to grant read/write access.",
+  "forbidden": {
+    "modify": "You don't have permission to modify items in \"{{name}}\". This location is read-only.",
+    "createFolders": "You don't have permission to create folders in \"{{name}}\". This location is read-only.",
+    "rename": "You don't have permission to rename items in \"{{name}}\". This location is read-only.",
+    "delete": "You don't have permission to delete items in \"{{name}}\". This location is read-only.",
+    "copyInto": "You don't have permission to copy items into \"{{name}}\". This location is read-only.",
+    "duplicate": "You don't have permission to duplicate items in \"{{name}}\". This location is read-only.",
+    "upload": "You don't have permission to upload into \"{{name}}\". This location is read-only."
+  },
+  "nameExists": "An item named \"{{name}}\" already exists here.",
+  "itemReadOnly": "This item is read-only.",
+  "cannotDeleteReadOnly": "\"{{name}}\" is read-only and cannot be deleted.",
+  "move": {
+    "destinationReadOnly": "\"{{name}}\" is read-only.",
+    "sourceReadOnly": "\"{{name}}\" is in a read-only location and cannot be moved.",
+    "moveIntoItself": "Cannot move \"{{name}}\" into itself.",
+    "copyIntoItself": "Cannot copy \"{{name}}\" into itself.",
+    "moveIntoSubfolder": "Cannot move \"{{name}}\" into one of its own subfolders.",
+    "copyIntoSubfolder": "Cannot copy \"{{name}}\" into one of its own subfolders."
+  },
+  "device": {
+    "protected": "You cannot change the host or the device you are using.",
+    "blocked": "Device is blocked.",
+    "thisBrowser": "This browser"
+  },
+  "share": {
+    "readOnly": "Read-only users cannot create shares.",
+    "anyoneWithLink": "Anyone with the link"
+  },
+  "api": {
+    "invalid_credentials": "Wrong username or password.",
+    "locked": {
+      "one": "Sign-in is locked. Try again in {{count}} minute.",
+      "other": "Sign-in is locked. Try again in {{count}} minutes."
+    },
+    "forbidden": "You don't have permission to do this.",
+    "outside_scope": "This location is outside the folders you can access.",
+    "csrf": "Your session could not be verified. Reload the page and try again.",
+    "not_found": "The item no longer exists.",
+    "conflict": "An item with the same name already exists.",
+    "not_implemented": "This feature is not available on this server yet.",
+    "unauthenticated": "Your session has ended. Sign in again.",
+    "protected": "This is a protected system location and can't be changed."
+  },
+  "edit": {
+    "readOnly": "You can only view this file.",
+    "modified": "The file was changed after you opened it."
+  }
+}

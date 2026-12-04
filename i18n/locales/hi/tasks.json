@@ -1,0 +1,49 @@
+{
+  "state": {
+    "queued": "दूसरे कार्य की प्रतीक्षा",
+    "cancelled": "रद्द किया गया",
+    "error": "विफल",
+    "preparing": "तैयारी हो रही है…",
+    "items": {
+      "one": "{{total}} में से {{processed}} आइटम",
+      "other": "{{total}} में से {{processed}} आइटम"
+    }
+  },
+  "title": {
+    "move": "{{name}} ले जाया जा रहा है",
+    "copy": "{{name}} कॉपी हो रहा है",
+    "moveTo": {
+      "one": "{{count}} आइटम {{destination}} में ले जाया जा रहा है",
+      "other": "{{count}} आइटम {{destination}} में ले जाए जा रहे हैं"
+    },
+    "copyTo": {
+      "one": "{{count}} आइटम {{destination}} में कॉपी हो रहा है",
+      "other": "{{count}} आइटम {{destination}} में कॉपी हो रहे हैं"
+    },
+    "trash": "{{name}} ट्रैश में ले जाया जा रहा है",
+    "delete": "{{name}} हटाया जा रहा है",
+    "emptyTrash": "ट्रैश खाली हो रहा है",
+    "extract": "{{name}} निकाला जा रहा है",
+    "compress": "{{name}} बनाया जा रहा है"
+  },
+  "done": {
+    "move": "{{name}} ले जाया गया",
+    "copy": "{{name}} कॉपी हुआ",
+    "trash": "{{name}} ट्रैश में ले जाया गया",
+    "delete": "{{name}} हटाया गया",
+    "emptyTrash": "ट्रैश खाली हुआ",
+    "extract": "{{name}} निकाला गया",
+    "compress": "{{name}} बनाया गया"
+  },
+  "failed": {
+    "move": "{{name}} ले जाया नहीं जा सका",
+    "copy": "{{name}} कॉपी नहीं हो सका",
+    "trash": "{{name}} ट्रैश में नहीं ले जाया जा सका",
+    "delete": "{{name}} हटाया नहीं जा सका",
+    "emptyTrash": "ट्रैश खाली नहीं हो सका",
+    "extract": "{{name}} निकाला नहीं जा सका",
+    "compress": "{{name}} बनाया नहीं जा सका"
+  },
+  "lost": "यह कार्य चलते समय होस्ट फिर से शुरू हुआ।",
+  "mockArchive": "आर्काइव के लिए असली Lanova होस्ट चाहिए; मॉक मोड में फ़ाइलों की सामग्री नहीं होती।"
+}

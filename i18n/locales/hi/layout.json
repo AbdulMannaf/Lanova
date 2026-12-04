@@ -1,0 +1,159 @@
+{
+  "nav": {
+    "main": "मुख्य",
+    "overview": "अवलोकन",
+    "allFiles": "सभी फ़ाइलें",
+    "volumes": "वॉल्यूम",
+    "recent": "हाल की फ़ाइलें",
+    "starred": "तारांकित",
+    "shared": "साझा",
+    "trash": "रद्दी",
+    "activity": "हाल की गतिविधि",
+    "more": "और",
+    "duplicates": "डुप्लिकेट फ़ाइलें"
+  },
+  "sidebar": {
+    "recentTasks": "हाल के कार्य",
+    "viewAll": "सभी देखें",
+    "tasks": "कार्य",
+    "tasksActive": {
+      "one": "कार्य ({{count}} सक्रिय)",
+      "other": "कार्य ({{count}} सक्रिय)"
+    },
+    "noRecentTasks": "कोई हालिया कार्य नहीं। अपलोड, डाउनलोड और स्कैन यहाँ दिखते हैं।",
+    "storage": "संग्रहण",
+    "storageUsedOf": "{{total}} में से {{used}} उपयोग किया गया",
+    "used": "{{size}} उपयोग किया गया",
+    "free": "{{size}} खाली",
+    "closeNavigation": "नेविगेशन बंद करें"
+  },
+  "breadcrumbs": {
+    "label": "पथ",
+    "home": "होम",
+    "showFull": "पूरा पथ दिखाएँ",
+    "fullPath": "पूरा पथ"
+  },
+  "topbar": {
+    "openNavigation": "नेविगेशन खोलें",
+    "expandSidebar": "साइडबार फैलाएँ",
+    "collapseSidebar": "साइडबार संक्षिप्त करें",
+    "goToOverview": "अवलोकन पर जाएँ",
+    "mockMode": "मॉक मोड",
+    "serverOnline": "सर्वर ऑनलाइन है",
+    "serverOffline": "सर्वर ऑफ़लाइन है",
+    "online": "ऑनलाइन",
+    "offline": "ऑफ़लाइन",
+    "serverStatusOn": "{{host}} पर सर्वर {{status}}",
+    "addressesHeader": "सर्वर पते · कॉपी करने के लिए क्लिक करें",
+    "showAllAddresses": "सभी सर्वर पते दिखाएँ",
+    "copyAddress": "{{url}} कॉपी करें",
+    "copyServerUrl": "सर्वर URL कॉपी करें",
+    "serverAddresses": "सर्वर पते",
+    "copyFailed": "कॉपी नहीं हो सका",
+    "clipboardBlocked": "आपके ब्राउज़र ने क्लिपबोर्ड तक पहुँच रोक दी।",
+    "connectedDevices": {
+      "one": "{{count}} कनेक्टेड डिवाइस",
+      "other": "{{count}} कनेक्टेड डिवाइस"
+    },
+    "connected": "कनेक्टेड",
+    "tasks": "कार्य",
+    "tasksActive": {
+      "one": "कार्य ({{count}} सक्रिय)",
+      "other": "कार्य ({{count}} सक्रिय)"
+    },
+    "showDropZone": "ड्रॉप ज़ोन दिखाएँ",
+    "hideDropZone": "ड्रॉप ज़ोन छिपाएँ",
+    "themeCurrent": "थीम: {{theme}}",
+    "settings": "सेटिंग्स",
+    "user": "उपयोगकर्ता",
+    "roleOnDevice": "{{role}} · {{device}} पर",
+    "thisDevice": "यह डिवाइस",
+    "readWriteAccess": "पढ़ने और लिखने की अनुमति",
+    "readOnlyAccess": "केवल पढ़ने की अनुमति",
+    "connectedDevicesMenu": "कनेक्टेड डिवाइस",
+    "keyboardShortcuts": "कीबोर्ड शॉर्टकट",
+    "signOut": "साइन आउट करें",
+    "accountMenu": "खाता मेनू",
+    "signOutFailed": "साइन आउट नहीं हो सका",
+    "rootRole": "व्यवस्थापक",
+    "noRole": "कोई भूमिका नहीं",
+    "profile": "प्रोफ़ाइल"
+  },
+  "tasks": {
+    "title": "कार्य",
+    "summary": "{{running}} चल रहे · {{paused}} रुके हुए",
+    "noActive": "कोई सक्रिय कार्य नहीं",
+    "pauseAll": "सभी रोकें",
+    "resumeAll": "सभी फिर से शुरू करें",
+    "cancelAll": "सभी रद्द करें",
+    "clearFinished": "पूर्ण हटाएँ",
+    "filterLabel": "कार्य फ़िल्टर करें",
+    "filter": {
+      "all": "सभी",
+      "active": "सक्रिय",
+      "done": "पूर्ण"
+    },
+    "selected": {
+      "one": "{{count}} चयनित",
+      "other": "{{count}} चयनित"
+    },
+    "pause": "रोकें",
+    "resume": "फिर से शुरू करें",
+    "cancel": "रद्द करें",
+    "noMatch": "इस फ़िल्टर से कोई कार्य मेल नहीं खाता",
+    "noTasks": "अभी कोई कार्य नहीं",
+    "emptyHint": "अपलोड और डाउनलोड चलते समय यहाँ दिखाई देते हैं।",
+    "selectAllShown": "दिखाए गए सभी कार्य चुनें",
+    "selectAll": "सभी चुनें",
+    "selectItem": "{{name}} चुनें",
+    "progress": "{{loaded}} / {{total}}",
+    "kind": {
+      "upload": "अपलोड",
+      "download": "डाउनलोड",
+      "scan": "स्कैन"
+    },
+    "status": {
+      "done": "पूर्ण",
+      "cancelled": "रद्द किया गया",
+      "failed": "विफल",
+      "paused": "रुका हुआ · {{pct}}%",
+      "percent": "{{pct}}%"
+    }
+  },
+  "transfers": {
+    "inProgress": {
+      "one": "{{count}} स्थानांतरण जारी है",
+      "other": "{{count}} स्थानांतरण जारी हैं"
+    },
+    "complete": "स्थानांतरण पूर्ण",
+    "simulated": "· सिम्युलेटेड",
+    "openTaskList": "कार्य सूची खोलें",
+    "expand": "फैलाएँ",
+    "minimize": "छोटा करें",
+    "clear": "हटाएँ",
+    "scansRunning": {
+      "one": "{{count}} डुप्लिकेट स्कैन चल रहा है",
+      "other": "{{count}} डुप्लिकेट स्कैन चल रहे हैं"
+    },
+    "tasksRunning": {
+      "one": "{{count}} कार्य जारी है",
+      "other": "{{count}} कार्य जारी हैं"
+    },
+    "scansComplete": "डुप्लिकेट स्कैन पूरे हुए",
+    "tasksComplete": "कार्य पूरे हुए"
+  },
+  "live": {
+    "storage": {
+      "mounted": "{{name}} कनेक्ट हुआ",
+      "ejected": "{{name}} निकाला गया",
+      "granted": "{{name}} की अनुमति मिली",
+      "revoked": "{{name}} की अनुमति हटाई गई",
+      "changed": "होस्ट का स्टोरेज बदला",
+      "hint": "वॉल्यूम और फ़ोल्डर रीफ़्रेश किए गए।"
+    },
+    "files": {
+      "title": "होस्ट पर यह फ़ोल्डर बदला",
+      "hint": "सूची अपने आप रीफ़्रेश हो गई।"
+    }
+  }
+}

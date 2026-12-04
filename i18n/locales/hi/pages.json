@@ -1,0 +1,276 @@
+{
+  "common": {
+    "gridView": "ग्रिड दृश्य",
+    "listView": "सूची दृश्य",
+    "viewMode": "दृश्य मोड",
+    "never": "कभी नहीं",
+    "actions": "कार्रवाइयाँ",
+    "status": "स्थिति",
+    "access": "पहुँच",
+    "updatedMockOnly": "केवल मॉक स्थिति में अपडेट किया गया।",
+    "actionFailed": "कार्रवाई विफल रही",
+    "copyFailed": "कॉपी नहीं हो सका",
+    "itemCount": {
+      "one": "{{count}} आइटम",
+      "other": "{{count}} आइटम"
+    }
+  },
+  "overview": {
+    "title": "अवलोकन",
+    "description": "{{host}} पर फ़ाइलें प्रबंधित की जा रही हैं · {{platform}} · {{since}} से चालू",
+    "loadingServer": "सर्वर लोड हो रहा है…",
+    "browseFiles": "फ़ाइलें ब्राउज़ करें",
+    "freeSpace": "खाली स्थान",
+    "ofTotal": "{{total}} में से",
+    "files": "फ़ाइलें",
+    "indexedMock": "मॉक फ़ाइल सिस्टम में अनुक्रमित",
+    "folders": "फ़ोल्डर",
+    "connectedDevices": "कनेक्टेड डिवाइस",
+    "knownDevices": {
+      "one": "{{count}} ज्ञात",
+      "other": "{{count}} ज्ञात"
+    },
+    "storageTitle": "संग्रहण",
+    "usedOf": "{{total}} में से {{used}} उपयोग किया गया",
+    "volumes": "वॉल्यूम",
+    "used": "उपयोग किया गया",
+    "free": "{{size}} खाली",
+    "storageByType": "फ़ाइल प्रकार के अनुसार संग्रहण",
+    "breakdownTooltip": "{{kind}}: {{size}}",
+    "kindPlural": {
+      "folder": "फ़ोल्डर",
+      "pdf": "PDF",
+      "image": "चित्र",
+      "video": "वीडियो",
+      "audio": "ऑडियो",
+      "text": "टेक्स्ट फ़ाइलें",
+      "document": "दस्तावेज़",
+      "spreadsheet": "स्प्रेडशीट",
+      "presentation": "प्रस्तुतियाँ",
+      "archive": "आर्काइव",
+      "code": "कोड",
+      "unknown": "अन्य"
+    },
+    "manage": "प्रबंधित करें",
+    "you": "आप",
+    "recentFiles": "हाल की फ़ाइलें",
+    "viewAll": "सभी देखें",
+    "recentActivity": "हाल की गतिविधि",
+    "activity": {
+      "upload": "अपलोड किया",
+      "download": "डाउनलोड किया",
+      "rename": "नाम बदला",
+      "move": "ले जाया गया",
+      "create_folder": "फ़ोल्डर बनाया",
+      "delete": "हटाया",
+      "share": "साझा किया",
+      "copy": "कॉपी किया",
+      "restore": "पुनर्स्थापित किया",
+      "edit": "संपादित"
+    },
+    "footer": "Lanova {{version}} · {{name}} के रूप में साइन इन ·"
+  },
+  "volumes": {
+    "title": "वॉल्यूम",
+    "description": "{{host}} ({{platform}}) द्वारा उपलब्ध कराए गए संग्रहण स्थान। उपलब्ध स्थान और अनुमतियाँ होस्ट प्लेटफ़ॉर्म पर निर्भर करती हैं।",
+    "kind": {
+      "internal": "आंतरिक",
+      "removable": "हटाने योग्य",
+      "sdcard": "SD कार्ड",
+      "system": "सिस्टम"
+    },
+    "used": "{{size}} उपयोग किया गया",
+    "freeOf": "{{total}} में से {{free}} खाली",
+    "open": "खोलें",
+    "openInDropZone": "ड्रॉप ज़ोन में खोलें"
+  },
+  "recent": {
+    "title": "हाल की फ़ाइलें",
+    "description": "वे फ़ाइलें जिन्हें आपने हाल ही में खोला या बदला",
+    "empty": "कोई हाल की फ़ाइल नहीं"
+  },
+  "starred": {
+    "title": "तारांकित",
+    "description": "त्वरित पहुँच के लिए आपके द्वारा चिह्नित फ़ाइलें और फ़ोल्डर",
+    "emptyTitle": "अभी तक कुछ भी तारांकित नहीं",
+    "emptyDescription": "किसी भी फ़ाइल या फ़ोल्डर पर राइट-क्लिक करें और “तारांकित में जोड़ें” चुनें।"
+  },
+  "flatList": {
+    "description": {
+      "one": "{{description}} · {{count}} आइटम",
+      "other": "{{description}} · {{count}} आइटम"
+    },
+    "filterPlaceholder": "नाम से फ़िल्टर करें…",
+    "filter": "फ़िल्टर"
+  },
+  "shared": {
+    "title": "साझा",
+    "description": "सिम्युलेटेड साझा लिंक — मॉक मोड में नेटवर्क पर उपलब्ध नहीं",
+    "filterByStatus": "स्थिति के अनुसार फ़िल्टर करें",
+    "allStatuses": "सभी स्थितियाँ",
+    "status": {
+      "active": "सक्रिय",
+      "expired": "समाप्त",
+      "disabled": "अक्षम"
+    },
+    "permission": {
+      "view": "देख सकते हैं",
+      "download": "देखें और डाउनलोड करें",
+      "edit": "संपादित कर सकते हैं"
+    },
+    "linkCopied": "लिंक कॉपी किया गया (सिम्युलेटेड)",
+    "stopConfirm": {
+      "title": "साझा करना बंद करें?",
+      "message": "\"{{name}}\" का लिंक उन सभी के लिए काम करना बंद कर देगा जिनके साथ इसे साझा किया गया था।",
+      "confirm": "साझाकरण हटाएँ"
+    },
+    "removed": "साझाकरण हटाया गया",
+    "removeFailed": "साझाकरण नहीं हटाया जा सका",
+    "updated": "साझाकरण अपडेट किया गया",
+    "updateFailed": "अपडेट विफल रहा",
+    "emptyTitle": "कोई साझा आइटम नहीं",
+    "emptyDescription": "लिंक बनाने के लिए किसी फ़ाइल पर राइट-क्लिक करें और साझा करें… चुनें।",
+    "col": {
+      "item": "आइटम",
+      "sharedWith": "किसके साथ साझा",
+      "created": "बनाया गया",
+      "expires": "समाप्ति"
+    },
+    "accessPermission": "पहुँच अनुमति",
+    "opens": {
+      "one": "{{count}} बार खोला गया",
+      "other": "{{count}} बार खोला गया"
+    },
+    "copyLink": "लिंक कॉपी करें",
+    "disable": "अक्षम करें",
+    "enable": "सक्षम करें",
+    "showInFolder": "फ़ोल्डर में दिखाएँ",
+    "removeSharing": "साझाकरण हटाएँ"
+  },
+  "devices": {
+    "title": "कनेक्टेड डिवाइस",
+    "description": "आपके स्थानीय नेटवर्क के वे डिवाइस जो इस Lanova सर्वर से कनेक्ट हुए हैं",
+    "filter": {
+      "all": "सभी",
+      "online": "ऑनलाइन",
+      "idle": "निष्क्रिय",
+      "offline": "ऑफ़लाइन",
+      "blocked": "अवरुद्ध"
+    },
+    "access": {
+      "readWrite": "पढ़ें और लिखें",
+      "readOnly": "केवल पढ़ने योग्य",
+      "none": "कोई पहुँच नहीं"
+    },
+    "disconnectConfirm": {
+      "title": "{{name}} को डिस्कनेक्ट करें?",
+      "message": "डिवाइस साइन आउट हो जाएगा और फ़ाइलों तक पहुँचने के लिए उसे फिर से कनेक्ट करना होगा।",
+      "confirm": "डिस्कनेक्ट करें"
+    },
+    "disconnected": "{{name}} डिस्कनेक्ट किया गया",
+    "blockConfirm": {
+      "title": "{{name}} को अवरुद्ध करें?",
+      "message": "जब तक आप अवरोध नहीं हटाते, सर्वर {{ip}} ({{mac}}) को अस्वीकार करेगा।",
+      "confirm": "डिवाइस अवरुद्ध करें"
+    },
+    "blocked": "{{name}} अवरुद्ध किया गया",
+    "unblocked": "{{name}} से अवरोध हटाया गया",
+    "accessChanged": "पहुँच स्तर बदला गया",
+    "detailsLabel": "{{name}} का विवरण",
+    "hostDevice": "होस्ट डिवाइस",
+    "thisDevice": "यह डिवाइस",
+    "clientDevice": "क्लाइंट डिवाइस",
+    "row": {
+      "os": "ऑपरेटिंग सिस्टम",
+      "browser": "ब्राउज़र / क्लाइंट",
+      "ipv4": "IPv4 पता",
+      "mac": "MAC पता",
+      "connectedSince": "कब से कनेक्टेड",
+      "duration": "कनेक्शन अवधि",
+      "lastActivity": "अंतिम गतिविधि",
+      "lastActivityValue": "{{relative}} ({{date}})",
+      "transferred": "स्थानांतरित डेटा",
+      "accessLevel": "पहुँच स्तर",
+      "changeAccess": "पहुँच बदलें"
+    },
+    "lockedNote": "होस्ट और आपके द्वारा उपयोग किए जा रहे डिवाइस को डिस्कनेक्ट या अवरुद्ध नहीं किया जा सकता।",
+    "unblockDevice": "डिवाइस से अवरोध हटाएँ",
+    "disconnect": "डिस्कनेक्ट करें",
+    "block": "अवरुद्ध करें",
+    "unblock": "अवरोध हटाएँ",
+    "mockNote": "कार्रवाइयाँ केवल मॉक फ़्रंटएंड स्थिति को अपडेट करती हैं। वास्तविक प्रवर्तन Lanova सर्वर पर होता है।",
+    "emptyFilter": "इस फ़िल्टर से कोई डिवाइस मेल नहीं खाता",
+    "col": {
+      "device": "डिवाइस",
+      "ipv4": "IPv4",
+      "connectedFor": "कनेक्शन अवधि",
+      "lastActivity": "अंतिम गतिविधि"
+    },
+    "host": "होस्ट",
+    "you": "आप",
+    "viewDetails": "विवरण देखें"
+  },
+  "trash": {
+    "title": "रद्दी",
+    "description": {
+      "one": "{{count}} आइटम · आइटम को उनके मूल स्थान पर पुनर्स्थापित करें",
+      "other": "{{count}} आइटम · आइटम को उनके मूल स्थान पर पुनर्स्थापित करें"
+    },
+    "emptyConfirm": {
+      "title": "रद्दी खाली करें?",
+      "message": {
+        "one": "रद्दी का {{count}} आइटम स्थायी रूप से हटा दिया जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
+        "other": "रद्दी के सभी {{count}} आइटम स्थायी रूप से हटा दिए जाएँगे। इसे पूर्ववत नहीं किया जा सकता।"
+      },
+      "confirm": "रद्दी खाली करें"
+    },
+    "emptied": "रद्दी खाली की गई",
+    "emptiedDetail": {
+      "one": "{{count}} आइटम स्थायी रूप से हटाया गया",
+      "other": "{{count}} आइटम स्थायी रूप से हटाए गए"
+    },
+    "emptyFailed": "रद्दी खाली नहीं की जा सकी",
+    "restoreCount": "{{count}} पुनर्स्थापित करें",
+    "deleteCount": "{{count}} हटाएँ",
+    "emptyTrash": "रद्दी खाली करें",
+    "warning": "रद्दी से स्थायी रूप से हटाए गए आइटम पुनर्प्राप्त नहीं किए जा सकते। फ़ोल्डर की सामग्री फ़ोल्डर के साथ हटा दी जाती है।",
+    "searchPlaceholder": "रद्दी में खोजें…",
+    "searchLabel": "रद्दी में खोजें",
+    "clearSearch": "खोज साफ़ करें",
+    "shownOf": "{{total}} में से {{shown}} दिखाए गए",
+    "selectAll": "सभी चुनें",
+    "selectItem": "{{name}} चुनें",
+    "emptyTitle": "रद्दी खाली है",
+    "emptyDescription": "आपके द्वारा हटाए गए आइटम रद्दी खाली करने तक यहाँ रखे जाते हैं।",
+    "noMatchTitle": "कोई मेल खाता आइटम नहीं",
+    "noMatchDescription": "रद्दी में \"{{query}}\" से मेल खाता कुछ भी नहीं है।",
+    "restore": "पुनर्स्थापित करें",
+    "deletePermanently": "स्थायी रूप से हटाएँ",
+    "col": {
+      "name": "नाम",
+      "location": "मूल स्थान",
+      "size": "आकार",
+      "deleted": "हटाया गया"
+    },
+    "preview": "{{name}} का पूर्वावलोकन",
+    "folderTitle": "{{name}} के अंदर",
+    "folderHint": "हटाए गए फ़ोल्डर का केवल-पढ़ने वाला दृश्य। इसकी फ़ाइलें फिर से उपयोग करने के लिए इसे पुनर्स्थापित करें।",
+    "folderEmpty": "यह फ़ोल्डर खाली है",
+    "openFolder": "फ़ोल्डर",
+    "summary": {
+      "one": "{{count}} आइटम · {{size}} उपयोग में",
+      "other": "{{count}} आइटम · {{size}} उपयोग में"
+    }
+  },
+  "files": {
+    "home": "होम",
+    "dropInto": "\"{{name}}\" में ले जाने के लिए छोड़ें",
+    "noResults": "\"{{query}}\" के लिए कोई परिणाम नहीं",
+    "tryDifferent": "कोई दूसरा नाम आज़माएँ।",
+    "trySearchAll": "इसके बजाय सभी फ़ाइलों में खोजकर देखें।",
+    "searchAll": "सभी फ़ाइलों में खोजें",
+    "noFilterMatch": "वर्तमान फ़िल्टर से कोई आइटम मेल नहीं खाता",
+    "clearFilters": "फ़िल्टर साफ़ करें",
+    "goHome": "होम पर जाएँ"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "thisDevice": "This Device",
+  "hostDevice": "Host Device",
+  "onlyOnHost": "(only on the host)",
+  "network": "Network",
+  "current": "Current connection"
+}

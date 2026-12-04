@@ -1,0 +1,111 @@
+{
+  "appName": "Lanova",
+  "actions": {
+    "ok": "OK",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "delete": "Delete",
+    "remove": "Remove",
+    "rename": "Rename",
+    "copy": "Copy",
+    "copied": "Copied",
+    "open": "Open",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "back": "Back",
+    "next": "Next",
+    "previous": "Previous",
+    "confirm": "Confirm",
+    "apply": "Apply",
+    "reset": "Reset",
+    "clear": "Clear",
+    "search": "Search",
+    "download": "Download",
+    "upload": "Upload",
+    "start": "Start",
+    "stop": "Stop",
+    "restart": "Restart",
+    "pause": "Pause",
+    "resume": "Resume",
+    "showMore": "Show more",
+    "selectAll": "Select all",
+    "create": "Create"
+  },
+  "states": {
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "empty": "Nothing here yet",
+    "error": "Something went wrong",
+    "unknown": "Unknown",
+    "none": "None",
+    "yes": "Yes",
+    "no": "No",
+    "on": "On",
+    "off": "Off"
+  },
+  "kinds": {
+    "folder": "Folder",
+    "pdf": "PDF",
+    "image": "Image",
+    "video": "Video",
+    "audio": "Audio",
+    "text": "Text",
+    "document": "Document",
+    "spreadsheet": "Spreadsheet",
+    "presentation": "Presentation",
+    "archive": "Archive",
+    "code": "Code",
+    "unknown": "File"
+  },
+  "typeLabel": {
+    "withExt": "{{ext}} {{kind}}",
+    "file": "{{ext}} file"
+  },
+  "units": {
+    "bytes": [
+      "B",
+      "KB",
+      "MB",
+      "GB",
+      "TB",
+      "PB"
+    ],
+    "duration": {
+      "dh": "{{d}}d {{h}}h",
+      "hm": "{{h}}h {{m}}m",
+      "m": "{{m}}m"
+    },
+    "items": {
+      "one": "{{count}} item",
+      "other": "{{count}} items"
+    }
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "systemHint": "Follows your device's light or dark mode"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "access": {
+    "read-write": "Read & write",
+    "read-only": "Read only",
+    "none": "No access"
+  },
+  "errors": {
+    "network": "Cannot reach the Lanova server. Check that it is running and you are on the same network.",
+    "requestFailed": "Request failed ({{status}})",
+    "generic": "Something went wrong. Please try again."
+  },
+  "validation": {
+    "nameEmpty": "Name cannot be empty.",
+    "nameTooLong": "Name is too long (max {{max}} characters).",
+    "nameInvalidChars": "Name cannot contain {{chars}}",
+    "nameReserved": "That name is reserved."
+  }
+}
