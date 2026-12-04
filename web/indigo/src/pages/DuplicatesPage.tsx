@@ -1,0 +1,420 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CheckCheck, CopyCheck, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { duplicateService, fileService } from '../services';
+import { useServiceQuery } from '../hooks/useServiceQuery';
+import { canWrite, fileActions } from '../hooks/fileActions';
+import { controlScan, isScanActive, openScan, removeScan, scanDetail, scanFolderName, startScan, useDuplicates } from '../stores/duplicateStore';
+import { dialogs } from '../stores/dialogStore';
+import { useCan } from '../stores/authStore';
+import { useUi } from '../stores/uiStore';
+import { Badge, Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, Progress } from '../components/common/ui';
+import { Thumbnail } from '../components/files/FileIcon';
+import { DropdownMenu } from '../components/common/Menu';
+import { buildItemMenu } from '../components/files/FileContextMenu';
+import { isItemLocked } from '../utils/permissions';
+import { formatBytes, typeLabel } from '../utils/files';
+import { cn, formatDate, relativeTime } from '../utils/format';
+import { t as tr, useT } from '../i18n';
+import type { DuplicateGroup, DuplicateItem, DuplicateMode, DuplicateScan } from '../types';
+
+/** Groups rendered at first; more are added on request so huge results stay responsive. */
+const PAGE = 40;
+const MAX_FOLDERS = 20;
+const VIEW_KEY = 'lanova.duplicatesView';
+
+const locked = (i: DuplicateItem) => isItemLocked(i) || !!i.readOnly;
+
+/** Chooses one or more folders or drives (or everything) and starts a scan. */
+function NewScan() {
+  const { t } = useT();
+  const can = useCan();
+  const [folders, setFolders] = useState<{ id: string; name: string }[]>([]);
+  const [mode, setMode] = useState<DuplicateMode>('exact');
+  const [busy, setBusy] = useState(false);
+
+  const add = async () => {
+    const id = await dialogs.pickFolder({ title: tr('duplicates.new.pickTitle'), confirmLabel: tr('duplicates.new.pickConfirm'), excludeIds: [], initialFolderId: null });
+    if (id === undefined) return; // cancelled
+    if (id === null) return setFolders([]); // Home = every location
+    if (folders.some((f) => f.id === id) || folders.length >= MAX_FOLDERS) return;
+    let name = '';
+    try {
+      name = (await fileService.getFileById(id)).name;
+    } catch {
+      return;
+    }
+    setFolders((f) => [...f, { id, name }]);
+  };
+  const start = async () => {
+    setBusy(true);
+    await startScan(folders.length ? folders.map((f) => f.id) : null, mode);
+    setBusy(false);
+    setFolders([]);
+  };
+
+  return (
+    <Card className="p-4">
+      <h2 className="text-[14px] font-semibold">{t('duplicates.new.title')}</h2>
+      <p className="mt-0.5 text-[12.5px] text-muted">{t('duplicates.new.hint')}</p>
+      <ul className="mt-3 flex flex-wrap gap-2" aria-label={t('duplicates.new.chosen')}>
+        {!folders.length && (
+          <li className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2.5 text-[12.5px]">
+            <Globe className="size-3.5 text-accent" /> {t('duplicates.allLocations')}
+          </li>
+        )}
+        {folders.map((f) => (
+          <li key={f.id} className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-line bg-surface-2 pr-1 pl-2.5 text-[12.5px]">
+            <HardDrive className="size-3.5 shrink-0 text-accent" />
+            <span className="truncate" title={f.name}>{f.name}</span>
+            <IconButton size="sm" label={t('duplicates.new.removeFolder', { name: f.name })} onClick={() => setFolders(folders.filter((x) => x.id !== f.id))} className="size-6">
+              <X className="size-3.5" />
+            </IconButton>
+          </li>
+        ))}
+        <li>
+          <Button size="sm" variant="outline" icon={<FolderPlus className="size-3.5" />} disabled={folders.length >= MAX_FOLDERS} onClick={() => void add()}>
+            {t('duplicates.new.add')}
+          </Button>
+        </li>
+      </ul>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('duplicates.dialog.title')}>
+        {(['exact', 'visual'] as const).map((m) => (
+          <label key={m} className={cn('flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors', mode === m ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover')}>
+            <input type="radio" name="new-scan-mode" checked={mode === m} onChange={() => setMode(m)} className="mt-0.5 accent-[var(--c-accent)]" />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-medium">{t(`duplicates.mode.${m}.name`)}</span>
+              <span className="block text-[12px] text-muted">{t(`duplicates.mode.${m}.description`)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <div className="mt-3 flex justify-end">
+        <Button variant="primary" icon={<Search className="size-3.5" />} loading={busy} disabled={!can('files.read')} onClick={() => void start()}>
+          {folders.length > 1 ? t('duplicates.new.startMany', { count: folders.length }) : t('duplicates.dialog.start')}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function ScanList({ scans, activeId }: { scans: DuplicateScan[]; activeId: string | null }) {
+  const { t } = useT();
+  const tasks = useUi((s) => s.transfers);
+  return (
+    <Card className="overflow-hidden">
+      <ul className="max-h-64 divide-y divide-line overflow-auto" aria-label={t('duplicates.scans')}>
+        {scans.map((s) => {
+          const task = tasks.find((x) => x.scanId === s.id);
+          return (
+            <li key={s.id} className={cn('flex items-center gap-2 px-3 py-2.5', s.id === activeId && 'bg-accent-soft')}>
+              <button type="button" onClick={() => openScan(s.id)} aria-current={s.id === activeId || undefined} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left">
+                {s.mode === 'visual' ? <Images className="size-4 shrink-0 text-accent" /> : <CopyCheck className="size-4 shrink-0 text-accent" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium" title={(s.folderNames ?? []).join(', ')}>{scanFolderName(s)}</span>
+                  <span className="block truncate text-[12px] text-muted">
+                    {t(`duplicates.mode.${s.mode}.name`)} · {scanDetail(s)} · {relativeTime(s.startedAt)}
+                  </span>
+                  {isScanActive(s) && <Progress value={task?.loaded ?? 0} className="mt-1 h-1" tone={s.status === 'paused' ? 'warning' : 'accent'} />}
+                </span>
+              </button>
+              {(s.status === 'running' || s.status === 'queued') && (
+                <IconButton size="sm" label={t('layout.tasks.pause')} onClick={() => void controlScan(s.id, 'pause')}>
+                  <Pause className="size-3.5" />
+                </IconButton>
+              )}
+              {s.status === 'paused' && (
+                <IconButton size="sm" label={t('layout.tasks.resume')} onClick={() => void controlScan(s.id, 'resume')}>
+                  <Play className="size-3.5" />
+                </IconButton>
+              )}
+              <IconButton size="sm" label={isScanActive(s) ? t('layout.tasks.cancel') : t('duplicates.remove')} onClick={() => void (isScanActive(s) ? controlScan(s.id, 'cancel') : removeScan(s.id))}>
+                <X className="size-3.5" />
+              </IconButton>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+interface ItemProps {
+  item: DuplicateItem;
+  best: boolean;
+  visual: boolean;
+  checked: boolean;
+  onToggle: () => void;
+  siblings: DuplicateItem[];
+}
+
+function Badges({ item, best, visual, siblings }: Omit<ItemProps, 'checked' | 'onToggle'>) {
+  const { t } = useT();
+  if (best) return <Badge tone="success">{visual ? t('duplicates.best') : t('duplicates.oldest')}</Badge>;
+  if (!visual) return null;
+  return item.exactSet !== null && item.exactSet === siblings[0].exactSet ? <Badge tone="accent">{t('duplicates.identical')}</Badge> : <Badge tone="warning">{t('duplicates.similar', { pct: item.similarity })}</Badge>;
+}
+
+function Actions({ item, siblings }: { item: DuplicateItem; siblings: DuplicateItem[] }) {
+  const { t } = useT();
+  return (
+    <>
+      {/* Everything the file browser offers for this file: open, download, rename, info, trash… */}
+      <DropdownMenu
+        align="right"
+        minWidth={220}
+        items={buildItemMenu({ item, selection: [item], panel: 'main', siblings })}
+        trigger={({ onClick, open }) => (
+          <IconButton size="sm" label={t('duplicates.moreActions', { name: item.name })} active={open} onClick={onClick}>
+            <Ellipsis className="size-3.5" />
+          </IconButton>
+        )}
+      />
+      {/* Opens the folder that contains this copy and highlights it there. */}
+      <IconButton size="sm" label={t('duplicates.showInFolder', { location: item.location || t('actions.home') })} onClick={() => fileActions.showInFolder(item)}>
+        <FolderSymlink className="size-3.5" />
+      </IconButton>
+      <IconButton size="sm" label={t('duplicates.preview', { name: item.name })} onClick={() => fileActions.preview(item, siblings)}>
+        <Eye className="size-3.5" />
+      </IconButton>
+    </>
+  );
+}
+
+const sizeLine = (item: DuplicateItem) => `${typeLabel(item)} · ${formatBytes(item.size)}${item.width && item.height ? ` · ${item.width} × ${item.height}` : ''}`;
+
+function ItemRow(p: ItemProps) {
+  const { t } = useT();
+  const { item, visual, checked, onToggle, siblings } = p;
+  return (
+    <li className={cn('flex items-center gap-3 px-3 py-2', checked && 'bg-danger-soft')}>
+      <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="size-4 shrink-0 accent-[var(--c-accent)]" />
+      <button type="button" onClick={() => fileActions.preview(item, siblings)} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-16' : 'size-10')}>
+        <Thumbnail item={item} className="size-full" iconClass="size-5" />
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="min-w-0 truncate text-[13px] font-medium" title={item.name}>{item.name}</span>
+          <Badges {...p} />
+        </p>
+        <p className="truncate text-[12px] text-muted" title={item.location}>{item.location || t('actions.home')}</p>
+        <p className="truncate text-[11.5px] text-faint tabular-nums">
+          {sizeLine(item)} · {formatDate(item.modifiedAt, true)}
+        </p>
+      </div>
+      <Actions item={item} siblings={siblings} />
+    </li>
+  );
+}
+
+function ItemTile(p: ItemProps) {
+  const { t } = useT();
+  const { item, checked, onToggle, siblings } = p;
+  return (
+    <li className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border bg-surface', checked ? 'border-danger ring-1 ring-danger' : 'border-line')}>
+      <div className="relative aspect-[4/3] bg-surface-2">
+        <button type="button" onClick={() => fileActions.preview(item, siblings)} aria-label={t('duplicates.preview', { name: item.name })} className="block size-full">
+          <Thumbnail item={item} className="size-full" iconClass="size-10" />
+        </button>
+        <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="absolute top-2 left-2 size-4 accent-[var(--c-accent)]" />
+        <span className="absolute top-2 right-2">
+          <Badges {...p} />
+        </span>
+      </div>
+      <div className="min-w-0 px-2.5 pt-2">
+        <p className="truncate text-[13px] font-medium" title={item.name}>{item.name}</p>
+        <p className="truncate text-[11.5px] text-muted" title={item.location}>{item.location || t('actions.home')}</p>
+        <p className="truncate text-[11.5px] text-faint tabular-nums">{sizeLine(item)}</p>
+      </div>
+      <div className="mt-auto flex justify-end px-1 pb-1">
+        <Actions item={item} siblings={siblings} />
+      </div>
+    </li>
+  );
+}
+
+/** Select or unselect every file of a group (locked files excepted). */
+function GroupCheckbox({ group, sel, setSel }: { group: DuplicateGroup; sel: Set<string>; setSel: (s: Set<string>) => void }) {
+  const { t } = useT();
+  const ref = useRef<HTMLInputElement>(null);
+  const ids = group.items.filter((i) => !locked(i)).map((i) => i.id);
+  const n = ids.filter((id) => sel.has(id)).length;
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = n > 0 && n < ids.length;
+  }, [n, ids.length]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      disabled={!ids.length}
+      checked={ids.length > 0 && n === ids.length}
+      onChange={(e) => {
+        const next = new Set(sel);
+        ids.forEach((id) => (e.target.checked ? next.add(id) : next.delete(id)));
+        setSel(next);
+      }}
+      aria-label={t('duplicates.selectGroup', { name: group.items[0].name })}
+      title={t('duplicates.selectGroup', { name: group.items[0].name })}
+      className="size-4 shrink-0 accent-[var(--c-accent)]"
+    />
+  );
+}
+
+function Results({ scan }: { scan: DuplicateScan }) {
+  const { t } = useT();
+  // Re-checked by the host after every change, so deleted files leave the list.
+  const q = useServiceQuery(() => duplicateService.getScan(scan.id), [scan.id, scan.status], ['files']);
+  const groups = useMemo(() => q.data?.groups ?? [], [q.data]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [limit, setLimit] = useState(PAGE);
+  const visual = scan.mode === 'visual';
+  const [view, setView] = useState<'list' | 'grid'>(() => (localStorage.getItem(VIEW_KEY) as 'list' | 'grid' | null) ?? (visual ? 'grid' : 'list'));
+  const chooseView = (v: 'list' | 'grid') => {
+    setView(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
+  const selected = useMemo(() => groups.flatMap((g) => g.items).filter((i) => sel.has(i.id)), [groups, sel]);
+  const free = selected.reduce((n, i) => n + i.size, 0);
+
+  if (q.error && !q.data) return <ErrorState message={q.error} onRetry={q.refetch} />;
+  if (!q.data) return <LoadingState />;
+  if (!groups.length) return <EmptyState icon={<CheckCheck className="size-5" />} title={t('duplicates.noneTitle')} description={t(scan.groupCount ? 'duplicates.allHandled' : `duplicates.noneHint.${scan.mode}`)} />;
+
+  const toggle = (id: string) => {
+    const n = new Set(sel);
+    n.has(id) ? n.delete(id) : n.add(id);
+    setSel(n);
+  };
+  /** Everything but the first item; only for byte-identical files, similar ones need a look each. */
+  const extras = (g: DuplicateGroup) => g.items.slice(1).filter((i) => !locked(i)).map((i) => i.id);
+  const exact = groups.filter((g) => g.kind === 'exact');
+
+  const remove = async () => {
+    const whole = groups.filter((g) => g.items.every((i) => sel.has(i.id)));
+    if (
+      whole.length &&
+      !(await dialogs.confirm({
+        title: tr('duplicates.wholeGroup.title'),
+        message: tr('duplicates.wholeGroup.message', { count: whole.length }),
+        confirmLabel: tr('duplicates.wholeGroup.confirm'),
+        danger: true,
+        detail: whole.slice(0, 8).map((g) => g.items[0].name),
+      }))
+    )
+      return;
+    await fileActions.trash(selected);
+    setSel(new Set());
+  };
+
+  return (
+    <>
+      {scan.truncated && (
+        <p className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" /> {t('duplicates.truncated')}
+        </p>
+      )}
+      {visual && (
+        <p className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
+          <Images className="mt-0.5 size-3.5 shrink-0 text-accent" /> {t('duplicates.visualNote')}
+        </p>
+      )}
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 shadow-sm" role="toolbar" aria-label={t('duplicates.actions')}>
+        <span className="mr-auto text-[13px] font-medium">{selected.length ? t('duplicates.selected', { count: selected.length, size: formatBytes(free) }) : t('duplicates.reviewHint')}</span>
+        {exact.length > 0 && (
+          <Button size="sm" icon={<CheckCheck className="size-3.5" />} onClick={() => setSel(new Set([...sel, ...exact.flatMap(extras)]))}>
+            {t('duplicates.selectExtras')}
+          </Button>
+        )}
+        {selected.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>
+            {t('duplicates.clearSelection')}
+          </Button>
+        )}
+        <div className="flex items-center rounded-md border border-line p-0.5" role="group" aria-label={t('pages.common.viewMode')}>
+          <IconButton size="sm" label={t('pages.common.gridView')} active={view === 'grid'} onClick={() => chooseView('grid')} className="size-6">
+            <LayoutGrid className="size-3.5" />
+          </IconButton>
+          <IconButton size="sm" label={t('pages.common.listView')} active={view === 'list'} onClick={() => chooseView('list')} className="size-6">
+            <List className="size-3.5" />
+          </IconButton>
+        </div>
+        <Button size="sm" variant="danger" icon={<Trash className="size-3.5" />} disabled={!selected.length || !canWrite('files.trash')} onClick={() => void remove()}>
+          {t('duplicates.trash')}
+        </Button>
+      </div>
+      {groups.slice(0, limit).map((g) => (
+        <Card key={g.id} className="overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-2">
+            <GroupCheckbox group={g} sel={sel} setSel={setSel} />
+            <Badge tone={g.kind === 'exact' ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
+            <span className="text-[12.5px] font-medium">{t('duplicates.files', { count: g.items.length })}</span>
+            <span className="mr-auto text-[12px] text-muted tabular-nums">{t('duplicates.reclaim', { size: formatBytes(g.items.slice(1).reduce((n, i) => n + i.size, 0)) })}</span>
+            <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items)} title={t('duplicates.previewGroupHint')}>
+              {t('duplicates.previewGroup')}
+            </Button>
+            {g.kind === 'exact' && extras(g).length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => setSel(new Set([...sel, ...extras(g)]))}>
+                {t('duplicates.keepFirst')}
+              </Button>
+            )}
+          </div>
+          {view === 'list' ? (
+            <ul className="divide-y divide-line">
+              {g.items.map((i, n) => (
+                <ItemRow key={i.id} item={i} best={n === 0} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 p-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
+              {g.items.map((i, n) => (
+                <ItemTile key={i.id} item={i} best={n === 0} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
+              ))}
+            </ul>
+          )}
+        </Card>
+      ))}
+      {groups.length > limit && (
+        <Button className="mx-auto" onClick={() => setLimit(limit + PAGE)}>
+          {t('duplicates.more', { count: groups.length - limit })}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Duplicate scans of the signed-in user: start new ones and review their results. */
+export default function DuplicatesPage() {
+  const { t } = useT();
+  const { scans, loaded } = useDuplicates();
+  const [params] = useSearchParams();
+  const wanted = params.get('scan');
+  const scan = scans.find((s) => s.id === wanted) ?? (wanted ? undefined : scans[0]);
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo({ top: 0 });
+  }, [scan?.id]);
+
+  return (
+    <div className="pb-8">
+      <PageHeader icon={<CopyCheck className="size-4" />} title={t('duplicates.title')} description={t('duplicates.description')} />
+      <div className="grid gap-3 p-4 md:p-6">
+        <NewScan />
+        {!loaded ? (
+          <LoadingState />
+        ) : !scans.length ? (
+          <EmptyState icon={<CopyCheck className="size-5" />} title={t('duplicates.emptyTitle')} description={t('duplicates.emptyHint')} />
+        ) : (
+          <>
+            <ScanList scans={scans} activeId={scan?.id ?? null} />
+            {!scan ? (
+              <EmptyState title={t('duplicates.gone')} />
+            ) : scan.status === 'done' ? (
+              <Results key={scan.id} scan={scan} />
+            ) : (
+              <EmptyState icon={<CopyCheck className="size-5" />} title={scanDetail(scan)} description={isScanActive(scan) ? t('duplicates.runningHint') : undefined} />
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

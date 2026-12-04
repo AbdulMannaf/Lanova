@@ -1,0 +1,20 @@
+{
+  "appName": "Lanova",
+  "language": "en",
+  "theme": "system",
+  "defaultView": "grid",
+  "dateFormat": "medium",
+  "timeFormat": "24h",
+  "serverIp": "192.168.1.5",
+  "serverPort": 8080,
+  "autoStart": true,
+  "maxUploadSizeMb": 2048,
+  "passwordProtection": false,
+  "sessionTimeoutMinutes": 60,
+  "deviceApproval": "ask",
+  "simulatedAccessLevel": "read-write",
+  "storageLocation": "C:\\Users\\Alex\\Lanova",
+  "fileIndexing": true,
+  "showHiddenFiles": false,
+  "confirmBeforeTrash": false
+}

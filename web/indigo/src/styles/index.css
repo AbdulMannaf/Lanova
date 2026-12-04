@@ -1,0 +1,189 @@
+@import 'tailwindcss';
+/* Bundled Devanagari font (OFL) for Hindi. unicode-range limits it to Devanagari glyphs, so it
+   is downloaded only when such text is shown and works offline on every client device. */
+@import '@fontsource/noto-sans-devanagari/devanagari-400.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-500.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-600.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-700.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', 'Noto Sans Devanagari', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-elevated: var(--c-elevated);
+  --color-hover: var(--c-hover);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-accent: var(--c-accent);
+  --color-accent-fg: var(--c-accent-fg);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-success: var(--c-success);
+  --color-warning: var(--c-warning);
+
+  --animate-flash: flash 1.3s ease-out;
+  --animate-pop: pop 0.16s ease-out;
+  --animate-fade: fade 0.15s ease-out;
+  --animate-slide-up: slideUp 0.2s ease-out;
+
+  @keyframes flash {
+    0% { box-shadow: 0 0 0 2px var(--c-accent); background-color: var(--c-accent-soft); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+:root {
+  --c-bg: #f6f7f9;
+  --c-surface: #ffffff;
+  --c-surface-2: #f1f3f6;
+  --c-elevated: #ffffff;
+  --c-hover: #eceff3;
+  --c-line: #e3e6eb;
+  --c-line-strong: #cfd4db;
+  --c-fg: #14171c;
+  --c-muted: #5d6573;
+  --c-faint: #8d95a3;
+  --c-accent: #5b5bf0;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: rgba(91, 91, 240, 0.11);
+  --c-danger: #dc3b3b;
+  --c-danger-soft: rgba(220, 59, 59, 0.1);
+  --c-success: #16a36a;
+  --c-warning: #d58a0b;
+  color-scheme: light;
+}
+
+.dark {
+  --c-bg: #0d0e11;
+  --c-surface: #131418;
+  --c-surface-2: #181a1f;
+  --c-elevated: #1c1e24;
+  --c-hover: #22252c;
+  --c-line: #262931;
+  --c-line-strong: #343842;
+  --c-fg: #e8eaee;
+  --c-muted: #9aa1ad;
+  --c-faint: #6b7280;
+  --c-accent: #7c7cff;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: rgba(124, 124, 255, 0.14);
+  --c-danger: #f26464;
+  --c-danger-soft: rgba(242, 100, 100, 0.12);
+  --c-success: #34c88a;
+  --c-warning: #f0a92e;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-bg text-fg font-sans antialiased;
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-line-strong) transparent;
+}
+
+/* Devanagari matras need more vertical room than Latin text. */
+html:lang(hi-IN) body {
+  line-height: 1.6;
+}
+
+::selection {
+  background: var(--c-accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* File panels: no iOS / Android long-press callout (link / image preview) over items or empty space. */
+.touch-surface,
+.touch-surface img,
+.touch-surface a {
+  -webkit-touch-callout: none;
+}
+.touch-surface img {
+  -webkit-user-drag: none;
+}
+
+/* Code highlighting tokens */
+.tok-kw { color: #c678dd; }
+.tok-str { color: #98c379; }
+.tok-num { color: #d19a66; }
+.tok-com { color: #7f848e; font-style: italic; }
+.tok-fn { color: #61afef; }
+.tok-type { color: #e5c07b; }
+:root:not(.dark) .tok-kw { color: #a626a4; }
+:root:not(.dark) .tok-str { color: #50a14f; }
+:root:not(.dark) .tok-num { color: #986801; }
+:root:not(.dark) .tok-com { color: #a0a1a7; }
+:root:not(.dark) .tok-fn { color: #4078f2; }
+:root:not(.dark) .tok-type { color: #c18401; }
+
+.prose-mock h1 { @apply text-2xl font-semibold mb-3; }
+.prose-mock h2 { @apply text-lg font-semibold mt-5 mb-2; }
+.prose-mock p { @apply mb-3 leading-relaxed; }
+.prose-mock ul { @apply list-disc pl-5 mb-3; }
+.prose-mock ol { @apply list-decimal pl-5 mb-3; }
+.prose-mock code { @apply font-mono text-[12.5px] bg-surface-2 rounded px-1; }
+.prose-mock pre { @apply font-mono text-[12.5px] bg-surface-2 rounded-md p-3 mb-3 overflow-auto; }
+.prose-mock blockquote { @apply border-l-2 border-line-strong pl-3 text-muted mb-3; }
+
+/* Rendered Markdown (preview and editor side panel). */
+.prose-md { line-height: 1.7; overflow-wrap: anywhere; }
+.prose-md > :first-child { margin-top: 0; }
+.prose-md h1 { @apply mt-6 mb-3 text-2xl font-semibold; }
+.prose-md h2 { @apply mt-6 mb-2 border-b border-line pb-1 text-xl font-semibold; }
+.prose-md h3 { @apply mt-5 mb-2 text-lg font-semibold; }
+.prose-md h4, .prose-md h5, .prose-md h6 { @apply mt-4 mb-2 font-semibold; }
+.prose-md p, .prose-md ul, .prose-md ol, .prose-md pre, .prose-md table, .prose-md blockquote { @apply mb-3; }
+.prose-md ul { @apply list-disc pl-6; }
+.prose-md ol { @apply list-decimal pl-6; }
+.prose-md li > ul, .prose-md li > ol { @apply mb-0; }
+.prose-md a { @apply text-accent underline underline-offset-2; }
+.prose-md code { @apply rounded bg-surface-2 px-1 font-mono text-[0.9em]; }
+.prose-md pre { @apply overflow-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-[12.5px]; }
+.prose-md pre code { @apply bg-transparent p-0; }
+.prose-md blockquote { @apply border-l-4 border-line-strong pl-3 text-muted; }
+.prose-md hr { @apply my-5 border-line; }
+.prose-md img { @apply max-w-full rounded; }
+.prose-md table { @apply block overflow-x-auto border-collapse text-[13px]; }
+.prose-md th, .prose-md td { @apply border border-line px-2.5 py-1 text-left; }
+.prose-md th { @apply bg-surface-2 font-semibold; }
+.prose-md input[type='checkbox'] { @apply mr-1.5 align-middle; }

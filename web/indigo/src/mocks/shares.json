@@ -1,0 +1,123 @@
+[
+  {
+    "id": "s_001",
+    "itemId": "d_0004",
+    "token": "8ysidvdahx",
+    "permission": "view",
+    "status": "active",
+    "createdAt": "2026-08-30T20:18:16.200Z",
+    "expiresAt": null,
+    "sharedWith": "Anyone with the link",
+    "accessCount": 47
+  },
+  {
+    "id": "s_002",
+    "itemId": "d_000e",
+    "token": "2hc5ycu8ax",
+    "permission": "edit",
+    "status": "active",
+    "createdAt": "2026-10-20T05:40:36.985Z",
+    "expiresAt": "2027-02-02T05:40:36.985Z",
+    "sharedWith": "Anyone on the LAN",
+    "accessCount": 49
+  },
+  {
+    "id": "s_003",
+    "itemId": "d_000n",
+    "token": "4yaqi3rm4f",
+    "permission": "view",
+    "status": "active",
+    "createdAt": "2026-11-14T04:31:07.708Z",
+    "expiresAt": "2026-12-10T04:31:07.708Z",
+    "sharedWith": "Team devices",
+    "accessCount": 16
+  },
+  {
+    "id": "s_004",
+    "itemId": "d_0012",
+    "token": "qjn2c42ax8",
+    "permission": "download",
+    "status": "active",
+    "createdAt": "2026-09-13T17:26:07.049Z",
+    "expiresAt": null,
+    "sharedWith": "Anyone with the link",
+    "accessCount": 38
+  },
+  {
+    "id": "s_005",
+    "itemId": "f_0008",
+    "token": "4vs9f8ffge",
+    "permission": "view",
+    "status": "disabled",
+    "createdAt": "2026-10-22T12:24:01.993Z",
+    "expiresAt": "2026-11-30T12:24:01.993Z",
+    "sharedWith": "Anyone on the LAN",
+    "accessCount": 21
+  },
+  {
+    "id": "s_006",
+    "itemId": "f_00j8",
+    "token": "b39gqrvrfx",
+    "permission": "edit",
+    "status": "expired",
+    "createdAt": "2026-09-05T23:35:09.447Z",
+    "expiresAt": "2026-11-23T23:35:09.447Z",
+    "sharedWith": "Team devices",
+    "accessCount": 10
+  },
+  {
+    "id": "s_007",
+    "itemId": "f_00ja",
+    "token": "a4u8puhgt3",
+    "permission": "view",
+    "status": "active",
+    "createdAt": "2026-08-31T15:32:11.311Z",
+    "expiresAt": null,
+    "sharedWith": "Team devices",
+    "accessCount": 3
+  },
+  {
+    "id": "s_008",
+    "itemId": "f_0018",
+    "token": "xcbswmdgrk",
+    "permission": "view",
+    "status": "expired",
+    "createdAt": "2026-10-10T23:36:23.369Z",
+    "expiresAt": "2026-11-03T23:36:23.369Z",
+    "sharedWith": "Anyone on the LAN",
+    "accessCount": 16
+  },
+  {
+    "id": "s_009",
+    "itemId": "f_00ha",
+    "token": "f8qvgy5bay",
+    "permission": "edit",
+    "status": "active",
+    "createdAt": "2026-10-10T20:10:40.788Z",
+    "expiresAt": "2027-01-24T20:10:40.788Z",
+    "sharedWith": "Team devices",
+    "accessCount": 1
+  },
+  {
+    "id": "s_010",
+    "itemId": "f_00ic",
+    "token": "xvzgucryni",
+    "permission": "view",
+    "status": "active",
+    "createdAt": "2026-11-04T07:19:57.653Z",
+    "expiresAt": null,
+    "sharedWith": "Pixel 8 Pro",
+    "accessCount": 22
+  },
+  {
+    "id": "s_011",
+    "itemId": "f_0003",
+    "token": "h2j22dx6p9",
+    "permission": "download",
+    "status": "expired",
+    "createdAt": "2026-09-14T16:41:47.898Z",
+    "expiresAt": "2026-11-21T16:41:47.898Z",
+    "sharedWith": "Pixel 8 Pro",
+    "accessCount": 21
+  }
+]

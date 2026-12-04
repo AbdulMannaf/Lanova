@@ -1,0 +1,530 @@
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useUi } from '../../stores/uiStore';
+import { useLocation } from 'react-router-dom';
+import { ChevronRight, Copy, CopyPlus, FolderPlus, Pencil, FileWarning, Folder, FolderLock, House, Info, Link2, Replace, TriangleExclamationPoint } from 'lucide-react';
+import { useDialogs, type DialogRequest } from '../../stores/dialogStore';
+import { Modal } from '../common/Modal';
+import { Badge, Button, Input, Kbd, Select, LoadingState } from '../common/ui';
+import { fileService, shareService, USE_MOCK_API } from '../../services';
+import { useServiceQuery } from '../../hooks/useServiceQuery';
+import type { DuplicateMode, FileItem, SharePermission } from '../../types';
+import { FileIcon } from '../files/FileIcon';
+import { formatBytes, splitName, typeLabel, validateName } from '../../utils/files';
+import { can } from '../../stores/authStore';
+import { dialogs } from '../../stores/dialogStore';
+import { copyText, cn, formatDate } from '../../utils/format';
+import { toast } from '../../stores/toastStore';
+import { ServiceError, errorMessage } from '../../services/errors';
+import { useT } from '../../i18n';
+
+type R<T extends DialogRequest['type']> = Extract<DialogRequest, { type: T }>;
+
+/** Exact or visual duplicates? The scan then runs in the background. */
+function DuplicatesDialog({ r }: { r: R<'duplicates'> }) {
+  const { t } = useT();
+  const [mode, setMode] = useState<DuplicateMode>('exact');
+  return (
+    <Modal
+      title={t('duplicates.dialog.title')}
+      description={t('duplicates.dialog.description', { name: r.name })}
+      onClose={() => r.resolve(null)}
+      onSubmit={() => r.resolve(mode)}
+      footer={
+        <>
+          <Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" variant="primary" data-autofocus>{t('duplicates.dialog.start')}</Button>
+        </>
+      }
+    >
+      <div role="radiogroup" aria-label={t('duplicates.dialog.title')} className="grid gap-2">
+        {(['exact', 'visual'] as const).map((m) => (
+          <label key={m} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors', mode === m ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover')}>
+            <input type="radio" name="duplicate-mode" checked={mode === m} onChange={() => setMode(m)} className="mt-0.5 accent-[var(--c-accent)]" />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-medium">{t(`duplicates.mode.${m}.name`)}</span>
+              <span className="block text-[12.5px] text-muted">{t(`duplicates.mode.${m}.description`)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function ConfirmDialog({ r }: { r: R<'confirm'> }) {
+  const { t } = useT();
+  return (
+    <Modal
+      title={r.title}
+      icon={r.danger ? <div className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger"><TriangleExclamationPoint className="size-4" /></div> : undefined}
+      description={r.message}
+      onClose={() => r.resolve(false)}
+      onSubmit={() => r.resolve(true)}
+      size="sm"
+      footer={
+        <>
+          <Button onClick={() => r.resolve(false)}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" variant={r.danger ? 'danger' : 'primary'} data-autofocus>
+            {r.confirmLabel ?? t('common.actions.confirm')}
+          </Button>
+        </>
+      }
+    >
+      {r.detail && (
+        <ul className="max-h-40 overflow-auto rounded-md border border-line bg-surface-2 p-2 text-[12.5px] text-muted">
+          {r.detail.map((d, i) => (
+            <li key={i} className="truncate py-0.5">
+              {d}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
+function AlertDialog({ r }: { r: R<'alert'> }) {
+  const { t } = useT();
+  return (
+    <Modal
+      title={r.title}
+      icon={<div className="flex size-8 items-center justify-center rounded-full bg-danger-soft text-danger"><FileWarning className="size-4" /></div>}
+      description={r.message}
+      onClose={() => r.resolve(true)}
+      onSubmit={() => r.resolve(true)}
+      size="sm"
+      footer={<Button type="submit" variant="primary" data-autofocus>{t('common.actions.ok')}</Button>}
+    >
+      {r.detail && (
+        <ul className="max-h-48 list-disc overflow-auto rounded-md border border-line bg-surface-2 py-2 pr-2 pl-6 text-[12.5px] text-muted">
+          {r.detail.map((d, i) => (
+            <li key={i} className="py-0.5">{d}</li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
+function PromptDialog({ r }: { r: R<'prompt'> }) {
+  const { t } = useT();
+  const [v, setV] = useState(r.initial);
+  const [touched, setTouched] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const err = r.validate?.(v) ?? null;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    if (r.selectBaseName) el.setSelectionRange(0, splitName(r.initial)[0].length);
+    else el.select();
+  }, [r.initial, r.selectBaseName]);
+  const submit = () => {
+    setTouched(true);
+    if (!err) r.resolve(v.trim());
+  };
+  return (
+    <Modal
+      title={r.title}
+      onClose={() => r.resolve(null)}
+      onSubmit={submit}
+      submitDisabled={!!err && touched}
+      size="sm"
+      footer={
+        <>
+          <Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={!!err && touched}>
+            {r.confirmLabel ?? t('common.actions.ok')}
+          </Button>
+        </>
+      }
+    >
+      <label className="mb-1.5 block text-[12.5px] font-medium text-muted">{r.label}</label>
+      <Input ref={ref} value={v} onChange={(e) => (setV(e.target.value), setTouched(true))} aria-invalid={!!err} />
+      {err && touched && <p className="mt-1.5 text-[12px] text-danger">{err}</p>}
+    </Modal>
+  );
+}
+
+function ConflictDialog({ r }: { r: R<'conflict'> }) {
+  const { t } = useT();
+  const n = r.conflicts.length;
+  return (
+    <Modal
+      title={n === 1 ? t('dialogs.conflict.titleOne', { name: r.conflicts[0].name }) : t('dialogs.conflict.titleMany', { count: n })}
+      icon={<div className="flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--c-warning)_15%,transparent)] text-warning"><TriangleExclamationPoint className="size-4" /></div>}
+      description={t(r.mode === 'copy' ? 'dialogs.conflict.descriptionCopy' : 'dialogs.conflict.descriptionMove', { count: n, destination: r.destinationName })}
+      onClose={() => r.resolve(null)}
+      size="md"
+      footer={<Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>}
+    >
+      {n > 1 && (
+        <ul className="mb-3 max-h-32 overflow-auto rounded-md border border-line bg-surface-2 p-2 text-[12.5px] text-muted">
+          {r.conflicts.map((c) => (
+            <li key={c.itemId} className="truncate py-0.5">{c.name}</li>
+          ))}
+        </ul>
+      )}
+      <div className="grid gap-2">
+        <button data-autofocus onClick={() => r.resolve('keepBoth')} className="flex items-start gap-3 rounded-lg border border-line p-3 text-left transition-colors hover:border-accent hover:bg-accent-soft">
+          <CopyPlus className="mt-0.5 size-4 text-accent" />
+          <div>
+            <p className="text-[13px] font-medium">{t('dialogs.conflict.keepBoth')}</p>
+            <p className="text-[12px] text-muted">{t('dialogs.conflict.keepBothHint', { example: `${splitName(r.conflicts[0].name)[0]} (2)${splitName(r.conflicts[0].name)[1]}` })}</p>
+          </div>
+        </button>
+        <button onClick={() => r.resolve('replace')} className="flex items-start gap-3 rounded-lg border border-line p-3 text-left transition-colors hover:border-danger/60 hover:bg-danger-soft">
+          <Replace className="mt-0.5 size-4 text-danger" />
+          <div>
+            <p className="text-[13px] font-medium">{t('dialogs.conflict.replace')}</p>
+            <p className="text-[12px] text-muted">{t('dialogs.conflict.replaceHint', { count: n })}</p>
+          </div>
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
+  const { t } = useT();
+  // Lazy: only the open folder's children and its ancestors are loaded (a real disk has no cheap full tree).
+  const [current, setCurrent] = useState<string | null>(r.initialFolderId);
+  const [selected, setSelected] = useState<string | null>(r.initialFolderId);
+  const list = useServiceQuery(() => fileService.getFiles(current), [current], ['files']);
+  const pathQ = useServiceQuery(() => fileService.getFolderPath(current), [current], ['files']);
+  const children = useMemo(() => (list.data ?? []).filter((f) => f.type === 'folder').sort((a, b) => a.name.localeCompare(b.name)), [list.data]);
+  const path: FileItem[] = pathQ.data ?? [];
+  // An excluded folder (being moved) cannot be opened, so its descendants are never listed;
+  // only the folder itself and the open path need checking.
+  const insideExcluded = path.some((p) => r.excludeIds.includes(p.id));
+  const excluded = (id: string) => insideExcluded || r.excludeIds.includes(id);
+  const sel = selected === null ? null : children.find((f) => f.id === selected) ?? path.find((f) => f.id === selected) ?? null;
+  const selReadOnly = !!sel?.readOnly;
+  const open = (f: FileItem) => (setCurrent(f.id), setSelected(f.id));
+  const pickDisabled = selReadOnly || !!sel?.protected || (selected !== null && excluded(selected));
+  const here = path[path.length - 1];
+  // New folders go into the open folder; drives and folders at the top level can't be created.
+  const canCreateAtTop = false;
+  const renamable = !!sel && !sel.readOnly && !sel.protected && !excluded(sel.id) && can('files.rename');
+  const newFolder = async () => {
+    if (!can('files.create') || here?.readOnly || here?.protected === 'tree') return void toast.error(t('dialogs.folderPicker.cantCreate'));
+    const name = await dialogs.prompt({ title: t('dialogs.folderPicker.newFolderTitle', { name: here?.name ?? t('dialogs.folderPicker.home') }), label: t('actions.rename.label'), initial: t('dialogs.folderPicker.newFolderName'), confirmLabel: t('common.actions.create'), validate: validateName });
+    if (!name) return;
+    try {
+      const f = await fileService.createFolder(name, current);
+      setSelected(f.id);
+    } catch (e) {
+      toast.error(t('dialogs.folderPicker.cantCreate'), errorMessage(e));
+    }
+  };
+  const renameSelected = async () => {
+    if (!sel) return;
+    const name = await dialogs.prompt({ title: t('actions.rename.titleFolder'), label: t('actions.rename.label'), initial: sel.name, confirmLabel: t('common.actions.rename'), validate: validateName });
+    if (!name || name === sel.name) return;
+    try {
+      await fileService.renameFile(sel.id, name);
+      // The id may change with the name (ADR-11): select it again by name once the list reloads.
+      const fresh = await fileService.getFiles(current);
+      setSelected(fresh.find((f) => f.type === 'folder' && f.name === name)?.id ?? current);
+    } catch (e) {
+      toast.error(t('actions.rename.failed'), errorMessage(e));
+    }
+  };
+
+  return (
+    <Modal
+      title={r.title}
+      onClose={() => r.resolve(undefined)}
+      onSubmit={() => r.resolve(selected)}
+      submitDisabled={pickDisabled}
+      size="md"
+      footer={
+        <>
+          <span className="mr-auto truncate text-[12.5px] text-muted">{t('dialogs.folderPicker.destination')} <b className="text-fg">{sel?.name ?? t('dialogs.folderPicker.home')}</b></span>
+          <Button onClick={() => r.resolve(undefined)}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={pickDisabled}>
+            {r.confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="mb-2 flex flex-wrap items-center gap-0.5 text-[12.5px]">
+        <button className="flex items-center gap-1 rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" onClick={() => (setCurrent(null), setSelected(null))}>
+          <House className="size-3.5" /> {t('dialogs.folderPicker.home')}
+        </button>
+        {path.map((p) => (
+          <span key={p.id} className="flex items-center">
+            <ChevronRight className="size-3 text-faint" />
+            <button className="rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" onClick={() => open(p)}>
+              {p.name}
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="h-72 overflow-auto rounded-lg border border-line bg-surface p-1">
+        {list.initialLoading ? (
+          <LoadingState />
+        ) : list.error ? (
+          <p className="p-6 text-center text-[12.5px] text-danger">{list.error}</p>
+        ) : !children.length ? (
+          <p className="p-6 text-center text-[12.5px] text-muted">{t('dialogs.folderPicker.noSubfolders', { name: path[path.length - 1]?.name ?? t('dialogs.folderPicker.home') })}</p>
+        ) : (
+          children.map((f) => {
+            const ex = excluded(f.id);
+            return (
+              <button
+                key={f.id}
+                disabled={ex}
+                onClick={() => setSelected(f.id)}
+                onDoubleClick={() => !ex && open(f)}
+                className={cn('flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] disabled:opacity-40', selected === f.id ? 'bg-accent-soft text-accent' : 'hover:bg-hover')}
+              >
+                {f.readOnly ? <FolderLock className="size-4 text-sky-500" /> : <Folder className="size-4 text-sky-500" />}
+                <span className="flex-1 truncate">{f.name}</span>
+                {f.readOnly && <Badge tone="warning">{t('dialogs.folderPicker.readOnly')}</Badge>}
+                {ex && <span className="text-[11px] text-faint">{t('dialogs.folderPicker.beingMoved')}</span>}
+                {f.itemCount !== 0 && (
+                  <span
+                    role="button"
+                    tabIndex={-1}
+                    aria-label={t('dialogs.folderPicker.openFolder')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!ex) open(f);
+                    }}
+                    className="rounded p-0.5 text-faint hover:bg-surface-2 hover:text-fg"
+                  >
+                    <ChevronRight className="size-4" />
+                  </span>
+                )}
+              </button>
+            );
+          })
+        )}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <Button size="sm" variant="outline" icon={<FolderPlus className="size-3.5" />} disabled={!current && !canCreateAtTop} onClick={() => void newFolder()}>
+          {t('dialogs.folderPicker.newFolder')}
+        </Button>
+        <Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} disabled={!sel || !renamable} onClick={() => void renameSelected()}>
+          {t('dialogs.folderPicker.rename')}
+        </Button>
+        <p className="ml-auto text-[11.5px] text-faint">{t('dialogs.folderPicker.hint')}</p>
+      </div>
+    </Modal>
+  );
+}
+
+function ShareDialog({ r }: { r: R<'share'> }) {
+  const { t } = useT();
+  const [perm, setPerm] = useState<SharePermission>('view');
+  const [exp, setExp] = useState('7');
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    try {
+      const s = await shareService.createShare(r.item.id, perm, exp === 'never' ? null : Number(exp));
+      setLink(shareService.getShareLink(s));
+      toast.success(t('dialogs.share.created'), t('dialogs.share.createdBody', { name: r.item.name, permission: t(`dialogs.share.permissions.${perm}`) }));
+    } catch (e) {
+      if (e instanceof ServiceError && e.code === 'NOT_IMPLEMENTED') {
+        toast.info(t('dialogs.share.notAvailable'), t('dialogs.share.notAvailableBody'));
+        r.resolve(false);
+        return;
+      }
+      toast.error(t('dialogs.share.failed'), errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={t('dialogs.share.title', { name: r.item.name })}
+      description={USE_MOCK_API ? t('dialogs.share.description') : t('dialogs.share.descriptionApi')}
+      onClose={() => r.resolve(false)}
+      onSubmit={() => (link ? r.resolve(true) : void create())}
+      submitDisabled={busy}
+      size="sm"
+      footer={
+        link ? (
+          <Button type="submit" variant="primary">{t('dialogs.share.done')}</Button>
+        ) : (
+          <>
+            <Button onClick={() => r.resolve(false)}>{t('common.actions.cancel')}</Button>
+            <Button type="submit" variant="primary" loading={busy} icon={<Link2 className="size-3.5" />}>{t('dialogs.share.createLink')}</Button>
+          </>
+        )
+      }
+    >
+      {link ? (
+        <div className="flex items-center gap-2">
+          <Input readOnly value={link} className="flex-1" onFocus={(e) => e.currentTarget.select()} />
+          <Button icon={<Copy className="size-3.5" />} onClick={async () => ((await copyText(link)) ? toast.success(t('dialogs.share.linkCopied')) : toast.error(t('dialogs.share.copyFailed')))}>{t('common.actions.copy')}</Button>
+        </div>
+      ) : (
+        <div className="grid gap-3">
+          <label className="grid gap-1.5 text-[12.5px] font-medium text-muted">
+            {t('dialogs.share.permission')}
+            <Select value={perm} onChange={(e) => setPerm(e.target.value as SharePermission)}>
+              <option value="view">{t('dialogs.share.permissions.view')}</option>
+              <option value="download">{t('dialogs.share.permissions.download')}</option>
+              <option value="edit">{t('dialogs.share.permissions.edit')}</option>
+            </Select>
+          </label>
+          <label className="grid gap-1.5 text-[12.5px] font-medium text-muted">
+            {t('dialogs.share.expires')}
+            <Select value={exp} onChange={(e) => setExp(e.target.value)}>
+              <option value="1">{t('dialogs.share.inDays', { count: 1 })}</option>
+              <option value="7">{t('dialogs.share.inDays', { count: 7 })}</option>
+              <option value="30">{t('dialogs.share.inDays', { count: 30 })}</option>
+              <option value="never">{t('dialogs.share.never')}</option>
+            </Select>
+          </label>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function InfoDialog({ r }: { r: R<'info'> }) {
+  const { t } = useT();
+  const q = useServiceQuery(() => fileService.getFileById(r.item.id), [r.item.id], ['files']);
+  const it = q.data ?? r.item;
+  const rows: [string, React.ReactNode][] = [
+    [t('dialogs.info.type'), typeLabel(it)],
+    [t('dialogs.info.size'), it.type === 'folder' ? (it.itemCount === undefined ? '—' : t('common.units.items', { count: it.itemCount })) : t('dialogs.info.sizeBytes', { size: formatBytes(it.size), bytes: it.size.toLocaleString() })],
+    [t('dialogs.info.location'), it.location ?? '—'],
+    [t('dialogs.info.mimeType'), it.mimeType ?? (it.type === 'folder' ? 'inode/directory' : '—')],
+    [t('dialogs.info.created'), formatDate(it.createdAt, true)],
+    [t('dialogs.info.modified'), formatDate(it.modifiedAt, true)],
+    [t('dialogs.info.lastOpened'), formatDate(it.accessedAt, true)],
+    [t('dialogs.info.permissions'), it.readOnly ? <Badge tone="warning">{t('dialogs.info.readOnly')}</Badge> : <Badge tone="success">{t('dialogs.info.readWrite')}</Badge>],
+    [t('dialogs.info.id'), <code className="font-mono text-[11.5px]">{it.id}</code>],
+  ];
+  return (
+    <Modal title={it.name} icon={<FileIcon item={it} className="size-6" />} onClose={() => r.resolve(true)} size="md" footer={<Button onClick={() => r.resolve(true)}>{t('common.actions.close')}</Button>}>
+      <dl className="grid grid-cols-[110px_1fr] gap-x-4 gap-y-2 text-[13px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd className="min-w-0 break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 flex gap-2">
+        {it.isStarred && <Badge tone="warning">{t('dialogs.info.starred')}</Badge>}
+        {it.isShared && <Badge tone="accent">{t('dialogs.info.shared')}</Badge>}
+      </div>
+    </Modal>
+  );
+}
+
+// Labels are i18n keys under dialogs.shortcuts.items; key words like "Click" under dialogs.shortcuts.keys (prefixed with "@").
+const SHORTCUTS: [string, string[]][] = [
+  ['openPreview', ['Enter']],
+  ['quickPreview', ['Space']],
+  ['backForward', ['Alt', '← / →']],
+  ['parentFolder', ['Alt', '↑']],
+  ['selectAll', ['Ctrl', 'A']],
+  ['rangeSelect', ['Shift / Ctrl', '@click']],
+  ['moveFocus', ['@arrows']],
+  ['copyCutPaste', ['Ctrl', 'C / X / V']],
+  ['duplicate', ['Ctrl', 'D']],
+  ['rename', ['F2']],
+  ['getInfo', ['Alt', 'Enter']],
+  ['moveToTrash', ['Delete']],
+  ['deletePermanently', ['Shift', 'Delete']],
+  ['newFolder', ['Ctrl', 'Shift', 'N']],
+  ['uploadFiles', ['Ctrl', 'U']],
+  ['search', ['Ctrl', 'F']],
+  ['toggleDropZone', ['Ctrl', '\\']],
+  ['toggleSidebar', ['Ctrl', 'B']],
+  ['copyWhileDragging', ['Ctrl / Alt', '@drop']],
+  ['clearClose', ['Esc']],
+];
+
+function ShortcutsDialog({ r }: { r: R<'shortcuts'> }) {
+  const { t } = useT();
+  return (
+    <Modal title={t('dialogs.shortcuts.title')} icon={<Info className="size-5 text-accent" />} onClose={() => r.resolve(true)} size="lg">
+      <div className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
+        {SHORTCUTS.map(([id, keys]) => (
+          <div key={id} className="flex items-center justify-between gap-3 border-b border-line/60 py-1.5 text-[13px]">
+            <span className="text-muted">{t(`dialogs.shortcuts.items.${id}`)}</span>
+            <span className="flex shrink-0 gap-1">
+              {keys.map((k) => (
+                <Kbd key={k}>{k.startsWith('@') ? t(`dialogs.shortcuts.keys.${k.slice(1)}`) : k}</Kbd>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[12px] text-faint">{t('dialogs.shortcuts.touchHint')}</p>
+    </Modal>
+  );
+}
+
+const FileEditor = lazy(() => import('../files/code/FileEditor'));
+
+/** ?preview=<id> in the URL without an open preview (reload, Forward): open it. */
+function PreviewFromUrl() {
+  const location = useLocation();
+  const open = useUi((s) => !!s.preview);
+  const id = new URLSearchParams(location.search).get('preview');
+  useEffect(() => {
+    if (!id || open) return;
+    let live = true;
+    void (async () => {
+      try {
+        const item = await fileService.getFileById(id);
+        const siblings = item.isTrashed ? [item] : await fileService.getFiles(item.parentId === 'root' ? null : item.parentId).catch(() => [item]);
+        if (live && !useUi.getState().preview) useUi.getState().set({ preview: { item, siblings } });
+      } catch {
+        /* gone or not allowed: stay where we are */
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [id, open]);
+  return null;
+}
+
+export function DialogHost() {
+  const stack = useDialogs((s) => s.stack);
+  const editor = useUi((s) => s.editor);
+  return (
+    <>
+      <PreviewFromUrl />
+      {editor && (
+        <Suspense fallback={null}>
+          <FileEditor key={editor.item.id} item={editor.item} />
+        </Suspense>
+      )}
+      {stack.map((r, i) => {
+        const key = `${r.type}-${i}`;
+        switch (r.type) {
+          case 'confirm':
+            return <ConfirmDialog key={key} r={r} />;
+          case 'duplicates':
+            return <DuplicatesDialog key={key} r={r} />;
+          case 'alert':
+            return <AlertDialog key={key} r={r} />;
+          case 'prompt':
+            return <PromptDialog key={key} r={r} />;
+          case 'conflict':
+            return <ConflictDialog key={key} r={r} />;
+          case 'folderPicker':
+            return <FolderPickerDialog key={key} r={r} />;
+          case 'share':
+            return <ShareDialog key={key} r={r} />;
+          case 'info':
+            return <InfoDialog key={key} r={r} />;
+          case 'shortcuts':
+            return <ShortcutsDialog key={key} r={r} />;
+        }
+      })}
+    </>
+  );
+}

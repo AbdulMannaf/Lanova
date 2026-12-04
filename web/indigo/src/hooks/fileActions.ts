@@ -1,0 +1,422 @@
+import { fileService } from '../services';
+import { ConflictError, ServiceError, errorMessage } from '../services/errors';
+import { useBrowser } from '../stores/browserStore';
+import { dialogs } from '../stores/dialogStore';
+import { useSettings } from '../stores/settingsStore';
+import { toast } from '../stores/toastStore';
+import { startScan } from '../stores/duplicateStore';
+import { clearSelections, runTask } from '../stores/taskStore';
+import { useUi } from '../stores/uiStore';
+import type { FileItem, PanelId, UploadDescriptor } from '../types';
+import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
+import { goTo } from '../utils/navigation';
+import { t } from '../i18n';
+import { can } from '../stores/authStore';
+import { USE_MOCK_API } from '../services';
+import { WRITE_PERMISSIONS, type Permission } from '../utils/permissions';
+
+/** Params for plural keys whose "one" form names the single item and "other" form counts them. */
+const itemParams = (items: { name: string }[]) => ({ count: items.length, name: items[0]?.name ?? '' });
+const label = (items: { name: string }[]) => t('actions.itemsLabel', itemParams(items));
+
+/**
+ * UI permission check (the server enforces permissions anyway). With a permission id it checks
+ * that permission; without one it checks for any write permission.
+ */
+export const canWrite = (p?: Permission) => (p ? can(p) : WRITE_PERMISSIONS.some((x) => can(x as Permission)));
+
+function guardWrite(p: Permission): boolean {
+  if (can(p)) return true;
+  toast.error(t('actions.readOnly.title'), t('actions.readOnly.message'));
+  return false;
+}
+
+async function folderName(id: string | null) {
+  if (!id) return t('actions.home');
+  try {
+    return (await fileService.getFileById(id)).name;
+  } catch {
+    return t('actions.folderFallback');
+  }
+}
+
+function report(e: unknown, title = t('actions.failed')) {
+  if (e instanceof ServiceError && e.details && e.details.length > 1) {
+    void dialogs.alert({ title, message: e.message, detail: e.details });
+  } else toast.error(title, errorMessage(e));
+}
+
+/** Simulated transfer progress at LAN-like speeds. */
+function simulateTransfer(kind: 'upload' | 'download', name: string, total: number): Promise<boolean> {
+  const id = makeId('t');
+  const ui = useUi.getState();
+  const bytesPerTick = Math.max(total / 40, 3_000_000); // ≥ 30 MB/s at 100 ms ticks
+  let loaded = 0;
+  ui.upsertTransfer({ id, kind, name, total, loaded, status: 'running', startedAt: Date.now() });
+  return new Promise((resolve) => {
+    const timer = window.setInterval(() => {
+      const t = useUi.getState().transfers.find((x) => x.id === id);
+      if (!t || t.status === 'cancelled') {
+        window.clearInterval(timer);
+        resolve(false);
+        return;
+      }
+      if (t.status === 'paused') return;
+      loaded = Math.min(total, loaded + bytesPerTick * (0.6 + Math.random() * 0.8));
+      const done = loaded >= total;
+      useUi.getState().upsertTransfer({ ...t, loaded, status: done ? 'done' : 'running' });
+      if (done) {
+        window.clearInterval(timer);
+        resolve(true);
+      }
+    }, 100);
+  });
+}
+
+export const fileActions = {
+  openItem(item: FileItem, panel: PanelId, siblings: FileItem[] = []) {
+    if (item.type === 'folder') {
+      useBrowser.getState().navigate(panel, item.id);
+      if (panel === 'main') goTo('/files');
+    } else fileActions.preview(item, siblings);
+  },
+
+  openFolderInMain(folderId: string | null) {
+    useBrowser.getState().navigate('main', folderId);
+    useUi.getState().set({ search: '' });
+    goTo('/files');
+  },
+
+  /** Opens the folder that contains the item and selects, scrolls to and highlights the item. */
+  showInFolder(item: Pick<FileItem, 'id' | 'parentId'>) {
+    const folderId = item.parentId === 'root' ? null : item.parentId;
+    useUi.getState().set({ reveal: { id: item.id, folderId } });
+    fileActions.openFolderInMain(folderId);
+  },
+
+  openInDropZone(folderId: string | null) {
+    useBrowser.getState().openInDropZone(folderId);
+  },
+
+  /** Extracts an archive into a new folder next to it (background task). */
+  async extract(item: FileItem) {
+    if (!guardWrite('files.extract')) return;
+    await runTask({ type: 'extract', itemId: item.id }, item.name);
+  },
+
+  /** Compresses items into a ZIP next to them (background task). */
+  async compress(items: FileItem[]) {
+    if (!items.length || !guardWrite('files.archive')) return;
+    const suggested = items.length === 1 ? splitName(items[0].name)[0] || items[0].name : t('actions.compress.defaultName');
+    const name = await dialogs.prompt({ title: t('actions.compress.title', itemParams(items)), label: t('actions.compress.label'), initial: `${suggested}.zip`, confirmLabel: t('actions.compress.confirm'), selectBaseName: true, validate: validateName });
+    if (!name) return;
+    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name }, name);
+    if (started) clearSelections();
+  },
+
+  /** Empties the Trash in the background, with progress. */
+  async emptyTrash(count: number) {
+    if (!guardWrite('files.deletePermanent')) return;
+    if (!(await dialogs.confirm({ title: t('pages.trash.emptyConfirm.title'), message: t('pages.trash.emptyConfirm.message', { count }), confirmLabel: t('pages.trash.emptyConfirm.confirm'), danger: true }))) return;
+    await runTask({ type: 'emptyTrash' }, t('tasks.title.emptyTrash'), () => toast.success(t('pages.trash.emptied'), t('pages.trash.emptiedDetail', { count })));
+  },
+
+  /** Asks for the kind of duplicates and starts a background scan (null = every location). */
+  async findDuplicates(folder: { id: string; name: string } | null) {
+    if (!guardWrite('files.read')) return;
+    const mode = await dialogs.findDuplicates(folder?.name ?? t('duplicates.allLocations'));
+    if (mode) await startScan(folder ? [folder.id] : null, mode);
+  },
+
+  /** Same for a folder of which only the id is at hand. */
+  async findDuplicatesIn(folderId: string | null) {
+    await fileActions.findDuplicates(folderId ? { id: folderId, name: await folderName(folderId) } : null);
+  },
+
+  /** Opens a text or code file in the editor (closes the preview). */
+  edit(item: FileItem) {
+    if (!guardWrite('files.upload')) return;
+    useUi.getState().set({ preview: null, editor: { item } });
+    const [path, query = ''] = window.location.hash.replace(/^#/, '').split('?');
+    const q = new URLSearchParams(query);
+    if (q.has('preview')) {
+      q.delete('preview');
+      window.history.replaceState(window.history.state, '', `#${path}${q.size ? `?${q}` : ''}`);
+    }
+  },
+
+  preview(item: FileItem, siblings: FileItem[] = []) {
+    const files = siblings.filter((s) => s.type === 'file');
+    useUi.getState().set({ preview: { item, siblings: files.length ? files : [item] } });
+  },
+
+  async createFolder(parentId: string | null, panel: PanelId = 'main') {
+    if (!guardWrite('files.create')) return;
+    let siblings: FileItem[] = [];
+    try {
+      siblings = await fileService.getFiles(parentId);
+    } catch {
+      /* fine */
+    }
+    const name = await dialogs.prompt({
+      title: t('actions.newFolder.title'),
+      label: t('actions.newFolder.label'),
+      initial: uniqueName(t('actions.newFolder.defaultName'), new Set(siblings.map((s) => s.name))),
+      confirmLabel: t('actions.newFolder.confirm'),
+      validate: validateName,
+    });
+    if (!name) return;
+    try {
+      const f = await fileService.createFolder(name, parentId);
+      useBrowser.getState().setSelection(panel, [f.id], f.id);
+      useUi.getState().flash([f.id]);
+      toast.success(t('actions.newFolder.created'), t('actions.newFolder.createdBody', { name: f.name }));
+    } catch (e) {
+      report(e, t('actions.newFolder.failed'));
+    }
+  },
+
+  async rename(item: FileItem) {
+    if (!guardWrite('files.rename')) return;
+    const name = await dialogs.prompt({
+      title: item.type === 'folder' ? t('actions.rename.titleFolder') : t('actions.rename.titleFile'),
+      label: t('actions.rename.label'),
+      initial: item.name,
+      confirmLabel: t('common.actions.rename'),
+      selectBaseName: item.type === 'file',
+      validate: validateName,
+    });
+    if (!name || name === item.name) return;
+    const [, oldExt] = splitName(item.name);
+    const [, newExt] = splitName(name);
+    if (item.type === 'file' && oldExt.toLowerCase() !== newExt.toLowerCase()) {
+      const none = t('actions.rename.extNone');
+      const ok = await dialogs.confirm({ title: t('actions.rename.extTitle'), message: t('actions.rename.extMessage', { from: oldExt || none, to: newExt || none }), confirmLabel: t('actions.rename.extConfirm') });
+      if (!ok) return;
+    }
+    try {
+      await fileService.renameFile(item.id, name);
+      // Ids may change after a rename (ADR-11): drop selections that point at the old id.
+      (['main', 'dropzone'] as const).forEach((p) => useBrowser.getState().clearSelection(p));
+      if (USE_MOCK_API) useUi.getState().flash([item.id]);
+      toast.success(t('actions.rename.done'), t('actions.rename.doneBody', { from: item.name, to: name.trim() }));
+    } catch (e) {
+      report(e, t('actions.rename.failed'));
+    }
+  },
+
+  async trash(items: FileItem[]) {
+    if (!items.length || !guardWrite('files.trash')) return;
+    if (useSettings.getState().settings.confirmBeforeTrash) {
+      const ok = await dialogs.confirm({ title: t('actions.trash.confirmTitle'), message: t('actions.trash.confirmMessage', itemParams(items)), confirmLabel: t('actions.trash.confirmButton'), danger: true });
+      if (!ok) return;
+    }
+    // A background task: the selection clears at once and work goes on while it runs.
+    const started = await runTask({ type: 'trash', ids: items.map((i) => i.id) }, label(items), () =>
+      toast.success(t('actions.trash.moved', itemParams(items)), undefined, {
+        label: t('actions.trash.undo'),
+        onClick: () => fileService.restoreItems(items.map((i) => i.id)).then(() => toast.info(t('actions.trash.restored'), label(items))),
+      }),
+    );
+    if (started) clearSelections();
+  },
+
+  async deletePermanently(items: FileItem[]) {
+    if (!items.length || !guardWrite('files.deletePermanent')) return;
+    const folders = items.filter((i) => i.type === 'folder').length;
+    const messageKey = folders > 1 ? 'actions.deletePermanently.messageWithFolders' : folders ? 'actions.deletePermanently.messageWithFolder' : 'actions.deletePermanently.message';
+    const ok = await dialogs.confirm({
+      title: t('actions.deletePermanently.title'),
+      message: t(messageKey, itemParams(items)),
+      confirmLabel: t('actions.deletePermanently.confirm'),
+      danger: true,
+      detail: items.length > 1 ? items.slice(0, 8).map((i) => i.name).concat(items.length > 8 ? [t('actions.deletePermanently.more', { count: items.length - 8 })] : []) : undefined,
+    });
+    if (!ok) return;
+    const started = await runTask({ type: 'delete', ids: items.map((i) => i.id) }, label(items), () => toast.success(t('actions.deletePermanently.done'), label(items)));
+    if (started) clearSelections();
+  },
+
+  /**
+   * Shared move/copy flow used by drag-and-drop, paste and "Move to…".
+   * Validates the whole selection, asks only on conflicts, never partially applies.
+   */
+  async transferItems(ids: string[], destinationId: string | null, mode: 'move' | 'copy' = 'move'): Promise<boolean> {
+    if (!ids.length || !guardWrite(mode === 'move' ? 'files.move' : 'files.copy')) return false;
+    const destName = await folderName(destinationId);
+    const v = await fileService.validateMove(ids, destinationId, mode);
+    if (v.noop) {
+      toast.info(t('actions.transfer.nothingToMove'), t('actions.transfer.alreadyIn', { destination: destName }));
+      return false;
+    }
+    const count = ids.length;
+    const doneTitle = () => (mode === 'move' ? t('actions.transfer.moved', { count }) : t('actions.transfer.copied', { count }));
+    const failTitle = () => (mode === 'move' ? t('actions.transfer.failedMove') : t('actions.transfer.failedCopy'));
+    if (v.errors.length) {
+      await dialogs.alert({ title: mode === 'move' ? t('actions.transfer.cantMove', { count }) : t('actions.transfer.cantCopy', { count }), message: v.errors.length === 1 ? v.errors[0] : t('actions.transfer.someInvalid'), detail: v.errors.length > 1 ? v.errors : undefined });
+      return false;
+    }
+    let resolution: 'replace' | 'keepBoth' | undefined;
+    if (v.conflicts.length) {
+      const r = await dialogs.conflict({ conflicts: v.conflicts, destinationName: destName, mode });
+      if (!r) return false;
+      resolution = r;
+    }
+    // A background task with progress; a conflict that appears meanwhile is asked about again.
+    const run = (res?: 'replace' | 'keepBoth') =>
+      runTask({ type: mode, itemIds: ids, destinationFolderId: destinationId, resolution: res }, t(mode === 'move' ? 'tasks.title.moveTo' : 'tasks.title.copyTo', { count, destination: destName }), (task) => {
+        if (mode === 'move' && USE_MOCK_API) useUi.getState().flash(ids);
+        toast.success(doneTitle(), t(res === 'replace' ? 'actions.transfer.toReplaced' : 'actions.transfer.to', { destination: destName }));
+        void task;
+      });
+    try {
+      const started = await run(resolution);
+      if (started) clearSelections();
+      return !!started;
+    } catch (e) {
+      if (e instanceof ConflictError) {
+        const r = await dialogs.conflict({ conflicts: e.conflicts, destinationName: destName, mode });
+        if (!r) return false;
+        try {
+          await (mode === 'move' ? fileService.moveItems(ids, destinationId, r) : fileService.copyItems(ids, destinationId, r));
+          (['main', 'dropzone'] as const).forEach((p) => useBrowser.getState().clearSelection(p));
+          toast.success(doneTitle(), t('actions.transfer.to', { destination: destName }));
+          return true;
+        } catch (e2) {
+          report(e2, failTitle());
+        }
+      } else report(e, failTitle());
+      return false;
+    }
+  },
+
+  async moveTo(items: FileItem[], mode: 'move' | 'copy' = 'move') {
+    if (!items.length || !guardWrite(mode === 'move' ? 'files.move' : 'files.copy')) return;
+    const dest = await dialogs.pickFolder({
+      title: t(mode === 'move' ? 'actions.moveTo.titleMove' : 'actions.moveTo.titleCopy', itemParams(items)),
+      confirmLabel: mode === 'move' ? t('actions.moveTo.moveHere') : t('actions.moveTo.copyHere'),
+      excludeIds: mode === 'move' ? items.filter((i) => i.type === 'folder').map((i) => i.id) : [],
+      initialFolderId: items[0].parentId,
+    });
+    if (dest === undefined) return;
+    await fileActions.transferItems(
+      items.map((i) => i.id),
+      dest,
+      mode,
+    );
+  },
+
+  async moveToDropZone(items: FileItem[]) {
+    const dz = useBrowser.getState().dropzone;
+    await fileActions.transferItems(
+      items.map((i) => i.id),
+      dz.currentFolderId,
+      'move',
+    );
+  },
+
+  async duplicate(item: FileItem) {
+    if (!guardWrite('files.copy')) return;
+    try {
+      const c = await fileService.duplicateFile(item.id);
+      useUi.getState().flash([c.id]);
+      toast.success(t('actions.duplicate.done'), t('actions.duplicate.doneBody', { name: c.name }));
+    } catch (e) {
+      report(e, t('actions.duplicate.failed'));
+    }
+  },
+
+  async download(items: FileItem[]) {
+    if (!items.length) return;
+    const total = items.reduce((s, i) => s + (i.type === 'folder' ? 25_000_000 : i.size), 0);
+    const name = items.length === 1 ? (items[0].type === 'folder' ? `${items[0].name}.zip` : items[0].name) : `lanova-${items.length}-items.zip`;
+    if (!USE_MOCK_API) {
+      // Real mode: the browser downloads the server-built file or zip.
+      try {
+        await fileService.recordDownload(items.map((i) => i.id));
+      } catch (e) {
+        report(e, t('actions.download.failed'));
+      }
+      return;
+    }
+    toast.info(t('actions.download.started'), t('actions.download.startedBody', { name, size: formatBytes(total) }));
+    const ok = await simulateTransfer('download', name, total);
+    if (!ok) return toast.info(t('actions.download.cancelled'), name);
+    try {
+      await fileService.recordDownload(items.map((i) => i.id));
+      toast.success(t('actions.download.complete'), t('actions.download.completeBody', { name }));
+    } catch (e) {
+      report(e, t('actions.download.failed'));
+    }
+  },
+
+  async upload(files: File[], parentId: string | null, relativePaths = false) {
+    if (!files.length || !guardWrite('files.upload')) return;
+    const descriptors: UploadDescriptor[] = files.map((f) => ({
+      name: f.name,
+      size: f.size,
+      type: f.type,
+      lastModified: f.lastModified,
+      relativePath: relativePaths ? (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name : undefined,
+      file: f,
+    }));
+    const total = files.reduce((s, f) => s + f.size, 0);
+    const name = files.length === 1 ? files[0].name : t('actions.upload.files', { count: files.length });
+    // Mock mode simulates transfer progress; the real API uploads directly.
+    if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1)))) return toast.info(t('actions.upload.cancelled'), name);
+    try {
+      const created = await fileService.uploadFiles(descriptors, parentId);
+      useUi.getState().flash(created.map((c) => c.id));
+      toast.success(t('actions.upload.complete'), t('actions.upload.completeBody', { name, size: formatBytes(total) }));
+    } catch (e) {
+      report(e, t('actions.upload.failed'));
+    }
+  },
+
+  async toggleStar(items: FileItem[]) {
+    if (!items.length || !guardWrite('files.star')) return;
+    const starred = !items.every((i) => i.isStarred);
+    try {
+      await fileService.setStarred(
+        items.map((i) => i.id),
+        starred,
+      );
+      toast.success(starred ? t('actions.star.added') : t('actions.star.removed'), label(items));
+    } catch (e) {
+      report(e);
+    }
+  },
+
+  share(item: FileItem) {
+    if (!guardWrite('files.download')) return;
+    void dialogs.share(item);
+  },
+
+  info(item: FileItem) {
+    void dialogs.info(item);
+  },
+
+  copyToClipboard(items: FileItem[], mode: 'copy' | 'cut') {
+    if (!items.length) return;
+    if (mode === 'cut' && !guardWrite('files.move')) return;
+    useUi.getState().set({ clipboard: { mode, ids: items.map((i) => i.id), names: items.map((i) => i.name) } });
+    toast.info(mode === 'copy' ? t('actions.clipboard.copied') : t('actions.clipboard.cut'), t('actions.clipboard.body', itemParams(items)));
+  },
+
+  async paste(destinationId: string | null) {
+    const clip = useUi.getState().clipboard;
+    if (!clip) return toast.info(t('actions.clipboard.empty'));
+    const ok = await fileActions.transferItems(clip.ids, destinationId, clip.mode === 'cut' ? 'move' : 'copy');
+    if (ok && clip.mode === 'cut') useUi.getState().set({ clipboard: null });
+  },
+
+  async restore(items: FileItem[]) {
+    if (!items.length || !guardWrite('files.restore')) return;
+    try {
+      const r = await fileService.restoreItems(items.map((i) => i.id));
+      toast.success(t('actions.restore.done', itemParams(items)), r.restoredToRoot ? t('actions.restore.toRoot', { count: Number(r.restoredToRoot) }) : undefined);
+    } catch (e) {
+      report(e, t('actions.restore.failed'));
+    }
+  },
+};

@@ -1,0 +1,81 @@
+{
+  "server": {
+    "hostName": "NOVA-DESKTOP",
+    "platform": "windows",
+    "platformLabel": "Windows 11 Pro",
+    "status": "online",
+    "port": 8080,
+    "addresses": [
+      { "label": "Localhost", "url": "http://localhost:8080", "kind": "localhost" },
+      { "label": "Wi-Fi", "url": "http://192.168.1.5:8080", "kind": "ipv4" },
+      { "label": "Ethernet", "url": "http://10.0.0.12:8080", "kind": "ipv4" }
+    ],
+    "version": "0.1.0-mock",
+    "startedAt": "2026-11-28T06:10:00Z",
+    "currentUser": { "name": "Alex Morgan", "initials": "AM", "role": "Owner", "accessLevel": "read-write" }
+  },
+  "storage": {
+    "totalBytes": 1000204886016,
+    "usedBytes": 612450000000,
+    "rootLabel": "Home",
+    "breakdown": [
+      { "kind": "video", "bytes": 241000000000 },
+      { "kind": "image", "bytes": 118500000000 },
+      { "kind": "archive", "bytes": 96300000000 },
+      { "kind": "audio", "bytes": 52700000000 },
+      { "kind": "document", "bytes": 31900000000 },
+      { "kind": "code", "bytes": 12400000000 },
+      { "kind": "unknown", "bytes": 59650000000 }
+    ],
+    "volumes": [
+      {
+        "id": "vol_c",
+        "name": "Local Disk (C:)",
+        "mountPath": "C:\\",
+        "kind": "internal",
+        "fileSystem": "NTFS",
+        "totalBytes": 511101108224,
+        "usedBytes": 348210000000,
+        "rootFolderId": null,
+        "access": "read-write",
+        "note": "Lanova home folder: C:\\Users\\Alex\\Lanova"
+      },
+      {
+        "id": "vol_d",
+        "name": "Data (D:)",
+        "mountPath": "D:\\",
+        "kind": "internal",
+        "fileSystem": "NTFS",
+        "totalBytes": 489103777792,
+        "usedBytes": 264240000000,
+        "rootFolderId": "d_000q",
+        "access": "read-write",
+        "note": "Exposed as /Projects"
+      },
+      {
+        "id": "vol_e",
+        "name": "External SSD (E:)",
+        "mountPath": "E:\\",
+        "kind": "removable",
+        "fileSystem": "exFAT",
+        "totalBytes": 2000398934016,
+        "usedBytes": 731000000000,
+        "rootFolderId": "d_0013",
+        "access": "read-write",
+        "note": "USB 3.2 · removable"
+      },
+      {
+        "id": "vol_sys",
+        "name": "System (protected)",
+        "mountPath": "C:\\ProgramData\\Lanova",
+        "kind": "system",
+        "fileSystem": "NTFS",
+        "totalBytes": 2147483648,
+        "usedBytes": 184000000,
+        "rootFolderId": "d_0016",
+        "access": "read-only",
+        "note": "Server logs and configuration. Read-only for all clients."
+      }
+    ]
+  }
+}
