@@ -1,0 +1,9 @@
+{
+  "name": "lanova-branding",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Generates every Lanova icon from branding/icon.svg",
+  "scripts": { "generate": "node generate.mjs" },
+  "devDependencies": { "@resvg/resvg-js": "^2.6.2" }
+}
