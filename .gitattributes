@@ -1,0 +1,7 @@
+# Shell scripts and the Gradle wrapper must keep LF so they run on Linux/macOS.
+*.sh       text eol=lf
+gradlew    text eol=lf
+*.bat      text eol=crlf
+*.png      binary
+*.jar      binary
+*.ico      binary

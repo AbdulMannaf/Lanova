@@ -1,0 +1,111 @@
+# ── Dependencies ─────────────────────────────
+node_modules/
+.pnpm-store/
+bower_components/
+
+# ── Build output / generated artifacts ───────
+dist/
+# Root dist/ keeps only its README; release binaries stay untracked
+!/dist/
+/dist/*/
+dist-ssr/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.vite/
+.cache/
+.eslintcache
+.stylelintcache
+*.map
+
+# ── Environment & secrets ────────────────────
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.keystore
+*.jks
+!debug.keystore
+keystore.properties
+
+# ── Logs ─────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Android / Gradle ─────────────────────────
+.gradle/
+android/**/build/
+android/app/release/
+local.properties
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+.externalNativeBuild/
+.cxx/
+
+# ── Desktop builds (Go / Ktor / Electron / Tauri etc.) ──
+desktop/**/build/
+desktop/**/bin/
+desktop/**/target/
+*.exe
+*.dll
+*.so
+*.dylib
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# ── IDE / editor ─────────────────────────────
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# ── Local tool configuration ─────────────────
+AGENTS.md
+agents.md
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.gemini/
+.cursor/
+.cursorrules
+.windsurfrules
+.aider*
+.codex/
+.github/copilot-instructions.md
+.continue/
+prompt/
+
+# ── OS files ─────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ── Desktop host build artifacts ─────────────
+# Embedded web UI is copied in by desktop/scripts/build.* (only the placeholder is tracked)
+desktop/internal/webui/static/*
+!desktop/internal/webui/static/.gitkeep
+
+# Wails-generated JS bindings (the GUI calls window.go directly)
+desktop/gui/wailsjs/
+
+# Branding generator dependencies
+branding/node_modules/
