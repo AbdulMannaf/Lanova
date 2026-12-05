@@ -117,7 +117,13 @@
       "cancelled": "रद्द किया गया",
       "failed": "विफल",
       "paused": "रुका हुआ · {{pct}}%",
-      "percent": "{{pct}}%"
+      "percent": "{{pct}}%",
+      "uploading": "अपलोड हो रहा है · {{pct}}%",
+      "finalizing": "अंतिम रूप दिया जा रहा है · {{pct}}%"
+    },
+    "filesOnHost": {
+      "one": "होस्ट पर {{count}} में से {{done}} फ़ाइल",
+      "other": "होस्ट पर {{count}} में से {{done}} फ़ाइलें"
     }
   },
   "transfers": {

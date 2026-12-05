@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, ListTodo, Pause, Play, X } from 'lucide-react';
-import { ReviewScan, canPause, TaskKindIcon, TaskStatus, isActive, taskDetail } from './TaskListPanel';
+import { ReviewScan, canPause, TaskKindIcon, TaskStatus, isActive, taskDetail, taskPercent } from './TaskListPanel';
 import { useUi } from '../../stores/uiStore';
 import { IconButton, Progress } from '../common/ui';
 import { USE_MOCK_API } from '../../services';
@@ -46,7 +46,7 @@ export function TransfersPanel() {
       {!min && (
         <ul className="max-h-60 overflow-auto p-1.5">
           {transfers.map((t) => {
-            const pct = (t.loaded / Math.max(1, t.total)) * 100;
+            const pct = taskPercent(t);
             return (
               <li key={t.id} className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5">
                 <TaskKindIcon t={t} />

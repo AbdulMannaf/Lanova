@@ -117,7 +117,13 @@
       "cancelled": "Cancelled",
       "failed": "Failed",
       "paused": "Paused · {{pct}}%",
-      "percent": "{{pct}}%"
+      "percent": "{{pct}}%",
+      "uploading": "Uploading · {{pct}}%",
+      "finalizing": "Finalizing · {{pct}}%"
+    },
+    "filesOnHost": {
+      "one": "{{done}} of {{count}} file on the host",
+      "other": "{{done}} of {{count}} files on the host"
     }
   },
   "transfers": {

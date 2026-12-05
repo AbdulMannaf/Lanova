@@ -6,6 +6,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- **[all]** **Chunked uploads** (`/api/uploads`, docs/API.md): files are sent in 8 MB chunks, so no request holds a whole file in memory and a lost connection resumes from what the host stored. The host checks names, the upload limit and free space for the whole batch before any byte is sent, and explains why an upload cannot start (for example how much space is needed and available). Hosts without chunked uploads still get a single form upload.
+- **[frontend]** Uploads show **Uploading** (bytes stored on the host), then **Finalizing** (files being moved into place), and **Done** only when every file is available on the host, with "n of m files on the host".
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
@@ -20,6 +22,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[desktop][android]** While the built-in administrator still has its default password, the host app shows the first sign-in credentials; the login page says where to find them.
 
 ### Fixed
+- **[android]** Uploading large files (several hundred MB) no longer crashes the host: the single-request upload buffered file parts in memory. It now refuses bodies over 64 MB with a clear message, and large files use chunked uploads that stream to disk.
 - **[frontend]** The File info dialog and menus open above the photo, video and file preview.
 - **[frontend]** Duplicate Files: the "Best quality" and "% similar" labels have readable contrast in every theme.
 - **[android]** The Open in browser icon matches the desktop app.

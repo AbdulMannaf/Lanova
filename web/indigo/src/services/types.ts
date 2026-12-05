@@ -32,6 +32,24 @@ export interface TransferOptions {
   signal?: AbortSignal;
 }
 
+/**
+ * Upload state as the host reports it: `received` bytes are stored on the host, `finalized` bytes
+ * belong to files that are already in their folder; `filesDone` files are available.
+ */
+export interface UploadProgress {
+  phase: 'uploading' | 'finalizing';
+  received: number;
+  finalized: number;
+  total: number;
+  filesDone: number;
+  files: number;
+}
+
+export interface UploadOptions {
+  onUpload?: (p: UploadProgress) => void;
+  signal?: AbortSignal;
+}
+
 export interface FileService {
   getFiles(folderId: string | null): Promise<FileItem[]>;
   getFileById(id: string): Promise<FileItem>;
@@ -61,7 +79,11 @@ export interface FileService {
   restoreItems(ids: string[]): Promise<{ restoredToRoot: number }>;
   emptyTrash(): Promise<number>;
   setStarred(ids: string[], starred: boolean): Promise<void>;
-  uploadFiles(files: UploadDescriptor[], parentId: string | null, opts?: TransferOptions): Promise<FileItem[]>;
+  /**
+   * Uploads files. Real hosts receive them in chunks after checking space for the whole batch
+   * (hosts without chunked uploads get one form upload); resolves once every file is in place.
+   */
+  uploadFiles(files: UploadDescriptor[], parentId: string | null, opts?: UploadOptions): Promise<FileItem[]>;
   /** Records a download; mock mode does not transfer bytes. */
   /**
    * Downloads the items (one file, or a ZIP). Real hosts stream it with progress and save it;

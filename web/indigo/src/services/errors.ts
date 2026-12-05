@@ -1,10 +1,11 @@
 import type { MoveConflict } from '../types';
 import { t } from '../i18n';
+import { formatBytes } from '../utils/files';
 
 export type ServiceErrorCode = 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'FORBIDDEN' | 'UNAUTHENTICATED' | 'NOT_IMPLEMENTED' | 'NETWORK' | 'UNKNOWN';
 
 /** Stable `code` values from the API error body (docs/API.md) that the UI translates. */
-export const KNOWN_API_CODES = ['invalid_credentials', 'locked', 'forbidden', 'outside_scope', 'csrf', 'not_found', 'conflict', 'not_implemented', 'unauthenticated', 'protected'] as const;
+export const KNOWN_API_CODES = ['invalid_credentials', 'locked', 'forbidden', 'outside_scope', 'csrf', 'not_found', 'conflict', 'not_implemented', 'unauthenticated', 'protected', 'insufficient_storage', 'too_large', 'upload_failed'] as const;
 export type ApiErrorCode = (typeof KNOWN_API_CODES)[number];
 
 export interface ServiceErrorExtra {
@@ -13,6 +14,11 @@ export interface ServiceErrorExtra {
   status?: number;
   retryAfterSeconds?: number;
   permission?: string;
+  /** 507 `insufficient_storage`: bytes needed and bytes free on the host. */
+  requiredBytes?: number;
+  availableBytes?: number;
+  /** 409 `offset_mismatch`: bytes of a chunked upload the host already has. */
+  received?: number;
 }
 
 export class ServiceError extends Error {
@@ -20,6 +26,9 @@ export class ServiceError extends Error {
   status?: number;
   retryAfterSeconds?: number;
   permission?: string;
+  requiredBytes?: number;
+  availableBytes?: number;
+  received?: number;
   constructor(
     public code: ServiceErrorCode,
     message: string,
@@ -40,8 +49,11 @@ export class ConflictError extends ServiceError {
 }
 
 /** Translated message for a known API error code, or undefined. */
-export function apiCodeMessage(code: string | undefined, extra: { retryAfterSeconds?: number } = {}): string | undefined {
+export function apiCodeMessage(code: string | undefined, extra: ServiceErrorExtra = {}): string | undefined {
   if (!code || !(KNOWN_API_CODES as readonly string[]).includes(code)) return undefined;
+  if (code === 'insufficient_storage' && extra.requiredBytes !== undefined && extra.availableBytes !== undefined) {
+    return t('service.api.insufficientStorageSizes', { required: formatBytes(extra.requiredBytes), available: formatBytes(extra.availableBytes) });
+  }
   if (code === 'locked') {
     const minutes = Math.max(1, Math.ceil((extra.retryAfterSeconds ?? 60) / 60));
     return t('service.api.locked', { count: minutes });

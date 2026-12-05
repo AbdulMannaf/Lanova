@@ -20,6 +20,14 @@ export interface Transfer {
   error?: string;
   /** false for real uploads and downloads: the browser can cancel them but not pause them. */
   pausable?: boolean;
+  /**
+   * Real uploads: `loaded` counts bytes stored on the host; once all are there the host moves the
+   * files into place (`finalizing`, progress = `finalized`). Done only when every file is available.
+   */
+  phase?: 'uploading' | 'finalizing';
+  finalized?: number;
+  filesDone?: number;
+  fileCount?: number;
 }
 
 /** Newest first: the task list, panel and sidebar all show this order. */

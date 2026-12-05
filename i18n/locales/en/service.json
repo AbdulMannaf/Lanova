@@ -56,7 +56,11 @@
     "conflict": "An item with the same name already exists.",
     "not_implemented": "This feature is not available on this server yet.",
     "unauthenticated": "Your session has ended. Sign in again.",
-    "protected": "This is a protected system location and can't be changed."
+    "protected": "This is a protected system location and can't be changed.",
+    "insufficient_storage": "There isn't enough free space on the host for these files.",
+    "insufficientStorageSizes": "Not enough free space on the host: {{required}} needed, {{available}} available.",
+    "too_large": "The file is larger than the host allows for uploads.",
+    "upload_failed": "The file could not be stored on the host."
   },
   "edit": {
     "readOnly": "You can only view this file.",

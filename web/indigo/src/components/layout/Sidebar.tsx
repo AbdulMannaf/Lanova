@@ -4,7 +4,7 @@ import { useStorageInfo } from '../../hooks/useAppData';
 import { useUi } from '../../stores/uiStore';
 import { useBrowser } from '../../stores/browserStore';
 import { filesPath } from '../../utils/navigation';
-import { TaskKindIcon, TaskStatus, isActive, taskDetail } from './TaskListPanel';
+import { TaskKindIcon, TaskStatus, isActive, taskDetail, taskPercent } from './TaskListPanel';
 import { IconButton, Progress } from '../common/ui';
 import { Logo } from './Topbar';
 import { formatBytes } from '../../utils/files';
@@ -105,7 +105,7 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
                     <span className="shrink-0 text-[11px]"><TaskStatus t={t} /></span>
                   </div>
                   {isActive(t) ? (
-                    <Progress value={(t.loaded / Math.max(1, t.total)) * 100} className="mt-1 h-1" tone={t.status === 'paused' ? 'warning' : 'accent'} />
+                    <Progress value={taskPercent(t)} className="mt-1 h-1" tone={t.status === 'paused' ? 'warning' : 'accent'} />
                   ) : (
                     <p className="truncate text-[11px] text-faint tabular-nums">{t.kind === 'scan' || t.kind === 'task' ? taskDetail(t) : formatBytes(t.total)}</p>
                   )}

@@ -14,7 +14,7 @@ import { useStorageInfo, useAppName } from '@indigo/hooks/useAppData';
 import { useUi } from '@indigo/stores/uiStore';
 import { useBrowser } from '@indigo/stores/browserStore';
 import { filesPath } from '@indigo/utils/navigation';
-import { TaskKindIcon, TaskStatus, isActive, taskDetail } from '@indigo/components/layout/TaskListPanel';
+import { TaskKindIcon, TaskStatus, isActive, taskDetail, taskPercent } from '@indigo/components/layout/TaskListPanel';
 import { IconButton, Progress } from '@indigo/components/common/ui';
 import { Logo } from '@indigo/components/layout/Topbar';
 import { formatBytes } from '@indigo/utils/files';
@@ -126,7 +126,7 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
                 <span className="shrink-0 text-[11.5px]"><TaskStatus t={x} /></span>
               </div>
               {isActive(x) ? (
-                <Progress value={(x.loaded / Math.max(1, x.total)) * 100} className="mt-1.5" tone={x.status === 'paused' ? 'warning' : 'accent'} />
+                <Progress value={taskPercent(x)} className="mt-1.5" tone={x.status === 'paused' ? 'warning' : 'accent'} />
               ) : (
                 <p className="truncate text-[11.5px] text-faint tabular-nums">{x.kind === 'scan' || x.kind === 'task' ? taskDetail(x) : formatBytes(x.total)}</p>
               )}

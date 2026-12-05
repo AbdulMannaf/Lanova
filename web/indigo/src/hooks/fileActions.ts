@@ -8,6 +8,7 @@ import { startScan } from '../stores/duplicateStore';
 import { clearSelections, runTask } from '../stores/taskStore';
 import { setTransferAbort, useUi } from '../stores/uiStore';
 import type { FileItem, PanelId, UploadDescriptor } from '../types';
+import type { UploadProgress } from '../services/types';
 import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
 import { t } from '../i18n';
@@ -84,7 +85,7 @@ function trackTransfer(kind: 'upload' | 'download', name: string, total: number)
   const ctrl = new AbortController();
   const ui = () => useUi.getState();
   const current = () => ui().transfers.find((x) => x.id === id);
-  ui().upsertTransfer({ id, kind, name, total, loaded: 0, status: 'running', startedAt: Date.now(), pausable: false });
+  ui().upsertTransfer({ id, kind, name, total, loaded: 0, status: 'running', startedAt: Date.now(), pausable: false, ...(kind === 'upload' ? { phase: 'uploading' as const, finalized: 0 } : {}) });
   setTransferAbort(id, () => ctrl.abort());
   let last = 0;
   return {
@@ -96,10 +97,23 @@ function trackTransfer(kind: 'upload' | 'download', name: string, total: number)
       last = Date.now();
       ui().upsertTransfer({ ...t, loaded, total: size || Math.max(t.total, loaded) });
     },
+    /** Host-reported upload state (bytes stored, files in place). */
+    upload(p: UploadProgress) {
+      const t = current();
+      const done = p.phase === 'finalizing' && p.finalized >= p.total;
+      if (!t || t.status !== 'running' || (Date.now() - last < 100 && !done && p.phase === t.phase)) return;
+      last = Date.now();
+      ui().upsertTransfer({ ...t, loaded: p.received, total: p.total, phase: p.received >= p.total ? 'finalizing' : 'uploading', finalized: p.finalized, filesDone: p.filesDone, fileCount: p.files });
+    },
     finish(status: 'done' | 'error' | 'cancelled', error?: string) {
       setTransferAbort(id, null);
       const t = current();
-      if (t) ui().upsertTransfer({ ...t, status, error, loaded: status === 'done' ? Math.max(t.total, t.loaded) : t.loaded, total: Math.max(t.total, t.loaded) });
+      if (!t) return;
+      const done = status === 'done';
+      ui().upsertTransfer({
+        ...t, status, error, loaded: done ? Math.max(t.total, t.loaded) : t.loaded, total: Math.max(t.total, t.loaded),
+        ...(done && t.phase ? { finalized: t.total, filesDone: t.fileCount } : {}),
+      });
     },
   };
 }
@@ -407,7 +421,7 @@ export const fileActions = {
     if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1)))) return toast.info(t('actions.upload.cancelled'), name);
     const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total);
     try {
-      const created = await fileService.uploadFiles(descriptors, parentId, tr ? { onProgress: tr.progress, signal: tr.signal } : undefined);
+      const created = await fileService.uploadFiles(descriptors, parentId, tr ? { onUpload: tr.upload, signal: tr.signal } : undefined);
       tr?.finish('done');
       useUi.getState().flash(created.map((c) => c.id));
       toast.success(t('actions.upload.complete'), t('actions.upload.completeBody', { name, size: formatBytes(total) }));

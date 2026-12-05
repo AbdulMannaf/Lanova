@@ -18,6 +18,9 @@ interface ErrorBody {
   conflicts?: MoveConflict[];
   retryAfterSeconds?: number;
   permission?: string;
+  requiredBytes?: number;
+  availableBytes?: number;
+  received?: number;
 }
 
 function statusCode(status: number, apiCode?: string): ServiceErrorCode {
@@ -74,7 +77,10 @@ export class HttpClient {
       if (res.status === 401 && apiCode === 'unauthenticated') this.hooks.onUnauthenticated?.();
       const retryAfterSeconds = typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : Number(res.headers.get('Retry-After')) || undefined;
       const msg = data.message ?? t('common.errors.requestFailed', { status: res.status });
-      throw new ServiceError(statusCode(res.status, apiCode), msg, data.details, { apiCode, status: res.status, retryAfterSeconds, permission: data.permission });
+      throw new ServiceError(statusCode(res.status, apiCode), msg, data.details, {
+        apiCode, status: res.status, retryAfterSeconds, permission: data.permission,
+        requiredBytes: data.requiredBytes, availableBytes: data.availableBytes, received: data.received,
+      });
     }
     return data as T;
   }
@@ -92,11 +98,17 @@ export class HttpClient {
    * rejects with an AbortError.
    */
   upload<T>(path: string, form: FormData, onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal): Promise<T> {
+    return this.send<T>('POST', path, form, onProgress, signal);
+  }
+
+  /** Sends a form or raw body with upload progress over XHR; aborting rejects with an AbortError. */
+  send<T>(method: string, path: string, body: FormData | Blob, onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${this.baseUrl}${path}`);
+      xhr.open(method, `${this.baseUrl}${path}`);
       xhr.withCredentials = true;
       xhr.setRequestHeader('Accept', 'application/json');
+      if (body instanceof Blob) xhr.setRequestHeader('Content-Type', 'application/octet-stream');
       const csrf = this.hooks.csrfToken?.();
       if (csrf) xhr.setRequestHeader('X-Lanova-CSRF', csrf);
       xhr.upload.onprogress = (e) => onProgress?.(e.loaded, e.lengthComputable ? e.total : 0);
@@ -104,8 +116,8 @@ export class HttpClient {
         const headers = new Headers();
         const retry = xhr.getResponseHeader('Retry-After');
         if (retry) headers.set('Retry-After', retry);
-        const body = xhr.status === 204 ? null : xhr.responseText;
-        this.handle<T>(new Response(body, { status: xhr.status, headers })).then(resolve, reject);
+        const text = xhr.status === 204 ? null : xhr.responseText;
+        this.handle<T>(new Response(text, { status: xhr.status, headers })).then(resolve, reject);
       };
       xhr.onerror = () => reject(new ServiceError('NETWORK', t('common.errors.network')));
       xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
@@ -113,7 +125,7 @@ export class HttpClient {
         if (signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
         signal.addEventListener('abort', () => xhr.abort(), { once: true });
       }
-      xhr.send(form);
+      xhr.send(body);
     });
   }
 

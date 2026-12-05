@@ -12,13 +12,17 @@ type Filter = 'all' | 'active' | 'done';
 
 export const isActive = (t: Transfer) => t.status === 'running' || t.status === 'paused';
 
+/** Progress in percent; a finalizing upload shows how much is already in place on the host. */
+export const taskPercent = (t: Transfer) => ((t.phase === 'finalizing' ? (t.finalized ?? 0) : t.loaded) / Math.max(1, t.total)) * 100;
+
 export function TaskStatus({ t }: { t: Transfer }) {
   const { t: tr } = useT();
-  const pct = (t.loaded / Math.max(1, t.total)) * 100;
+  const pct = taskPercent(t);
   if (t.status === 'done') return <span className="text-success">{tr('layout.tasks.status.done')}</span>;
   if (t.status === 'cancelled') return <span className="text-faint">{tr('layout.tasks.status.cancelled')}</span>;
   if (t.status === 'error') return <span className="text-danger">{tr('layout.tasks.status.failed')}</span>;
   if (t.status === 'paused') return <span className="text-warning tabular-nums">{tr('layout.tasks.status.paused', { pct: pct.toFixed(0) })}</span>;
+  if (t.phase) return <span className="text-muted tabular-nums">{tr(`layout.tasks.status.${t.phase}`, { pct: pct.toFixed(0) })}</span>;
   return <span className="text-muted tabular-nums">{tr('layout.tasks.status.percent', { pct: pct.toFixed(0) })}</span>;
 }
 
@@ -35,7 +39,12 @@ export function TaskKindIcon({ t, className }: { t: Transfer; className?: string
 export const canPause = (t: Transfer) => t.kind !== 'task' && t.pausable !== false;
 
 /** Second line of a task: bytes of a transfer, or what a scan is doing. */
-export const taskDetail = (t: Transfer) => t.detail ?? tr0('layout.tasks.progress', { loaded: formatBytes(t.loaded), total: formatBytes(t.total) });
+export const taskDetail = (t: Transfer) => {
+  if (t.detail) return t.detail;
+  const bytes = tr0('layout.tasks.progress', { loaded: formatBytes(t.loaded), total: formatBytes(t.total) });
+  // Uploads also say how many files are already available on the host.
+  return t.fileCount ? `${bytes} · ${tr0('layout.tasks.filesOnHost', { done: t.filesDone ?? 0, count: t.fileCount })}` : bytes;
+};
 
 /** Opens the result of a finished duplicate scan. */
 export function ReviewScan({ t }: { t: Transfer }) {
@@ -148,7 +157,7 @@ export function TaskListPanel() {
           </label>
           <ul className="max-h-[min(52vh,420px)] divide-y divide-line overflow-auto">
             {shown.map((t) => {
-              const pct = (t.loaded / Math.max(1, t.total)) * 100;
+              const pct = taskPercent(t);
               return (
                 <li key={t.id} className={cn('flex items-center gap-2.5 px-3 py-2.5', sel.has(t.id) && 'bg-accent-soft')}>
                   <input type="checkbox" aria-label={tr('layout.tasks.selectItem', { name: t.name })} checked={sel.has(t.id)} onChange={() => toggle(t.id)} className="shrink-0 accent-[var(--c-accent)]" />
