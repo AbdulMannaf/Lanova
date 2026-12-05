@@ -33,6 +33,8 @@ keystore.properties
 
 # ── Logs ─────────────────────────────────────
 logs/
+# Go source package, not a log folder.
+!desktop/internal/logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
