@@ -26,6 +26,12 @@ import type {
  * Contract shared by MockFileService and ApiFileService.
  * React code only ever talks to this interface (via services/index.ts).
  */
+/** Progress and cancel for uploads and downloads. Aborting rejects with an AbortError. */
+export interface TransferOptions {
+  onProgress?: (loaded: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
 export interface FileService {
   getFiles(folderId: string | null): Promise<FileItem[]>;
   getFileById(id: string): Promise<FileItem>;
@@ -55,9 +61,14 @@ export interface FileService {
   restoreItems(ids: string[]): Promise<{ restoredToRoot: number }>;
   emptyTrash(): Promise<number>;
   setStarred(ids: string[], starred: boolean): Promise<void>;
-  uploadFiles(files: UploadDescriptor[], parentId: string | null): Promise<FileItem[]>;
+  uploadFiles(files: UploadDescriptor[], parentId: string | null, opts?: TransferOptions): Promise<FileItem[]>;
   /** Records a download; mock mode does not transfer bytes. */
-  recordDownload(ids: string[]): Promise<void>;
+  /**
+   * Downloads the items (one file, or a ZIP). Real hosts stream it with progress and save it;
+   * `expectedBytes` above the in-memory limit hands it to the browser's own download instead
+   * (resolves `'browser'`). Mock mode only records the download.
+   */
+  recordDownload(ids: string[], opts?: TransferOptions & { expectedBytes?: number }): Promise<'saved' | 'browser' | void>;
   getPreview(id: string): Promise<FilePreviewData>;
   /** Type detected from the content, never from the extension. */
   getFileType(id: string): Promise<FileTypeInfo>;
@@ -73,6 +84,8 @@ export interface TaskService {
   getTasks(): Promise<HostTask[]>;
   getTask(id: string): Promise<HostTask>;
   cancelTask(id: string): Promise<HostTask>;
+  /** Removes a task from the host's list (cancels it first when active). */
+  deleteTask(id: string): Promise<void>;
 }
 
 /** Background duplicate scans on the host; they only read (docs/API.md "Duplicate scans"). */

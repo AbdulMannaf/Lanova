@@ -6,7 +6,7 @@ import { useSettings } from '../stores/settingsStore';
 import { toast } from '../stores/toastStore';
 import { startScan } from '../stores/duplicateStore';
 import { clearSelections, runTask } from '../stores/taskStore';
-import { useUi } from '../stores/uiStore';
+import { setTransferAbort, useUi } from '../stores/uiStore';
 import type { FileItem, PanelId, UploadDescriptor } from '../types';
 import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
@@ -71,6 +71,37 @@ function simulateTransfer(kind: 'upload' | 'download', name: string, total: numb
       }
     }, 100);
   });
+}
+
+const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+/**
+ * A real upload or download in the task list: progress from the browser, cancel through an
+ * AbortController (no pause). `total` 0 means unknown until the response says.
+ */
+function trackTransfer(kind: 'upload' | 'download', name: string, total: number) {
+  const id = makeId('t');
+  const ctrl = new AbortController();
+  const ui = () => useUi.getState();
+  const current = () => ui().transfers.find((x) => x.id === id);
+  ui().upsertTransfer({ id, kind, name, total, loaded: 0, status: 'running', startedAt: Date.now(), pausable: false });
+  setTransferAbort(id, () => ctrl.abort());
+  let last = 0;
+  return {
+    signal: ctrl.signal,
+    progress(loaded: number, size: number) {
+      const t = current();
+      // At most ~10 updates a second, so large transfers don't flood the store.
+      if (!t || t.status !== 'running' || (Date.now() - last < 100 && loaded < (size || t.total))) return;
+      last = Date.now();
+      ui().upsertTransfer({ ...t, loaded, total: size || Math.max(t.total, loaded) });
+    },
+    finish(status: 'done' | 'error' | 'cancelled', error?: string) {
+      setTransferAbort(id, null);
+      const t = current();
+      if (t) ui().upsertTransfer({ ...t, status, error, loaded: status === 'done' ? Math.max(t.total, t.loaded) : t.loaded, total: Math.max(t.total, t.loaded) });
+    },
+  };
 }
 
 export const fileActions = {
@@ -331,10 +362,20 @@ export const fileActions = {
     const total = items.reduce((s, i) => s + (i.type === 'folder' ? 25_000_000 : i.size), 0);
     const name = items.length === 1 ? (items[0].type === 'folder' ? `${items[0].name}.zip` : items[0].name) : `lanova-${items.length}-items.zip`;
     if (!USE_MOCK_API) {
-      // Real mode: the browser downloads the server-built file or zip.
+      // Real mode: streamed with progress, then saved (very large ones go to the browser).
+      const known = items.every((i) => i.type === 'file' || typeof i.size === 'number');
+      const expected = items.reduce((s, i) => s + (i.size || 0), 0);
+      const tr = trackTransfer('download', name, known ? expected : 0);
       try {
-        await fileService.recordDownload(items.map((i) => i.id));
+        const how = await fileService.recordDownload(items.map((i) => i.id), { onProgress: tr.progress, signal: tr.signal, expectedBytes: expected });
+        tr.finish('done');
+        if (how === 'browser') toast.info(t('actions.download.inBrowser'), t('actions.download.inBrowserBody', { name }));
       } catch (e) {
+        if (isAbort(e)) {
+          tr.finish('cancelled');
+          return toast.info(t('actions.download.cancelled'), name);
+        }
+        tr.finish('error', errorMessage(e));
         report(e, t('actions.download.failed'));
       }
       return;
@@ -362,13 +403,20 @@ export const fileActions = {
     }));
     const total = files.reduce((s, f) => s + f.size, 0);
     const name = files.length === 1 ? files[0].name : t('actions.upload.files', { count: files.length });
-    // Mock mode simulates transfer progress; the real API uploads directly.
+    // Mock mode simulates transfer progress; real hosts report the bytes sent.
     if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1)))) return toast.info(t('actions.upload.cancelled'), name);
+    const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total);
     try {
-      const created = await fileService.uploadFiles(descriptors, parentId);
+      const created = await fileService.uploadFiles(descriptors, parentId, tr ? { onProgress: tr.progress, signal: tr.signal } : undefined);
+      tr?.finish('done');
       useUi.getState().flash(created.map((c) => c.id));
       toast.success(t('actions.upload.complete'), t('actions.upload.completeBody', { name, size: formatBytes(total) }));
     } catch (e) {
+      if (isAbort(e)) {
+        tr?.finish('cancelled');
+        return toast.info(t('actions.upload.cancelled'), name);
+      }
+      tr?.finish('error', errorMessage(e));
       report(e, t('actions.upload.failed'));
     }
   },

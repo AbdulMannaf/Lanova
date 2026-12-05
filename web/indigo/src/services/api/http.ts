@@ -57,9 +57,15 @@ export class HttpClient {
         // Extra headers (e.g. for a raw body) are added to, not replacing, Accept and CSRF.
         headers: { ...headers, ...((init.headers as Record<string, string> | undefined) ?? {}) },
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') throw e;
       throw new ServiceError('NETWORK', t('common.errors.network'));
     }
+    return this.handle<T>(res);
+  }
+
+  /** Turns a response into data, or into the ServiceError the API's error body describes. */
+  private async handle<T>(res: Response): Promise<T> {
     if (res.status === 204) return undefined as T;
     const data = (await res.json().catch(() => ({}))) as ErrorBody;
     if (!res.ok) {
@@ -80,6 +86,36 @@ export class HttpClient {
   del = <T,>(p: string, b?: unknown) => this.request<T>('DELETE', p, b);
   /** Sends a raw (non-JSON) body, e.g. file content. */
   raw = <T,>(method: string, p: string, body: BodyInit, headers: Record<string, string>) => this.request<T>(method, p, undefined, { body, headers });
+
+  /**
+   * POSTs a form with upload progress (fetch has none), e.g. file uploads. Aborting the signal
+   * rejects with an AbortError.
+   */
+  upload<T>(path: string, form: FormData, onProgress?: (loaded: number, total: number) => void, signal?: AbortSignal): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${this.baseUrl}${path}`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Accept', 'application/json');
+      const csrf = this.hooks.csrfToken?.();
+      if (csrf) xhr.setRequestHeader('X-Lanova-CSRF', csrf);
+      xhr.upload.onprogress = (e) => onProgress?.(e.loaded, e.lengthComputable ? e.total : 0);
+      xhr.onload = () => {
+        const headers = new Headers();
+        const retry = xhr.getResponseHeader('Retry-After');
+        if (retry) headers.set('Retry-After', retry);
+        const body = xhr.status === 204 ? null : xhr.responseText;
+        this.handle<T>(new Response(body, { status: xhr.status, headers })).then(resolve, reject);
+      };
+      xhr.onerror = () => reject(new ServiceError('NETWORK', t('common.errors.network')));
+      xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
+      if (signal) {
+        if (signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+        signal.addEventListener('abort', () => xhr.abort(), { once: true });
+      }
+      xhr.send(form);
+    });
+  }
 
   url(path: string) {
     return `${this.baseUrl}${path}`;

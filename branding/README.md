@@ -18,4 +18,4 @@ node branding/generate.mjs   # also run by desktop/scripts/build.*
 **Rules:**
 - To change the icon, edit `icon.svg` and run the generator.
 - Never edit the generated files by hand.
-- Never let a build tool create its own icon. Wails did this once, which is why the exe had the Wails logo.
+- Never let a build tool create its own icon.

@@ -115,7 +115,9 @@
     "cancelled": "Download cancelled",
     "complete": "Download complete (simulated)",
     "completeBody": "{{name}} — no file was saved in mock mode.",
-    "failed": "Download failed"
+    "failed": "Download failed",
+    "inBrowser": "Download handed to the browser",
+    "inBrowserBody": "{{name}} is large, so your browser downloads it and shows its progress."
   },
   "upload": {
     "files": {

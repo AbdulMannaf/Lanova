@@ -8,8 +8,10 @@ import { emitChange } from '../services/events';
 import { errorMessage } from '../services/errors';
 import type { HostTask, TaskRequest } from '../types';
 import { formatBytes } from '../utils/files';
-import { setTaskControl, useUi, type Transfer } from './uiStore';
+import { forgetBrowserTransfers, restoreBrowserTransfers, setClearHandler, setTaskControl, useUi, type Transfer } from './uiStore';
+import { storageService } from '../services';
 import { useBrowser } from './browserStore';
+import { useAuth } from './authStore';
 import { toast } from './toastStore';
 import { t } from '../i18n';
 
@@ -104,13 +106,18 @@ export async function cancelTask(id: string) {
   }
 }
 
-/** After sign-in: shows tasks that are still running (started before a reload). */
+/**
+ * After sign-in: shows the host's tasks, running and finished (they stay until cleared or the
+ * host stops), and this browser's finished uploads and downloads from the same host run.
+ */
 export async function restoreTasks() {
   const mine = ++session;
+  const user = useAuth.getState().user;
+  if (user) storageService.getServerInfo().then((info) => mine === session && restoreBrowserTransfers(info.startedAt, String(user.id)), () => {});
   try {
     const list = await taskService.getTasks();
     if (mine !== session) return;
-    for (const s of list.filter(active)) {
+    for (const s of list) {
       tracked.set(s.id, { task: s, title: t(`tasks.title.${s.type}`, { name: s.name }) });
       apply(s);
     }
@@ -124,11 +131,20 @@ export function forgetTasks() {
   session++;
   window.clearTimeout(timer);
   tracked.clear();
+  forgetBrowserTransfers();
   const ui = useUi.getState();
-  ui.set({ transfers: ui.transfers.filter((x) => x.kind !== 'task') });
+  ui.set({ transfers: ui.transfers.filter((x) => x.kind === 'scan') });
 }
 
 /** Clears selections: the items are being changed in the background. */
 export const clearSelections = () => (['main', 'dropzone'] as const).forEach((p) => useBrowser.getState().clearSelection(p));
 
 setTaskControl((id) => void cancelTask(id));
+// Clear removes finished host tasks from the host as well, so they don't return after a reload.
+setClearHandler((removed) => {
+  for (const x of removed) {
+    if (x.kind !== 'task' || !x.taskId) continue;
+    tracked.delete(x.taskId);
+    taskService.deleteTask(x.taskId).catch(() => {});
+  }
+});

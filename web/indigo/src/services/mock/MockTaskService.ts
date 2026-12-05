@@ -79,4 +79,8 @@ export class MockTaskService implements TaskService {
     if (x.status === 'running') Object.assign(x, { status: 'cancelled', finishedAt: new Date().toISOString() });
     return { ...x };
   }
+  async deleteTask(id: string) {
+    await delay(30);
+    this.tasks = this.tasks.filter((t) => t.id !== id);
+  }
 }

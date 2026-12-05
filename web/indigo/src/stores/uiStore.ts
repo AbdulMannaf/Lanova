@@ -18,7 +18,21 @@ export interface Transfer {
   status: 'running' | 'paused' | 'done' | 'error' | 'cancelled';
   startedAt?: number;
   error?: string;
+  /** false for real uploads and downloads: the browser can cancel them but not pause them. */
+  pausable?: boolean;
 }
+
+/** Newest first: the task list, panel and sidebar all show this order. */
+const byNewest = (a: Transfer, b: Transfer) => (b.startedAt ?? 0) - (a.startedAt ?? 0);
+/** Bounds memory; finished entries otherwise stay until the user clears them. */
+const KEEP = 500;
+
+/** Abort functions of browser uploads and downloads (functions stay out of the store). */
+const aborts = new Map<string, () => void>();
+export const setTransferAbort = (id: string, fn: (() => void) | null) => void (fn ? aborts.set(id, fn) : aborts.delete(id));
+let onClear: (removed: Transfer[]) => void = () => {};
+/** Registered by taskStore: cleared host tasks are deleted on the host too. */
+export const setClearHandler = (fn: typeof onClear) => void (onClear = fn);
 
 type TaskAction = 'pause' | 'resume' | 'cancel';
 let scanControl: (scanId: string, action: TaskAction) => void = () => {};
@@ -98,20 +112,26 @@ export const useUi = create<UiStore>((set, get) => ({
   upsertTransfer: (t) =>
     set((s) => {
       const i = s.transfers.findIndex((x) => x.id === t.id);
-      if (i === -1) return { transfers: [t, ...s.transfers].slice(0, 30) };
+      if (i === -1) return { transfers: [{ ...t, startedAt: t.startedAt ?? Date.now() }, ...s.transfers].sort(byNewest).slice(0, KEEP) };
       const next = [...s.transfers];
-      next[i] = t;
+      next[i] = { ...t, startedAt: t.startedAt ?? next[i].startedAt };
       return { transfers: next };
     }),
-  clearTransfers: () => set((s) => ({ transfers: s.transfers.filter((t) => t.status === 'running' || t.status === 'paused') })),
+  clearTransfers: () => {
+    const active = (t: Transfer) => t.status === 'running' || t.status === 'paused';
+    const removed = get().transfers.filter((t) => !active(t));
+    set((s) => ({ transfers: s.transfers.filter(active) }));
+    onClear(removed);
+  },
   controlTransfers: (ids, action) => {
     const from = action === 'pause' ? ['running'] : action === 'resume' ? ['paused'] : ['running', 'paused'];
     get().transfers.forEach((t) => t.kind === 'scan' && t.scanId && ids.includes(t.id) && from.includes(t.status) && scanControl(t.scanId, action));
     if (action === 'cancel') get().transfers.forEach((t) => t.kind === 'task' && t.taskId && ids.includes(t.id) && t.status === 'running' && taskControl(t.taskId));
+    if (action === 'cancel') ids.forEach((id) => aborts.get(id)?.());
     set((s) => ({
       transfers: s.transfers.map((t) => {
         if (!ids.includes(t.id) || t.kind === 'scan' || t.kind === 'task') return t;
-        if (action === 'pause' && t.status === 'running') return { ...t, status: 'paused' };
+        if (action === 'pause' && t.status === 'running' && t.pausable !== false) return { ...t, status: 'paused' };
         if (action === 'resume' && t.status === 'paused') return { ...t, status: 'running' };
         if (action === 'cancel' && (t.status === 'running' || t.status === 'paused')) return { ...t, status: 'cancelled' };
         return t;
@@ -119,3 +139,38 @@ export const useUi = create<UiStore>((set, get) => ({
     }));
   },
 }));
+
+/**
+ * Finished uploads and downloads are kept per browser and user for the lifetime of the host
+ * process (its start time), so they survive a page reload until the user clears them.
+ */
+const SAVED = 'lanova_transfers';
+let savedFor: string | null = null;
+
+export function restoreBrowserTransfers(hostStartedAt: string, user: string) {
+  savedFor = `${user}@${hostStartedAt}`;
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as { host: string; items: Transfer[] } | null;
+    // Another host run or another user: start empty (the next save replaces it).
+    if (!raw || raw.host !== savedFor) return;
+    const ui = useUi.getState();
+    raw.items.filter((x) => !ui.transfers.some((y) => y.id === x.id)).forEach((x) => ui.upsertTransfer(x));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+useUi.subscribe((s, prev) => {
+  if (!savedFor || s.transfers === prev.transfers) return;
+  const items = s.transfers.filter((t) => (t.kind === 'upload' || t.kind === 'download') && t.status !== 'running' && t.status !== 'paused');
+  try {
+    localStorage.setItem(SAVED, JSON.stringify({ host: savedFor, items }));
+  } catch {
+    /* storage full or unavailable */
+  }
+});
+
+/** Session closed: stop saving; the saved list stays tied to its user and host run. */
+export function forgetBrowserTransfers() {
+  savedFor = null;
+}

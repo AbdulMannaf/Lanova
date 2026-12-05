@@ -32,7 +32,7 @@ export function TaskKindIcon({ t, className }: { t: Transfer; className?: string
 }
 
 /** Host tasks can only be cancelled. */
-export const canPause = (t: Transfer) => t.kind !== 'task';
+export const canPause = (t: Transfer) => t.kind !== 'task' && t.pausable !== false;
 
 /** Second line of a task: bytes of a transfer, or what a scan is doing. */
 export const taskDetail = (t: Transfer) => t.detail ?? tr0('layout.tasks.progress', { loaded: formatBytes(t.loaded), total: formatBytes(t.total) });

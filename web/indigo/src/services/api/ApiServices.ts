@@ -21,12 +21,13 @@ import type {
   StorageInfo,
   UploadDescriptor,
 } from '../../types';
-import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, SettingsService, ShareService, StorageService } from '../types';
+import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, TransferOptions, SettingsService, ShareService, StorageService } from '../types';
 import { ServiceError } from '../errors';
 import { emitChange } from '../events';
 import { HttpClient, qs } from './http';
 import { getFileKind } from '../../utils/files';
 import { LocalSettingsService } from '../localSettings';
+import { t } from '../../i18n';
 
 /** Ids are opaque (ADR-11): never parse them, but escape them for the URL path. */
 const enc = (v: string) => encodeURIComponent(v);
@@ -116,18 +117,52 @@ export class ApiFileService implements FileService {
   setStarred(ids: string[], starred: boolean) {
     return this.mutate(this.http.post<void>('/files/star', { ids, starred }));
   }
-  async uploadFiles(files: UploadDescriptor[], parentId: string | null) {
+  async uploadFiles(files: UploadDescriptor[], parentId: string | null, opts?: TransferOptions) {
     const form = new FormData();
     form.set('parentId', id(parentId));
     files.forEach((f) => f.file && form.append('files', f.file, f.relativePath ?? f.name));
-    return this.mutate(this.http.post<FileItem[]>('/files/upload', form));
+    return this.mutate(this.http.upload<FileItem[]>('/files/upload', form, opts?.onProgress, opts?.signal));
   }
-  async recordDownload(ids: string[]) {
-    // Real mode: trigger a browser download of the server-built file/zip.
-    const a = document.createElement('a');
-    a.href = this.http.url(`/files/download${qs({ ids })}`);
-    a.download = '';
-    a.click();
+  async recordDownload(ids: string[], opts: TransferOptions & { expectedBytes?: number } = {}) {
+    const url = this.http.url(`/files/download${qs({ ids })}`);
+    const save = (href: string, name = '') => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = name;
+      a.click();
+    };
+    // Progress needs the bytes in memory before saving; very large downloads go to the browser.
+    if ((opts.expectedBytes ?? 0) > DOWNLOAD_IN_MEMORY_LIMIT) {
+      save(url);
+      return 'browser' as const;
+    }
+    let res: Response;
+    try {
+      res = await fetch(url, { credentials: 'include', signal: opts.signal });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') throw e;
+      throw new ServiceError('NETWORK', t('common.errors.network'));
+    }
+    if (!res.ok || !res.body) {
+      const data = (await res.json().catch(() => ({}))) as { message?: string };
+      throw new ServiceError(res.status === 404 ? 'NOT_FOUND' : res.status === 403 ? 'FORBIDDEN' : 'UNKNOWN', data.message ?? t('common.errors.requestFailed', { status: res.status }), undefined, { status: res.status });
+    }
+    const total = Number(res.headers.get('Content-Length')) || 0;
+    const reader = res.body.getReader();
+    const parts: BlobPart[] = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      loaded += value.byteLength;
+      opts.onProgress?.(loaded, total);
+    }
+    const blob = new Blob(parts, { type: res.headers.get('Content-Type') ?? 'application/octet-stream' });
+    const href = URL.createObjectURL(blob);
+    save(href, fileNameOf(res.headers.get('Content-Disposition')));
+    window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    return 'saved' as const;
   }
   async getPreview(fileId: string): Promise<FilePreviewData> {
     const item = await this.getFileById(fileId);
@@ -172,6 +207,9 @@ export class ApiTaskService implements TaskService {
   }
   cancelTask(taskId: string) {
     return this.http.post<HostTask>(`/tasks/${enc(taskId)}/cancel`);
+  }
+  deleteTask(taskId: string) {
+    return this.http.del<void>(`/tasks/${enc(taskId)}`);
   }
 }
 
@@ -296,4 +334,22 @@ export class ApiAuthService implements AuthService {
   async changePassword(currentPassword: string, newPassword: string) {
     await this.http.post<void>('/auth/password', { currentPassword, newPassword });
   }
+}
+
+/** Downloads up to this size are streamed with progress (they are held in memory until saved). */
+const DOWNLOAD_IN_MEMORY_LIMIT = 1024 ** 3;
+
+/** File name from a Content-Disposition header (RFC 6266 `filename*` first). */
+function fileNameOf(header: string | null): string {
+  if (!header) return '';
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      /* fall through */
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/.exec(header);
+  return plain ? plain[1].trim() : '';
 }

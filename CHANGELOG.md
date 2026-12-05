@@ -6,6 +6,13 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
+
+### Changed
+- **[frontend]** The task list, panel and sidebar show the newest tasks first.
+- **[all]** Finished tasks stay listed until you choose Clear or the host stops, also after reloading the page. Hosts no longer drop finished tasks after 24 hours (at most 500 per user are kept), and Clear removes them from the host.
+
+### Added
 - **[all]** **Background tasks** (`/api/tasks`, docs/API.md): move, copy, Move to Trash, delete, Empty Trash, extract and compress run on the host with real progress (bytes or items) in Pending and Recent Tasks, and can be cancelled. Selections clear as soon as a task starts; the synchronous routes remain for older clients.
 - **[all]** **Extract here** for ZIP, TAR, TAR.GZ/TGZ and GZ archives (zip-slip protected, links skipped, free space checked) and **Compress to ZIP…** for any selection.
 - **[frontend]** The Move/Copy folder picker can create and rename folders.
