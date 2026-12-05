@@ -77,7 +77,8 @@
       "internal": "Internal",
       "removable": "Removable",
       "sdcard": "SD card",
-      "system": "System"
+      "system": "System",
+      "network": "Network"
     },
     "used": "{{size}} used",
     "freeOf": "{{free}} free of {{total}}",

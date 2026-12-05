@@ -24,6 +24,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[desktop][android]** While the built-in administrator still has its default password, the host app shows the first sign-in credentials; the login page says where to find them.
 
 ### Fixed
+- **[frontend]** Task badges show the operation (Move, Copy, Trash, Delete, Empty Trash, Extract, Compress) instead of the raw key `layout.tasks.kind.task`, and network drives on the Volumes page show "Network" instead of a raw key.
 - **[desktop][android]** A rejected upload chunk is read to the end before the error is sent, so the browser gets the error instead of waiting forever.
 - **[android]** Uploading large files (several hundred MB) no longer crashes the host: the single-request upload buffered file parts in memory. It now refuses bodies over 64 MB with a clear message, and large files use chunked uploads that stream to disk.
 - **[frontend]** The File info dialog and menus open above the photo, video and file preview.

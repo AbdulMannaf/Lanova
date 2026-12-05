@@ -77,7 +77,8 @@
       "internal": "आंतरिक",
       "removable": "हटाने योग्य",
       "sdcard": "SD कार्ड",
-      "system": "सिस्टम"
+      "system": "सिस्टम",
+      "network": "नेटवर्क"
     },
     "used": "{{size}} उपयोग किया गया",
     "freeOf": "{{total}} में से {{free}} खाली",

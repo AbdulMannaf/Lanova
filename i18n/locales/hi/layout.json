@@ -110,7 +110,8 @@
     "kind": {
       "upload": "अपलोड",
       "download": "डाउनलोड",
-      "scan": "स्कैन"
+      "scan": "स्कैन",
+      "task": "कार्य"
     },
     "status": {
       "done": "पूर्ण",
@@ -124,6 +125,15 @@
     "filesOnHost": {
       "one": "{{count}} में से {{done}} आइटम अपलोड हुआ",
       "other": "{{count}} में से {{done}} आइटम अपलोड हुए"
+    },
+    "type": {
+      "move": "स्थानांतरण",
+      "copy": "कॉपी",
+      "trash": "ट्रैश",
+      "delete": "हटाना",
+      "emptyTrash": "ट्रैश खाली करना",
+      "extract": "निकालना",
+      "compress": "कंप्रेस"
     }
   },
   "transfers": {

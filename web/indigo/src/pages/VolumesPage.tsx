@@ -1,4 +1,4 @@
-import { CopyCheck, FolderOpen, HardDrive, Lock, PanelRight, Usb, Cpu } from 'lucide-react';
+import { CopyCheck, FolderOpen, HardDrive, Lock, PanelRight, Usb, Cpu, Network } from 'lucide-react';
 import { useServerInfo, useStorageInfo } from '../hooks/useAppData';
 import { canWrite, fileActions } from '../hooks/fileActions';
 import { Badge, Button, Card, LoadingState, PageHeader, Progress } from '../components/common/ui';
@@ -8,7 +8,7 @@ import { formatBytes } from '../utils/files';
 import { goTo } from '../utils/navigation';
 import { useT } from '../i18n';
 
-const ICON = { internal: HardDrive, removable: Usb, sdcard: Usb, system: Cpu };
+const ICON = { internal: HardDrive, removable: Usb, sdcard: Usb, system: Cpu, network: Network };
 
 export default function VolumesPage() {
   const { t } = useT();

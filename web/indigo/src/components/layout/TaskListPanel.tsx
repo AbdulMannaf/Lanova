@@ -40,6 +40,9 @@ export function TaskKindIcon({ t, className }: { t: Transfer; className?: string
   return t.kind === 'upload' ? <ArrowUpFromLine className={cn('size-3.5 shrink-0 text-accent', className)} /> : <ArrowDownToLine className={cn('size-3.5 shrink-0 text-success', className)} />;
 }
 
+/** Badge text: the operation for host tasks (Move, Extract…), otherwise the kind. */
+export const taskBadge = (t: Transfer) => (t.kind === 'task' && t.taskType ? tr0(`layout.tasks.type.${t.taskType}`) : tr0(`layout.tasks.kind.${t.kind}`));
+
 /** Host tasks can only be cancelled. */
 export const canPause = (t: Transfer) => t.kind !== 'task' && t.pausable !== false;
 
@@ -175,7 +178,7 @@ export function TaskListPanel() {
                     <Progress value={pct} className="mt-1 h-1" tone={t.status === 'paused' ? 'warning' : 'accent'} />
                     <p className="mt-0.5 flex gap-2 text-[11px] text-faint tabular-nums">
                       <span className="min-w-0 truncate">{taskDetail(t)}</span>
-                      <Badge className="py-0">{tr(`layout.tasks.kind.${t.kind}`)}</Badge>
+                      <Badge className="py-0">{taskBadge(t)}</Badge>
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center">

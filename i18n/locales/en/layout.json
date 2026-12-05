@@ -110,7 +110,8 @@
     "kind": {
       "upload": "Upload",
       "download": "Download",
-      "scan": "Scan"
+      "scan": "Scan",
+      "task": "Task"
     },
     "status": {
       "done": "Done",
@@ -124,6 +125,15 @@
     "filesOnHost": {
       "one": "{{done}} of {{count}} item uploaded",
       "other": "{{done}} of {{count}} items uploaded"
+    },
+    "type": {
+      "move": "Move",
+      "copy": "Copy",
+      "trash": "Trash",
+      "delete": "Delete",
+      "emptyTrash": "Empty Trash",
+      "extract": "Extract",
+      "compress": "Compress"
     }
   },
   "transfers": {

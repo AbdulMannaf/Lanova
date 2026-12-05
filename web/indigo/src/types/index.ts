@@ -182,7 +182,7 @@ export interface Volume {
   id: string;
   name: string;
   mountPath: string;
-  kind: 'internal' | 'removable' | 'system' | 'sdcard';
+  kind: 'internal' | 'removable' | 'system' | 'sdcard' | 'network';
   fileSystem: string;
   totalBytes: number;
   usedBytes: number;
