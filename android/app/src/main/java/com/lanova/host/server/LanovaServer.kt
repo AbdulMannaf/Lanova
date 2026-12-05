@@ -134,6 +134,7 @@ fun Application.lanovaModule(env: HostEnvironment, auth: AuthService, host: Host
             filesRoutes(auth, host) { env.maxUploadBytes() }
             duplicateRoutes(auth, host)
             taskRoutes(auth, host)
+            uploadRoutes(auth, host) { env.maxUploadBytes() }
             hostRoutes(auth, host)
             authed(auth, "/server", HttpMethod.Get) { c ->
                 val info = ServerInfo(
@@ -263,6 +264,7 @@ class LanovaServer(
     fun stop() {
         host.duplicates.stop()
         host.tasks.stop()
+        host.uploads.stop()
         host.watcher.stop()
         watchScope?.cancel()
         watchScope = null

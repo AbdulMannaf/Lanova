@@ -58,6 +58,8 @@ class FileOpException(
     val conflicts: List<MoveConflict>? = null,
     /** Extra string fields for the error body (e.g. undo `reason`). */
     val extra: Map<String, String> = emptyMap(),
+    /** Extra number fields for the error body (e.g. `requiredBytes`). */
+    val numbers: Map<String, Long> = emptyMap(),
 ) : Exception(message)
 
 private fun badRequest(code: String, msg: String) = FileOpException(400, code, msg)
@@ -531,11 +533,18 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
      * Saves one uploaded file (its name may be a relative path for folder uploads). Intermediate folders
      * are created; an existing file is kept and the upload gets a unique name, like the desktop host.
      */
-    fun saveUpload(user: User, parent: Resolved, relName: String, body: InputStream, maxBytes: Long?): FileItemJson {
-        checkWriteInto(parent.provider)
+    /** Validates an upload's relative path below [parent] without creating anything; returns its segments. */
+    fun checkUploadName(parent: Resolved, relName: String): List<String> {
         val segs = relName.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
         if (segs.isEmpty()) throw badRequest("invalid_name", "Missing file name.")
         segs.firstOrNull { !PathRules.isValidName(it) }?.let { throw badRequest("invalid_name", "\"$it\" is not a valid name.") }
+        if (PathRules.isForbidden(segs.fold(parent.loc) { l, s -> l.child(s) }.rel)) throw forbidden("protected", "This location is not accessible.")
+        return segs
+    }
+
+    fun saveUpload(user: User, parent: Resolved, relName: String, body: InputStream, maxBytes: Long?): FileItemJson {
+        checkWriteInto(parent.provider)
+        val segs = checkUploadName(parent, relName)
         var dir = parent.loc
         for (s in segs.dropLast(1)) {
             val next = dir.child(s)

@@ -154,7 +154,7 @@ func List(sb *fsx.Sandbox, dir string, showHidden bool, starred map[string]bool)
 	}
 	out := make([]Item, 0, len(entries))
 	for _, e := range entries {
-		if e.Name() == TrashDirName {
+		if e.Name() == TrashDirName || strings.HasPrefix(e.Name(), UploadStagingPrefix) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())

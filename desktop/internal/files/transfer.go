@@ -82,34 +82,14 @@ type UploadLimits struct {
 // "/" for folder uploads (each segment is validated). Data goes to a temp file
 // that is renamed into place only when complete; existing names get "name (2)".
 func SaveUpload(sb *fsx.Sandbox, dir string, part *multipart.Part, relName string, lim UploadLimits) (string, error) {
-	segs := strings.Split(strings.ReplaceAll(relName, `\`, "/"), "/")
-	var clean []string
-	for _, s := range segs {
-		if s == "" || s == "." {
-			continue
-		}
-		if !fsx.ValidName(s) {
-			return "", opErr("invalid_name", "%q is not a valid name", s)
-		}
-		clean = append(clean, s)
-	}
-	if len(clean) == 0 {
-		return "", opErr("invalid_name", "missing file name")
-	}
-	target := filepath.Join(append([]string{dir}, clean...)...)
-	if err := sb.Check(target); err != nil {
-		return "", err
-	}
-	if err := fsx.CheckWriteInto(filepath.Dir(target)); err != nil {
+	target, err := UploadTarget(sb, dir, relName)
+	if err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return "", err
 	}
-	if _, err := os.Lstat(target); err == nil {
-		target = UniqueName(target)
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), ".lanova-upload-*")
+	tmp, err := os.CreateTemp(filepath.Dir(target), UploadStagingPrefix+"*")
 	if err != nil {
 		return "", err
 	}
@@ -128,11 +108,92 @@ func SaveUpload(sb *fsx.Sandbox, dir string, part *multipart.Part, relName strin
 		os.Remove(tmp.Name())
 		return "", err
 	}
-	if err := os.Rename(tmp.Name(), target); err != nil {
-		os.Remove(tmp.Name())
+	return PlaceUpload(sb, dir, relName, tmp.Name())
+}
+
+// UploadStagingPrefix names staged upload data; listings never show these files.
+const UploadStagingPrefix = ".lanova-upload-"
+
+// UploadTarget validates relName (segments separated by "/") below dir and
+// returns the intended path. Nothing is created.
+func UploadTarget(sb *fsx.Sandbox, dir, relName string) (string, error) {
+	segs := strings.Split(strings.ReplaceAll(relName, `\`, "/"), "/")
+	var clean []string
+	for _, s := range segs {
+		if s == "" || s == "." {
+			continue
+		}
+		if !fsx.ValidName(s) {
+			return "", opErr("invalid_name", "%q is not a valid name", s)
+		}
+		clean = append(clean, s)
+	}
+	if len(clean) == 0 {
+		return "", opErr("invalid_name", "missing file name")
+	}
+	target := filepath.Join(append([]string{dir}, clean...)...)
+	if err := sb.Check(target); err != nil {
+		return "", err
+	}
+	// The nearest existing folder must be writable.
+	parent := filepath.Dir(target)
+	for parent != dir {
+		if _, err := os.Stat(parent); err == nil {
+			break
+		}
+		parent = filepath.Dir(parent)
+	}
+	if err := fsx.CheckWriteInto(parent); err != nil {
 		return "", err
 	}
 	return target, nil
+}
+
+// PlaceUpload moves a fully staged file into place below dir: missing folders
+// are created and a taken name gets "name (2)". The staged file is removed on
+// failure. Staging on another device falls back to a copy.
+func PlaceUpload(sb *fsx.Sandbox, dir, relName, staged string) (string, error) {
+	target, err := UploadTarget(sb, dir, relName)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(target), 0o755)
+	}
+	if err != nil {
+		os.Remove(staged)
+		return "", err
+	}
+	if _, err := os.Lstat(target); err == nil {
+		target = UniqueName(target)
+	}
+	if err := os.Rename(staged, target); err != nil {
+		if cerr := copyStaged(staged, target); cerr != nil {
+			os.Remove(staged)
+			return "", err
+		}
+		os.Remove(staged)
+	}
+	return target, nil
+}
+
+func copyStaged(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(dst)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		os.Remove(dst)
+		return err
+	}
+	return nil
 }
 
 // IsNotFound / IsPermission classify OS errors for HTTP status codes.

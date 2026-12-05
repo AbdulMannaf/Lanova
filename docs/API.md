@@ -84,12 +84,36 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 | POST | `/files/copy` | `{ itemIds, destinationFolderId, resolution? }` → `FileItem[]` |
 | POST | `/files/:id/duplicate` | → `FileItem` |
 | POST | `/files/star` | `{ ids, starred }` |
-| POST | `/files/upload` | multipart: `parentId`, `files` (filename = relative path for folder uploads) → `FileItem[]` |
+| POST | `/files/upload` | multipart: `parentId`, `files` (filename = relative path for folder uploads) → `FileItem[]`. Kept for simple clients; the web UI uses chunked uploads (below). Android refuses bodies over 64 MiB (413 `too_large`) |
 | GET | `/files/download?ids=a,b` | file stream, or zip for several items/folders |
 | GET | `/search?q=&folderId=&global=&kinds=&date=&limit=` | → `FileItem[]` |
 | GET | `/files/recent?limit=` · `/files/starred` · `/files/shared` | → `FileItem[]` |
 
 `resolution` is `'replace' | 'keepBoth'`.
+
+## Chunked uploads (desktop and Android hosts)
+
+Large files are uploaded in chunks, so no request holds a whole file and the host checks space before any byte is sent. All routes need `files.upload`; a session belongs to the user who created it.
+
+**`POST /uploads`** `{ parentId, files: [{ name, size }] }` → 201 `{ chunkSize, uploads: [UploadSession] }`
+- `name` may be a relative path (`a/b/c.txt`) for folder uploads; every segment is validated. Missing folders are created when the file is finalized.
+- The whole batch is checked before anything is created: folder writable, valid names, the host's per-file limit (413 `too_large`), and free space (507 `insufficient_storage`, with `requiredBytes` and `availableBytes`). Free space counts the bytes still expected by the user's other open sessions on the same volume, and on Android the staging space as well.
+- `chunkSize` is the largest chunk the host accepts (8 MiB).
+
+`UploadSession` = `{ id, name, size, received, state, finalized, item?, code?, message? }`
+- `state` is `uploading` → `finalizing` → `done`, or `failed`. `received` counts bytes the host has written to its staging file; `finalized` counts bytes already moved into place.
+- `item` (a `FileItem`) is present only when `state` is `done`: the file exists under its final name.
+
+**`PUT /uploads/{id}?offset=N`** raw body (`application/octet-stream`, at most `chunkSize`) → `UploadSession`
+- `offset` must equal `received`, otherwise 409 `{ code: "offset_mismatch", received }`, so a client can resume after a lost response. Bytes past `size` are rejected (400).
+
+**`POST /uploads/{id}/complete`** → `UploadSession`
+- Needs `received == size`. Moves the staged file into the folder (a name that is taken gets `name (2)`), creates missing folders and records activity `upload`.
+- The response may already be `done` (desktop: a rename), or `finalizing` (Android: a copy from staging). Clients poll **`GET /uploads/{id}`** until `done` or `failed`.
+
+**`DELETE /uploads/{id}`** cancels a session and removes its staged data (204).
+
+Sessions live in memory. They expire after 1 hour without activity, and are removed when the host stops; staged data never appears in folder listings. Finished sessions are kept for 10 minutes so a client can read the result.
 
 ## File type and editing (desktop and Android hosts)
 

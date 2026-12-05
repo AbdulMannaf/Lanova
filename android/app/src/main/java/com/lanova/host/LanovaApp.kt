@@ -29,6 +29,7 @@ class LanovaApp : Application() {
             db, volumes, events = events,
             duplicates = com.lanova.host.files.DuplicateScans(volumes, wake = com.lanova.host.service.ScanWakeLock(this)),
             taskWake = com.lanova.host.service.ScanWakeLock(this, "lanova:tasks"),
+            uploadStaging = java.io.File(cacheDir, "uploads"),
         )
     }
     val settings: HostSettings by lazy { HostSettings(this, db) }

@@ -117,8 +117,11 @@ internal suspend fun ApplicationCall.files(block: suspend () -> Unit) {
                 ),
             )
             respondJson(HttpStatusCode.Conflict, body.toString())
-        } else if (e.extra.isNotEmpty()) {
-            val body = JsonObject(mapOf("message" to JsonPrimitive(e.message), "code" to JsonPrimitive(e.code)) + e.extra.mapValues { JsonPrimitive(it.value) })
+        } else if (e.extra.isNotEmpty() || e.numbers.isNotEmpty()) {
+            val body = JsonObject(
+                mapOf("message" to JsonPrimitive(e.message), "code" to JsonPrimitive(e.code)) +
+                    e.extra.mapValues { JsonPrimitive(it.value) } + e.numbers.mapValues { JsonPrimitive(it.value) },
+            )
             respondJson(HttpStatusCode.fromValue(e.status), body.toString())
         } else {
             respondError(HttpStatusCode.fromValue(e.status), e.message ?: "Error", e.code)
@@ -168,6 +171,9 @@ private suspend fun ApplicationCall.serveFile(r: Resolved, attachment: Boolean) 
         },
     )
 }
+
+/** Largest body of the legacy multipart upload; larger files go through chunked uploads. */
+const val MULTIPART_LIMIT = 64L * 1024 * 1024
 
 /** `/api/folders/…` and `/api/files/…` (docs/API.md "Files and folders"). */
 fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> Long? = { null }) {
@@ -270,7 +276,10 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
     authed(auth, "/files/upload", HttpMethod.Post) { c ->
         if (!need(c, Perm.UPLOAD)) return@authed
         files {
-            val multipart = runCatching { receiveMultipart(formFieldLimit = Long.MAX_VALUE) }.getOrNull()
+            // Large multipart bodies exhausted the app's memory (Ktor buffers parts); big files use /uploads.
+            val length = request.header(HttpHeaders.ContentLength)?.toLongOrNull()
+            if (length != null && length > MULTIPART_LIMIT) throw FileOpException(413, "too_large", "This upload is too large for a single request. Reload the page to use chunked uploads.")
+            val multipart = runCatching { receiveMultipart(formFieldLimit = MULTIPART_LIMIT) }.getOrNull()
                 ?: return@files respondError(HttpStatusCode.BadRequest, "Expected a multipart upload.", "invalid")
             var parent: Resolved? = null
             var parentSeen = false

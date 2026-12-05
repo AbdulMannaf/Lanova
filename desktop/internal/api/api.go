@@ -41,10 +41,11 @@ type Deps struct {
 
 type API struct {
 	Deps
-	events *events
-	live   *live
-	dups   *dups.Manager
-	tasks  *taskRunner
+	events  *events
+	live    *live
+	dups    *dups.Manager
+	tasks   *taskRunner
+	uploads *uploadStore
 }
 
 // Handler is the /api handler plus lifecycle hooks for the web server.
@@ -57,12 +58,13 @@ type Handler struct {
 func (h *Handler) Shutdown() {
 	h.api.dups.Shutdown()
 	h.api.tasks.Shutdown()
+	h.api.uploads.Shutdown()
 	h.api.events.Shutdown()
 }
 
 // New builds the /api handler.
 func New(d Deps) *Handler {
-	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner()}
+	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore()}
 	mux := http.NewServeMux()
 	pub := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, h) }
 	priv := func(pattern string, h func(http.ResponseWriter, *http.Request, *reqCtx)) {
@@ -93,6 +95,11 @@ func New(d Deps) *Handler {
 	priv("POST /api/files/copy", a.copy)
 	priv("POST /api/files/star", a.star)
 	priv("POST /api/files/upload", a.upload)
+	priv("POST /api/uploads", a.createUploads)
+	priv("GET /api/uploads/{id}", a.getUpload)
+	priv("PUT /api/uploads/{id}", a.putUploadChunk)
+	priv("POST /api/uploads/{id}/complete", a.completeUpload)
+	priv("DELETE /api/uploads/{id}", a.cancelUpload)
 	priv("GET /api/files/{id}", a.fileByID)
 	priv("PATCH /api/files/{id}", a.rename)
 	priv("GET /api/files/{id}/content", a.content)

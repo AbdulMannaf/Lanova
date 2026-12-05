@@ -49,6 +49,9 @@ class HostServices(
     taskWake: com.lanova.host.files.ScanWake? = null,
     /** Free bytes on a volume, for the archive space check (tests inject one). */
     freeSpace: (com.lanova.host.storage.StorageProvider) -> Long = { p -> storage.volumes().firstOrNull { it.id == p.info.id }?.freeBytes ?: p.info.freeBytes },
+    /** Private folder for chunked-upload staging (Android: the app cache). */
+    uploadStaging: java.io.File = java.nio.file.Files.createTempDirectory("lanova-uploads").toFile(),
+    stagingFree: (() -> Long)? = null,
 ) {
     val history: HistoryDao = db.history()
     val watcher = com.lanova.host.files.FolderWatcher(storage, events, clock)
@@ -58,6 +61,7 @@ class HostServices(
     val undo = Undo(storage, files, trash, history, log)
     val ops = com.lanova.host.files.FileOperations(files, trash, log)
     val tasks = com.lanova.host.files.Tasks(storage, files, ops, clock, taskWake, freeSpace)
+    val uploads = com.lanova.host.files.Uploads(files, uploadStaging, clock, freeSpace, stagingFree ?: { uploadStaging.usableSpace })
 }
 
 fun CallContext.actor() = Actor(user.id, user.name, ip, describeUA(session.userAgent))
