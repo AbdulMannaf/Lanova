@@ -25,9 +25,10 @@ import (
 // on the host with progress; the browser polls them. In memory only.
 
 const (
-	taskSlots   = 2
-	taskKeep    = 30
-	taskKeepFor = 24 * time.Hour
+	taskSlots = 2
+	// Finished tasks stay listed until the user clears them or the host stops; only the
+	// oldest beyond this many per user are dropped, to bound memory.
+	taskKeep = 500
 )
 
 var errCancelled = errors.New("cancelled")
@@ -196,12 +197,12 @@ func (r *taskRunner) prune(user int64) {
 	for i := len(r.tasks) - 1; i >= 0; i-- {
 		t := r.tasks[i]
 		t.mu.Lock()
-		done, at := !taskActive(t.info.Status), t.finished
+		done := !taskActive(t.info.Status)
 		t.mu.Unlock()
 		if t.user == user {
 			count++
 		}
-		if done && (time.Since(at) > taskKeepFor || (t.user == user && count > taskKeep)) {
+		if done && t.user == user && count > taskKeep {
 			r.tasks = slices.Delete(r.tasks, i, i+1)
 		}
 	}

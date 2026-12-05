@@ -58,8 +58,8 @@ class Tasks(
 ) {
     companion object {
         const val MAX_RUNNING = 2
-        private const val KEEP_PER_USER = 30
-        private const val KEEP_MS = 24 * 3600_000L
+        /** Finished tasks stay until cleared or the host stops; only the oldest beyond this are dropped. */
+        private const val KEEP_PER_USER = 500
         private const val WAKE_MS = 10 * 60_000L
         val TYPES = setOf("move", "copy", "trash", "delete", "emptyTrash", "extract", "compress")
         private val CODES = setOf(
@@ -229,11 +229,9 @@ class Tasks(
             ?: throw FileOpException(404, "not_found", "This task no longer exists.")
     }
 
-    /** Drops finished tasks after 24 h, and the oldest finished ones beyond 30 per user. */
+    /** Drops the oldest finished tasks beyond [KEEP_PER_USER] per user. */
     private fun prune(userId: Long) {
-        val now = clock()
         synchronized(tasks) {
-            tasks.removeAll { !it.active && (it.finishedAt ?: now) + KEEP_MS < now }
             val finished = tasks.filter { it.userId == userId && !it.active }
             if (finished.size > KEEP_PER_USER) tasks.removeAll(finished.sortedBy { it.finishedAt ?: 0 }.take(finished.size - KEEP_PER_USER).toSet())
         }

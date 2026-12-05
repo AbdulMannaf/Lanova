@@ -141,7 +141,7 @@ Background jobs that find duplicate files below a folder or volume. They never c
 
 ## Background tasks (desktop and Android hosts)
 
-Long file operations run on the host as tasks, so the browser can keep working and show real progress. Each user sees only their own tasks; they live in memory (lost when the host app closes; finished ones are dropped after 24 h or beyond 30 per user). At most 2 run at once per host; the rest are `queued`.
+Long file operations run on the host as tasks, so the browser can keep working and show real progress. Each user sees only their own tasks; they live in memory (lost when the host app closes). Finished tasks stay listed until the user deletes them (`DELETE /tasks/{id}`, the web UI's Clear) or the host stops; only the oldest finished ones beyond 500 per user are dropped. At most 2 run at once per host; the rest are `queued`.
 
 | Route | Result |
 |---|---|
