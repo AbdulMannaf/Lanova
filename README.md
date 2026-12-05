@@ -112,7 +112,7 @@ android/      Android host: Kotlin, Ktor, Compose
 i18n/         shared translations and the completeness check
 branding/     app icon source and generator
 docs/         architecture, REST API contract, decisions, implementation plans
-dist/         release output (binaries are not tracked)
+dist/         local release output (not tracked in Git)
 ```
 
 ## Security

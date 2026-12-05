@@ -11,6 +11,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- **[all]** Release output in `dist/` is no longer tracked in Git; build scripts still write to `dist/<os>/<version>/` locally.
 - **[frontend]** The task list, panel and sidebar show the newest tasks first.
 - **[all]** Finished tasks stay listed until you choose Clear or the host stops, also after reloading the page. Hosts no longer drop finished tasks after 24 hours (at most 500 per user are kept), and Clear removes them from the host.
 

@@ -20,7 +20,7 @@ Android host in `android/`. This guide lists the rules every change follows. Arc
 5. **Security is enforced server-side.** The UI's access level is informational. Backends must
    authenticate, authorize every request, and confine all paths to shared roots (no traversal).
 6. **Extensible platforms.** Adding an OS/device means: a new host app folder (or a target in an
-   existing one), a `dist/<os>/` folder, an `OsFamily` value if needed, and updates to this file,
+   existing one), a `dist/<os>/` output folder in its build script, an `OsFamily` value if needed, and updates to this file,
    `docs/ARCHITECTURE.md` and `CHANGELOG.md`. No contract changes should be required.
 
 ## Conventions

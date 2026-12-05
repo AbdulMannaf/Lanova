@@ -5,9 +5,6 @@ bower_components/
 
 # ── Build output / generated artifacts ───────
 dist/
-# Root dist/ keeps only its README; release binaries stay untracked
-!/dist/
-/dist/*/
 dist-ssr/
 build/
 out/

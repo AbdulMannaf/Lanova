@@ -90,7 +90,7 @@ Each backend must:
 
 ## Releases
 
-Built artifacts go to `dist/<os>/<version>/` (see [dist/README.md](../dist/README.md)).
+Built artifacts go to `dist/<os>/<version>/` on the build machine; the folder is not tracked in Git.
 
 ## Adding a platform
 
