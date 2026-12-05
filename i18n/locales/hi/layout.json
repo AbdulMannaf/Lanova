@@ -122,8 +122,8 @@
       "finalizing": "अंतिम रूप दिया जा रहा है · {{pct}}%"
     },
     "filesOnHost": {
-      "one": "होस्ट पर {{count}} में से {{done}} फ़ाइल",
-      "other": "होस्ट पर {{count}} में से {{done}} फ़ाइलें"
+      "one": "{{count}} में से {{done}} आइटम अपलोड हुआ",
+      "other": "{{count}} में से {{done}} आइटम अपलोड हुए"
     }
   },
   "transfers": {

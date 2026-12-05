@@ -53,12 +53,19 @@ fun Route.uploadRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () ->
 
     // The raw body is streamed to the staging file; nothing is held in memory.
     authed(auth, "/uploads/{id}", HttpMethod.Put) { c ->
-        if (!need(c, Perm.UPLOAD)) return@authed
+        // A rejected chunk is still read (and discarded), otherwise browsers can wait for the rest of
+        // the request to be accepted and never see the error.
+        val input = receiveChannel().toInputStream()
+        suspend fun drain() = withContext(Dispatchers.IO) { runCatching { input.skip(Long.MAX_VALUE); while (input.read() >= 0) Unit } }
+        if (!need(c, Perm.UPLOAD)) return@authed drain().let {}
         val offset = request.queryParameters["offset"]?.toLongOrNull()
-            ?: return@authed respondError(HttpStatusCode.BadRequest, "Missing offset.", "invalid")
+            ?: return@authed drain().let { respondError(HttpStatusCode.BadRequest, "Missing offset.", "invalid") }
         files {
-            val s = withContext(Dispatchers.IO) {
-                receiveChannel().toInputStream().use { uploads.write(c.user, parameters["id"].orEmpty(), offset, it) }
+            val s = try {
+                withContext(Dispatchers.IO) { uploads.write(c.user, parameters["id"].orEmpty(), offset, input) }
+            } catch (e: com.lanova.host.files.FileOpException) {
+                drain()
+                throw e
             }
             respondSession(s)
         }

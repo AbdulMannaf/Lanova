@@ -107,7 +107,7 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
                   {isActive(t) ? (
                     <Progress value={taskPercent(t)} className="mt-1 h-1" tone={t.status === 'paused' ? 'warning' : 'accent'} />
                   ) : (
-                    <p className="truncate text-[11px] text-faint tabular-nums">{t.kind === 'scan' || t.kind === 'task' ? taskDetail(t) : formatBytes(t.total)}</p>
+                    <p className="truncate text-[11px] text-faint tabular-nums">{t.kind === 'scan' || t.kind === 'task' || t.fileCount ? taskDetail(t) : formatBytes(t.total)}</p>
                   )}
                 </div>
               </button>

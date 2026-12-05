@@ -166,6 +166,8 @@ class UploadsApiTest {
         assertEquals(HttpStatusCode.NoContent, c.delete("/api/uploads/$id") { header(CSRF_HEADER, csrf) }.status)
         assertTrue(staging.list()!!.isEmpty())
         assertEquals(HttpStatusCode.NotFound, c.get("/api/uploads/$id").status)
+        // A rejected chunk still gets its answer.
+        assertEquals(HttpStatusCode.NotFound, c.chunk(csrf, id, 0, ByteArray(1024 * 1024)).status)
         assertEquals(HttpStatusCode.BadRequest, c.create(csrf, """[{"name":"../x","size":1}]""").status)
     }
 }

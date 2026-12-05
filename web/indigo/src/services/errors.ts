@@ -1,4 +1,4 @@
-import type { MoveConflict } from '../types';
+import type { FileItem, MoveConflict } from '../types';
 import { t } from '../i18n';
 import { formatBytes } from '../utils/files';
 
@@ -45,6 +45,28 @@ export class ConflictError extends ServiceError {
   constructor(public conflicts: MoveConflict[]) {
     super('CONFLICT', t('service.conflict', { count: conflicts.length }));
     this.name = 'ConflictError';
+  }
+}
+
+/**
+ * An upload batch that did not fully succeed: `uploaded` files are on the host, `failed` lists the
+ * files that could not be stored. `cancelled` = the user stopped it.
+ */
+export class UploadBatchError extends ServiceError {
+  constructor(
+    public outcome: 'failed' | 'cancelled',
+    public uploaded: FileItem[],
+    public failed: { name: string; message: string }[],
+    public count: number,
+  ) {
+    super(
+      'UNKNOWN',
+      outcome === 'cancelled'
+        ? t('service.upload.cancelled', { done: uploaded.length, count })
+        : t('service.upload.failed', { done: uploaded.length, count, failed: failed.length }),
+      failed.map((f) => `${f.name}: ${f.message}`),
+    );
+    this.name = 'UploadBatchError';
   }
 }
 

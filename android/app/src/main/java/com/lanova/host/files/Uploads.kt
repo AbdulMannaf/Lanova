@@ -234,9 +234,15 @@ class Uploads(
     fun cancel(user: User, id: String) {
         val s = runCatching { session(user, id) }.getOrNull() ?: return
         synchronized(sessions) {
-            if (s.state != "uploading") return
-            s.state = "cancelled"
-            if (!s.busy) s.staged.delete()
+            when (s.state) {
+                "uploading" -> {
+                    s.state = "cancelled"
+                    if (!s.busy) s.staged.delete()
+                }
+                // The copy stops at its next read; the provider removes its temporary item.
+                "finalizing" -> s.stopped = true
+                else -> return
+            }
             sessions.remove(id)
         }
     }

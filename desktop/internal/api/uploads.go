@@ -201,6 +201,14 @@ func (a *API) getUpload(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 }
 
 func (a *API) putUploadChunk(w http.ResponseWriter, r *http.Request, c *reqCtx) {
+	// A rejected chunk is still read (and discarded), otherwise browsers can wait for the
+	// rest of the request to be accepted and never see the error.
+	drained := false
+	defer func() {
+		if !drained {
+			io.Copy(io.Discard, io.LimitReader(r.Body, uploadChunkSize+1))
+		}
+	}()
 	if !need(w, c, auth.PermUpload) {
 		return
 	}
@@ -250,6 +258,7 @@ func (a *API) putUploadChunk(w http.ResponseWriter, r *http.Request, c *reqCtx) 
 		limit = left
 	}
 	n, werr := appendChunk(staged, offset, io.LimitReader(r.Body, limit+1), limit)
+	drained = werr == nil
 
 	s.mu.Lock()
 	s.busy = false

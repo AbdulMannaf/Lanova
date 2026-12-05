@@ -1,5 +1,5 @@
 import { fileService } from '../services';
-import { ConflictError, ServiceError, errorMessage } from '../services/errors';
+import { ConflictError, ServiceError, UploadBatchError, errorMessage } from '../services/errors';
 import { useBrowser } from '../stores/browserStore';
 import { dialogs } from '../stores/dialogStore';
 import { useSettings } from '../stores/settingsStore';
@@ -80,12 +80,12 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortEr
  * A real upload or download in the task list: progress from the browser, cancel through an
  * AbortController (no pause). `total` 0 means unknown until the response says.
  */
-function trackTransfer(kind: 'upload' | 'download', name: string, total: number) {
+function trackTransfer(kind: 'upload' | 'download', name: string, total: number, fileCount?: number) {
   const id = makeId('t');
   const ctrl = new AbortController();
   const ui = () => useUi.getState();
   const current = () => ui().transfers.find((x) => x.id === id);
-  ui().upsertTransfer({ id, kind, name, total, loaded: 0, status: 'running', startedAt: Date.now(), pausable: false, ...(kind === 'upload' ? { phase: 'uploading' as const, finalized: 0 } : {}) });
+  ui().upsertTransfer({ id, kind, name, total, loaded: 0, status: 'running', startedAt: Date.now(), pausable: false, ...(kind === 'upload' ? { phase: 'uploading' as const, finalized: 0, filesDone: 0, fileCount } : {}) });
   setTransferAbort(id, () => ctrl.abort());
   let last = 0;
   return {
@@ -419,19 +419,24 @@ export const fileActions = {
     const name = files.length === 1 ? files[0].name : t('actions.upload.files', { count: files.length });
     // Mock mode simulates transfer progress; real hosts report the bytes sent.
     if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1)))) return toast.info(t('actions.upload.cancelled'), name);
-    const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total);
+    const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total, files.length);
     try {
       const created = await fileService.uploadFiles(descriptors, parentId, tr ? { onUpload: tr.upload, signal: tr.signal } : undefined);
       tr?.finish('done');
       useUi.getState().flash(created.map((c) => c.id));
-      toast.success(t('actions.upload.complete'), t('actions.upload.completeBody', { name, size: formatBytes(total) }));
+      if (USE_MOCK_API) toast.success(t('actions.upload.complete'), t('actions.upload.completeBody', { name, size: formatBytes(total) }));
+      else toast.success(t('actions.upload.done'), t('actions.upload.doneBody', { count: files.length, size: formatBytes(total) }));
     } catch (e) {
-      if (isAbort(e)) {
-        tr?.finish('cancelled');
-        return toast.info(t('actions.upload.cancelled'), name);
+      // One notification for the whole batch; files that made it stay and are highlighted.
+      if (e instanceof UploadBatchError) useUi.getState().flash(e.uploaded.map((c) => c.id));
+      if (isAbort(e) || (e instanceof UploadBatchError && e.outcome === 'cancelled')) {
+        tr?.finish('cancelled', e instanceof UploadBatchError ? e.message : undefined);
+        return toast.info(t('actions.upload.cancelled'), e instanceof UploadBatchError ? e.message : name);
       }
       tr?.finish('error', errorMessage(e));
-      report(e, t('actions.upload.failed'));
+      // The batch result names every file that failed.
+      if (e instanceof UploadBatchError) void dialogs.alert({ title: t('actions.upload.failed'), message: e.message, detail: e.details });
+      else report(e, t('actions.upload.failed'));
     }
   },
 

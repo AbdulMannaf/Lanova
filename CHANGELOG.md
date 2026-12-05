@@ -7,6 +7,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 
 ### Added
 - **[all]** **Chunked uploads** (`/api/uploads`, docs/API.md): files are sent in 8 MB chunks, so no request holds a whole file in memory and a lost connection resumes from what the host stored. The host checks names, the upload limit and free space for the whole batch before any byte is sent, and explains why an upload cannot start (for example how much space is needed and available). Hosts without chunked uploads still get a single form upload.
+- **[frontend]** Files and folders selected together upload as one batch: one file at a time, each in its own requests (also on hosts without chunked uploads). The task shows the overall percentage and how many items are uploaded, and there is one Completed or Failed notification for the batch. A failed file no longer stops the rest; the result lists what failed. Cancelling removes partial data on the host, also while a file is being finalized. Real uploads no longer show the demo-mode "(simulated)" message.
 - **[frontend]** Uploads show **Uploading** (bytes stored on the host), then **Finalizing** (files being moved into place), and **Done** only when every file is available on the host, with "n of m files on the host".
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
@@ -23,6 +24,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[desktop][android]** While the built-in administrator still has its default password, the host app shows the first sign-in credentials; the login page says where to find them.
 
 ### Fixed
+- **[desktop][android]** A rejected upload chunk is read to the end before the error is sent, so the browser gets the error instead of waiting forever.
 - **[android]** Uploading large files (several hundred MB) no longer crashes the host: the single-request upload buffered file parts in memory. It now refuses bodies over 64 MB with a clear message, and large files use chunked uploads that stream to disk.
 - **[frontend]** The File info dialog and menus open above the photo, video and file preview.
 - **[frontend]** Duplicate Files: the "Best quality" and "% similar" labels have readable contrast in every theme.

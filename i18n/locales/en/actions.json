@@ -127,7 +127,12 @@
     "cancelled": "Upload cancelled",
     "complete": "Upload complete (simulated)",
     "completeBody": "{{name}} · {{size}} — metadata only, nothing left this browser.",
-    "failed": "Upload failed"
+    "failed": "Upload failed",
+    "done": "Upload complete",
+    "doneBody": {
+      "one": "{{count}} item uploaded ({{size}}).",
+      "other": "All {{count}} items uploaded ({{size}})."
+    }
   },
   "star": {
     "added": "Added to Starred",

@@ -13,7 +13,12 @@ type Filter = 'all' | 'active' | 'done';
 export const isActive = (t: Transfer) => t.status === 'running' || t.status === 'paused';
 
 /** Progress in percent; a finalizing upload shows how much is already in place on the host. */
-export const taskPercent = (t: Transfer) => ((t.phase === 'finalizing' ? (t.finalized ?? 0) : t.loaded) / Math.max(1, t.total)) * 100;
+export const taskPercent = (t: Transfer) => {
+  if (!t.phase) return (t.loaded / Math.max(1, t.total)) * 100;
+  // Uploads: one overall figure for storing and placing the files, so it only reaches 100% when all are in place.
+  if (t.status === 'done') return 100;
+  return ((t.loaded + (t.finalized ?? 0)) / Math.max(1, 2 * t.total)) * 100;
+};
 
 export function TaskStatus({ t }: { t: Transfer }) {
   const { t: tr } = useT();
@@ -42,8 +47,8 @@ export const canPause = (t: Transfer) => t.kind !== 'task' && t.pausable !== fal
 export const taskDetail = (t: Transfer) => {
   if (t.detail) return t.detail;
   const bytes = tr0('layout.tasks.progress', { loaded: formatBytes(t.loaded), total: formatBytes(t.total) });
-  // Uploads also say how many files are already available on the host.
-  return t.fileCount ? `${bytes} · ${tr0('layout.tasks.filesOnHost', { done: t.filesDone ?? 0, count: t.fileCount })}` : bytes;
+  // Uploads show only how many items are on the host.
+  return t.fileCount ? tr0('layout.tasks.filesOnHost', { done: t.filesDone ?? 0, count: t.fileCount }) : bytes;
 };
 
 /** Opens the result of a finished duplicate scan. */

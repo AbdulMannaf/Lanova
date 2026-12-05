@@ -65,5 +65,15 @@
   "edit": {
     "readOnly": "You can only view this file.",
     "modified": "The file was changed after you opened it."
+  },
+  "upload": {
+    "cancelled": {
+      "one": "Cancelled: {{done}} of {{count}} item uploaded.",
+      "other": "Cancelled: {{done}} of {{count}} items uploaded."
+    },
+    "failed": {
+      "one": "{{done}} of {{count}} item uploaded; {{failed}} could not be uploaded.",
+      "other": "{{done}} of {{count}} items uploaded; {{failed}} could not be uploaded."
+    }
   }
 }

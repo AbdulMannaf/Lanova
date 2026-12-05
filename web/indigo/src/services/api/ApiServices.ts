@@ -22,7 +22,7 @@ import type {
   UploadDescriptor,
 } from '../../types';
 import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, TransferOptions, SettingsService, ShareService, StorageService, UploadOptions, UploadProgress } from '../types';
-import { ServiceError } from '../errors';
+import { ServiceError, UploadBatchError, errorMessage } from '../errors';
 import { emitChange } from '../events';
 import { HttpClient, qs } from './http';
 import { getFileKind } from '../../utils/files';
@@ -56,6 +56,8 @@ const CHUNK_RETRIES = 5;
 const FINALIZE_POLL_MS = 400;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+/** Progress of the current file: bytes stored, bytes in place. */
+type FileReport = (received?: number, finalized?: number, phase?: UploadProgress['phase']) => void;
 
 export class ApiFileService implements FileService {
   constructor(private http: HttpClient) {}
@@ -138,91 +140,104 @@ export class ApiFileService implements FileService {
   setStarred(ids: string[], starred: boolean) {
     return this.mutate(this.http.post<void>('/files/star', { ids, starred }));
   }
+  /**
+   * One batch: every file goes in its own requests, one file after another. A file that fails does
+   * not stop the others; the batch then rejects with UploadBatchError. Cancelling removes the
+   * current file's partial data on the host; files already finished stay.
+   */
   async uploadFiles(files: UploadDescriptor[], parentId: string | null, opts: UploadOptions = {}) {
     const list = files.filter((f) => f.file);
     const total = list.reduce((n, f) => n + f.file!.size, 0);
-    let batch: UploadBatch;
+    let batch: UploadBatch | null = null;
     try {
       batch = await this.http.post<UploadBatch>('/uploads', { parentId: id(parentId), files: list.map((f) => ({ name: f.relativePath ?? f.name, size: f.file!.size })) });
     } catch (e) {
-      // Hosts without chunked uploads (404/405): one form upload, done when the response arrives.
+      // Hosts without chunked uploads (404/405) get one form request per file.
       // A missing folder fails there with its own error.
-      if (e instanceof ServiceError && (e.status === 404 || e.status === 405)) return this.formUpload(list, parentId, total, opts);
-      throw e;
+      if (!(e instanceof ServiceError && (e.status === 404 || e.status === 405))) throw e;
     }
+    const b = batch;
     try {
-      return await this.mutate(this.sendChunks(list, batch, total, opts));
-    } catch (e) {
-      // Nothing half-written stays on the host: open sessions are cancelled.
-      for (const u of batch.uploads) void this.http.del(`/uploads/${enc(u.id)}`).catch(() => undefined);
-      throw e;
+      return await this.mutate(this.sendBatch(list, total, opts, (i, report) => (b ? this.sendChunked(list[i], b.uploads[i], b.chunkSize, report, opts.signal) : this.sendForm(list[i], parentId, report, opts.signal))));
+    } finally {
+      // Sessions not finished (cancelled or failed) are removed with their staged data.
+      if (b) for (const u of b.uploads) void this.http.del(`/uploads/${enc(u.id)}`).catch(() => undefined);
     }
   }
 
-  private async formUpload(list: UploadDescriptor[], parentId: string | null, total: number, opts: UploadOptions) {
-    const form = new FormData();
-    form.set('parentId', id(parentId));
-    list.forEach((f) => form.append('files', f.file!, f.relativePath ?? f.name));
-    const report = (received: number, phase: 'uploading' | 'finalizing') => opts.onUpload?.({ phase, received, finalized: 0, total, filesDone: 0, files: list.length });
-    const out = await this.mutate(
-      this.http.upload<FileItem[]>('/files/upload', form, (loaded, size) => {
-        const sent = size ? Math.round((loaded / size) * total) : loaded;
-        report(Math.min(sent, total), sent >= total ? 'finalizing' : 'uploading');
-      }, opts.signal),
-    );
-    opts.onUpload?.({ phase: 'finalizing', received: total, finalized: total, total, filesDone: list.length, files: list.length });
-    return out;
-  }
-
-  /** Sends each file in chunks, then waits until the host has moved it into place. */
-  private async sendChunks(list: UploadDescriptor[], batch: UploadBatch, total: number, opts: UploadOptions) {
+  /** Runs the files one after another and reports overall progress of the batch. */
+  private async sendBatch(list: UploadDescriptor[], total: number, opts: UploadOptions, send: (i: number, report: FileReport) => Promise<FileItem>) {
     const items: FileItem[] = [];
-    let received = 0; // bytes stored on the host, all files
-    let finalized = 0; // bytes of files already in place
-    const report = (extra = 0, finalizing = 0, phase: UploadProgress['phase'] = 'uploading') =>
-      opts.onUpload?.({ phase, received: Math.min(total, received + extra), finalized: finalized + finalizing, total, filesDone: items.length, files: list.length });
-    const aborted = () => {
-      if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    };
+    const failed: { name: string; message: string }[] = [];
+    let received = 0; // bytes stored on the host (finished or skipped files)
+    let finalized = 0; // bytes of files already in place (or skipped)
+    const report = (r = 0, f = 0, phase: UploadProgress['phase'] = 'uploading') =>
+      opts.onUpload?.({ phase, received: Math.min(total, received + r), finalized: Math.min(total, finalized + f), total, filesDone: items.length, files: list.length });
     for (let i = 0; i < list.length; i++) {
-      const file = list[i].file!;
-      const up = batch.uploads[i];
-      let offset = 0;
-      let failures = 0;
-      while (offset < file.size) {
-        aborted();
-        const chunk = file.slice(offset, offset + batch.chunkSize);
-        try {
-          const s = await this.http.send<UploadSession>('PUT', `/uploads/${enc(up.id)}${qs({ offset })}`, chunk, (loaded) => report(loaded), opts.signal);
-          received += s.received - offset;
-          offset = s.received;
-          failures = 0;
-          report();
-        } catch (e) {
-          if (isAbort(e) || ++failures > CHUNK_RETRIES || !(e instanceof ServiceError) || !(e.code === 'NETWORK' || e.apiCode === 'offset_mismatch')) throw e;
-          // Lost connection or response: continue from what the host actually stored.
-          await sleep(1000 * failures);
-          const s = await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`);
-          received += s.received - offset;
-          offset = s.received;
-        }
+      if (opts.signal?.aborted) throw new UploadBatchError('cancelled', items, failed, list.length);
+      const size = list[i].file!.size;
+      try {
+        items.push(await send(i, report));
+      } catch (e) {
+        if (isAbort(e)) throw new UploadBatchError('cancelled', items, failed, list.length);
+        failed.push({ name: list[i].relativePath ?? list[i].name, message: errorMessage(e) });
       }
-      aborted();
-      let s = await this.http.post<UploadSession>(`/uploads/${enc(up.id)}/complete`);
-      while (s.state === 'finalizing') {
-        report(0, s.finalized, 'finalizing');
-        await sleep(FINALIZE_POLL_MS);
-        s = await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`);
-      }
-      if (s.state !== 'done' || !s.item) {
-        throw new ServiceError('UNKNOWN', s.message ?? t('service.api.upload_failed'), undefined, { apiCode: s.code ?? 'upload_failed' });
-      }
-      items.push(s.item);
-      finalized += up.size;
-      report(0, 0, items.length === list.length ? 'finalizing' : 'uploading');
+      received += size;
+      finalized += size;
+      report(0, 0, i === list.length - 1 ? 'finalizing' : 'uploading');
     }
+    if (failed.length) throw new UploadBatchError('failed', items, failed, list.length);
     return items;
   }
+
+  /** One file in chunks, then waits until the host has moved it into place. */
+  private async sendChunked(f: UploadDescriptor, up: UploadSession, chunkSize: number, report: FileReport, signal?: AbortSignal) {
+    const file = f.file!;
+    const aborted = () => {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    };
+    let offset = 0;
+    let failures = 0;
+    while (offset < file.size) {
+      aborted();
+      try {
+        const s = await this.http.send<UploadSession>('PUT', `/uploads/${enc(up.id)}${qs({ offset })}`, file.slice(offset, offset + chunkSize), (loaded) => report(offset + loaded), signal);
+        offset = s.received;
+        failures = 0;
+        report(offset);
+      } catch (e) {
+        if (isAbort(e) || ++failures > CHUNK_RETRIES || !(e instanceof ServiceError) || !(e.code === 'NETWORK' || e.apiCode === 'offset_mismatch')) throw e;
+        // Lost connection or response: continue from what the host actually stored.
+        await sleep(1000 * failures);
+        offset = (await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`)).received;
+      }
+    }
+    aborted();
+    let s = await this.http.post<UploadSession>(`/uploads/${enc(up.id)}/complete`);
+    while (s.state === 'finalizing') {
+      report(file.size, s.finalized, 'finalizing');
+      await sleep(FINALIZE_POLL_MS);
+      aborted();
+      s = await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`);
+    }
+    if (s.state !== 'done' || !s.item) throw new ServiceError('UNKNOWN', s.message ?? t('service.api.upload_failed'), undefined, { apiCode: s.code ?? 'upload_failed' });
+    return s.item;
+  }
+
+  /** One file as one form request (hosts without chunked uploads). */
+  private async sendForm(f: UploadDescriptor, parentId: string | null, report: FileReport, signal?: AbortSignal) {
+    const form = new FormData();
+    form.set('parentId', id(parentId));
+    form.append('files', f.file!, f.relativePath ?? f.name);
+    const size = f.file!.size;
+    const out = await this.http.upload<FileItem[]>('/files/upload', form, (loaded, all) => {
+      const sent = Math.min(size, all ? Math.round((loaded / all) * size) : loaded);
+      report(sent, 0, sent >= size ? 'finalizing' : 'uploading');
+    }, signal);
+    if (!out[0]) throw new ServiceError('UNKNOWN', t('service.api.upload_failed'), undefined, { apiCode: 'upload_failed' });
+    return out[0];
+  }
+
   async recordDownload(ids: string[], opts: TransferOptions & { expectedBytes?: number } = {}) {
     const url = this.http.url(`/files/download${qs({ ids })}`);
     const save = (href: string, name = '') => {

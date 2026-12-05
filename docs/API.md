@@ -111,7 +111,9 @@ Large files are uploaded in chunks, so no request holds a whole file and the hos
 - Needs `received == size`. Moves the staged file into the folder (a name that is taken gets `name (2)`), creates missing folders and records activity `upload`.
 - The response may already be `done` (desktop: a rename), or `finalizing` (Android: a copy from staging). Clients poll **`GET /uploads/{id}`** until `done` or `failed`.
 
-**`DELETE /uploads/{id}`** cancels a session and removes its staged data (204).
+**`DELETE /uploads/{id}`** cancels a session and removes its staged data (204). During finalizing it stops the copy and removes the partial file; finished uploads are not affected.
+
+The web UI sends the files of one selection one after another, each in its own requests, and reports the batch as a whole: one result for all files, which lists any file that failed.
 
 Sessions live in memory. They expire after 1 hour without activity, and are removed when the host stops; staged data never appears in folder listings. Finished sessions are kept for 10 minutes so a client can read the result.
 

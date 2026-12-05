@@ -122,8 +122,8 @@
       "finalizing": "Finalizing · {{pct}}%"
     },
     "filesOnHost": {
-      "one": "{{done}} of {{count}} file on the host",
-      "other": "{{done}} of {{count}} files on the host"
+      "one": "{{done}} of {{count}} item uploaded",
+      "other": "{{done}} of {{count}} items uploaded"
     }
   },
   "transfers": {

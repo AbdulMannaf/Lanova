@@ -128,7 +128,7 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
               {isActive(x) ? (
                 <Progress value={taskPercent(x)} className="mt-1.5" tone={x.status === 'paused' ? 'warning' : 'accent'} />
               ) : (
-                <p className="truncate text-[11.5px] text-faint tabular-nums">{x.kind === 'scan' || x.kind === 'task' ? taskDetail(x) : formatBytes(x.total)}</p>
+                <p className="truncate text-[11.5px] text-faint tabular-nums">{x.kind === 'scan' || x.kind === 'task' || x.fileCount ? taskDetail(x) : formatBytes(x.total)}</p>
               )}
             </div>
           </button>
