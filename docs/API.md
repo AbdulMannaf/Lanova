@@ -187,7 +187,7 @@ Long file operations run on the host as tasks, so the browser can keep working a
 | `delete` | `{ ids }` | items | permanent; `files.deletePermanent`; accepts trash ids like `/files/delete` |
 | `emptyTrash` | `{}` | items | `files.deletePermanent` |
 | `extract` | `{ itemId, destinationFolderId? }` | bytes (uncompressed) | `files.extract`. Into a new folder named after the archive (made unique) in `destinationFolderId`, default the archive's folder. |
-| `compress` | `{ itemIds, destinationFolderId?, name }` | bytes (of the sources) | `files.archive`. Writes a ZIP named `name` (".zip" added when missing, made unique) in `destinationFolderId`, default the first item's folder. Folders are added recursively; links are skipped. |
+| `compress` | `{ itemIds, destinationFolderId?, name, format? }` | bytes (of the sources) | `files.archive`. `format` is `zip` (default), `tar` or `tgz`; any other value → 400. Writes an archive named `name` (the format's extension `.zip`, `.tar` or `.tar.gz` added when missing, made unique) in `destinationFolderId`, default the first item's folder. Folders are added recursively; links are skipped. |
 
 **`Task`** `{ id, type, status, name, processed, total, unit, startedAt, finishedAt, error, errorCode, resultIds }`
 - `status`: `queued`, `running`, `done`, `cancelled` or `error`. `name` describes it ("3 items", the archive name…). `total` is 0 while unknown.
@@ -199,7 +199,14 @@ Long file operations run on the host as tasks, so the browser can keep working a
 **Archives**
 - Extract reads `.zip`, `.tar`, `.tar.gz` / `.tgz` and single-file `.gz`; other types → 400 `unsupported_archive`.
 - Entry names are cleaned: absolute paths, drive letters, `..` and names that would leave the target folder are refused (`bad_archive`), links and special files inside archives are skipped, and the sum of the declared sizes must fit in the free space (`no_space`).
-- Compress always writes ZIP (deflate) with UTF-8 names.
+- Compress writes ZIP (deflate, UTF-8 names), TAR (POSIX ustar with PAX records for long or non-ASCII names) or TAR.GZ (the same TAR, gzip-compressed).
+
+**Archive contents** — **`GET /files/{id}/archive?limit=`** (`files.read`) lists an archive without extracting it. Supported: `.zip`, `.tar`, `.tar.gz` / `.tgz` and single-file `.gz`; folders, other types and unreadable archives → 400.
+Returns `ArchiveListing` `{ format, entries, files, folders, size, truncated }`:
+- `format`: `zip`, `tar`, `tgz` or `gz`.
+- `entries`: `[{ path, type, size, modifiedAt? }]` in archive order; `path` uses `/`, `type` is `file` or `folder`, `size` is the uncompressed size in bytes. Names are cleaned as for extract; links and special files are left out.
+- `files`, `folders`, `size`: totals over the whole archive (folders counted only where the archive has folder entries).
+- `truncated`: `true` when more than `limit` entries exist (default and maximum 5000); only the first `limit` are returned.
 
 ## Protected locations (desktop host)
 

@@ -5,6 +5,8 @@ import java.io.EOFException
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.serialization.Serializable
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
@@ -331,5 +333,211 @@ object Archives {
         }
 
         override fun close() = src.close()
+    }
+}
+
+/** JSON of `GET /files/{id}/archive` (docs/API.md "Archive contents"). */
+@Serializable data class ArchiveEntryJson(val path: String, val type: String, val size: Long, val modifiedAt: String? = null)
+
+@Serializable
+data class ArchiveListingJson(
+    val format: String,
+    val entries: List<ArchiveEntryJson>,
+    val files: Int,
+    val folders: Int,
+    val size: Long,
+    val truncated: Boolean,
+)
+
+/** Formats `compress` can write; [ext] is added to the name. */
+enum class CompressFormat(val id: String, val ext: String) {
+    ZIP("zip", ".zip"),
+    TAR("tar", ".tar"),
+    TGZ("tgz", ".tar.gz"),
+    ;
+
+    companion object {
+        fun of(id: String?): CompressFormat? = if (id.isNullOrEmpty()) ZIP else entries.firstOrNull { it.id == id }
+    }
+}
+
+/** Lists an archive without extracting it: at most [limit] entries; unsafe names make it a [badArchive]. */
+object ArchiveListing {
+    fun list(format: ArchiveFormat, name: String, size: Long, limit: Int, open: () -> InputStream): ArchiveListingJson {
+        val out = ArrayList<ArchiveEntryJson>()
+        var files = 0
+        var folders = 0
+        var bytes = 0L
+        var truncated = false
+        fun iso(ms: Long) = if (ms > 0) java.time.Instant.ofEpochMilli(ms).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString() else null
+        fun add(path: String, isDir: Boolean, entrySize: Long, mod: Long): Boolean {
+            if (out.size >= limit) { truncated = true; return false }
+            if (isDir) folders++ else { files++; if (entrySize > 0) bytes += entrySize }
+            out += ArchiveEntryJson(path, if (isDir) "folder" else "file", if (isDir) 0 else entrySize, iso(mod))
+            return true
+        }
+        val central = if (format == ArchiveFormat.ZIP) zipCentral(size, open) else null
+        when {
+            central != null -> for (e in central) {
+                if (e.link) continue
+                val path = Archives.cleanName(e.name) ?: continue
+                if (!add(path, e.name.endsWith("/"), e.size, e.time)) break
+            }
+            format == ArchiveFormat.GZ -> {
+                // One compressed file; gzip keeps its size (mod 4 GiB) in the last 4 bytes.
+                val isize = if (size >= 18) runCatching { open().use { s -> skip(s, size - 4); val b = read(s, 4); (b[0].toLong() and 0xff) or ((b[1].toLong() and 0xff) shl 8) or ((b[2].toLong() and 0xff) shl 16) or ((b[3].toLong() and 0xff) shl 24) } }.getOrDefault(-1L) else -1L
+                add(format.stem(name), false, isize, 0)
+            }
+            else -> Archives.open(format, name, size, open).use { r ->
+                while (true) {
+                    val e = r.next() ?: break
+                    if (!add(e.path, e.isDir, e.size, e.modifiedAt)) break
+                }
+            }
+        }
+        val id = when (format) { ArchiveFormat.ZIP -> "zip"; ArchiveFormat.TAR -> "tar"; ArchiveFormat.TGZ -> "tgz"; ArchiveFormat.GZ -> "gz" }
+        return ArchiveListingJson(id, out, files, folders, bytes, truncated)
+    }
+
+    private class Central(val name: String, val size: Long, val time: Long, val link: Boolean)
+
+    /** Entries from the ZIP central directory (sizes are known there), or null when it cannot be read (e.g. ZIP64). */
+    private fun zipCentral(size: Long, open: () -> InputStream): List<Central>? = runCatching {
+        if (size < 22) return@runCatching null
+        val tailLen = minOf(size, 65_557L).toInt()
+        val tail = open().use { s -> skip(s, size - tailLen); read(s, tailLen) }
+        var eocd = -1
+        for (i in tail.size - 22 downTo 0) if (le32(tail, i) == 0x06054b50L) { eocd = i; break }
+        if (eocd < 0) return@runCatching null
+        val count = le16(tail, eocd + 10)
+        val cdSize = le32(tail, eocd + 12)
+        val cdOffset = le32(tail, eocd + 16)
+        if (count == 0xFFFF || cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL || cdSize > 64L * 1024 * 1024 || cdOffset + cdSize > size) return@runCatching null
+        val cd = open().use { s -> skip(s, cdOffset); read(s, cdSize.toInt()) }
+        val out = ArrayList<Central>(count)
+        var p = 0
+        repeat(count) {
+            if (p + 46 > cd.size || le32(cd, p) != 0x02014b50L) return@runCatching null
+            val madeBy = le16(cd, p + 4) shr 8
+            val dosTime = le16(cd, p + 12)
+            val dosDate = le16(cd, p + 14)
+            val usize = le32(cd, p + 24)
+            val nameLen = le16(cd, p + 28)
+            val extraLen = le16(cd, p + 30)
+            val commentLen = le16(cd, p + 32)
+            val attrs = le32(cd, p + 38)
+            val name = String(cd, p + 46, nameLen, Charsets.UTF_8)
+            val time = runCatching {
+                java.time.LocalDateTime.of(((dosDate shr 9) and 0x7f) + 1980, ((dosDate shr 5) and 0xf).coerceIn(1, 12), (dosDate and 0x1f).coerceIn(1, 31),
+                    (dosTime shr 11) and 0x1f, (dosTime shr 5) and 0x3f, ((dosTime and 0x1f) * 2).coerceAtMost(59))
+                    .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            }.getOrDefault(0L)
+            out += Central(name, usize, time, madeBy == 3 && ((attrs shr 16) and 0xF000L) == 0xA000L)
+            p += 46 + nameLen + extraLen + commentLen
+        }
+        out
+    }.getOrNull()
+
+    private fun le16(b: ByteArray, i: Int) = (b[i].toInt() and 0xff) or ((b[i + 1].toInt() and 0xff) shl 8)
+    private fun le32(b: ByteArray, i: Int) = le16(b, i).toLong() or (le16(b, i + 2).toLong() shl 16)
+
+    private fun skip(s: InputStream, n: Long) {
+        var left = n
+        while (left > 0) {
+            val k = s.skip(left)
+            if (k > 0) left -= k else if (s.read() < 0) throw EOFException() else left--
+        }
+    }
+
+    private fun read(s: InputStream, n: Int): ByteArray {
+        val b = ByteArray(n)
+        var off = 0
+        while (off < n) {
+            val k = s.read(b, off, n - off)
+            if (k < 0) throw EOFException()
+            off += k
+        }
+        return b
+    }
+}
+
+/** Writes a POSIX (ustar + PAX) tar stream; long or non-ASCII names and sizes of 8 GiB and more use PAX records. */
+class TarWriter(private val out: OutputStream) {
+    private companion object {
+        /** Largest size an 11-digit octal header field holds (8 GiB - 1). */
+        const val MAX_OCTAL_SIZE = 8_589_934_591L
+    }
+
+    fun dir(path: String, modifiedAt: Long) = header("$path/", 0, modifiedAt, '5', 0b111_101_101)
+
+    /** Writes the header, then [body] must write exactly [size] bytes. */
+    fun file(path: String, size: Long, modifiedAt: Long, body: (OutputStream) -> Unit) {
+        header(path, size, modifiedAt, '0', 0b110_100_100)
+        var written = 0L
+        val counting = object : OutputStream() {
+            override fun write(b: Int) { check(++written <= size) { "The file grew while it was archived." }; out.write(b) }
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                check(written + len <= size) { "The file grew while it was archived." }
+                written += len
+                out.write(b, off, len)
+            }
+        }
+        body(counting)
+        if (written != size) throw IOException("The file changed while it was archived.")
+        pad(size)
+    }
+
+    /** Two empty blocks end the archive. */
+    fun finish() {
+        out.write(ByteArray(1024))
+        out.flush()
+    }
+
+    private fun pad(n: Long) {
+        val r = (n % 512).toInt()
+        if (r != 0) out.write(ByteArray(512 - r))
+    }
+
+    private fun header(path: String, size: Long, modifiedAt: Long, type: Char, mode: Int) {
+        val nameBytes = path.toByteArray(Charsets.UTF_8)
+        val ascii = nameBytes.all { it in 32..126 }
+        val pax = StringBuilder()
+        if (nameBytes.size > 100 || !ascii) pax.append(record("path", path))
+        if (size > MAX_OCTAL_SIZE) pax.append(record("size", size.toString()))
+        if (pax.isNotEmpty()) {
+            val data = pax.toString().toByteArray(Charsets.UTF_8)
+            out.write(block("PaxHeaders/" + path.takeLast(80).filter { it.code in 32..126 }, data.size.toLong(), modifiedAt, 'x', 0b110_100_100))
+            out.write(data)
+            pad(data.size.toLong())
+        }
+        val shortName = if (nameBytes.size > 100 || !ascii) path.filter { it.code in 32..126 }.takeLast(99) else path
+        out.write(block(shortName, if (size > MAX_OCTAL_SIZE) 0 else size, modifiedAt, type, mode))
+    }
+
+    /** A PAX record "<len> key=value\n", where <len> counts the whole record. */
+    private fun record(key: String, value: String): String {
+        val body = " $key=$value\n"
+        val bodyLen = body.toByteArray(Charsets.UTF_8).size
+        var len = bodyLen + 1
+        while (len.toString().length + bodyLen != len) len = len.toString().length + bodyLen
+        return "$len$body"
+    }
+
+    private fun block(name: String, size: Long, modifiedAt: Long, type: Char, mode: Int): ByteArray {
+        val b = ByteArray(512)
+        fun put(off: Int, len: Int, v: ByteArray) = System.arraycopy(v, 0, b, off, minOf(len, v.size))
+        fun octal(off: Int, len: Int, v: Long) = put(off, len, (v.toString(8).padStart(len - 1, '0') + "\u0000").toByteArray(Charsets.US_ASCII))
+        put(0, 100, name.toByteArray(Charsets.UTF_8))
+        octal(100, 8, mode.toLong())
+        octal(108, 8, 0)
+        octal(116, 8, 0)
+        octal(124, 12, size)
+        octal(136, 12, maxOf(0L, modifiedAt / 1000))
+        for (i in 148 until 156) b[i] = ' '.code.toByte()
+        b[156] = type.code.toByte()
+        put(257, 8, "ustar\u000000".toByteArray(Charsets.US_ASCII))
+        val sum = b.sumOf { it.toInt() and 0xff }
+        put(148, 8, (sum.toString(8).padStart(6, '0') + "\u0000 ").toByteArray(Charsets.US_ASCII))
+        return b
     }
 }

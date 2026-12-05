@@ -226,3 +226,46 @@ func TestTasksCompressAndExtract(t *testing.T) {
 		t.Fatalf("not an archive: %d", res.Code)
 	}
 }
+
+func TestCompressFormatsAndArchiveListing(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	id := func(p ...string) string { return fsx.EncodeID(filepath.Join(append([]string{e.root}, p...)...)) }
+	os.WriteFile(filepath.Join(e.root, "docs", "b.txt"), []byte("second"), 0o644)
+
+	for _, f := range []struct{ format, name string }{{"tar", "Pack.tar"}, {"tgz", "Pack.tar.gz"}, {"zip", "Pack.zip"}} {
+		r := startTask(t, c, map[string]any{"type": "compress", "itemIds": []string{id("docs")}, "name": "Pack", "format": f.format})
+		if r.Status != "done" || r.Name != f.name {
+			t.Fatalf("compress %s = %+v", f.format, r)
+		}
+		res := c.do("GET", "/api/files/"+id(f.name)+"/archive", nil)
+		if res.Code != 200 {
+			t.Fatalf("list %s: %d %s", f.name, res.Code, res.Body.String())
+		}
+		var l files.ArchiveListing
+		json.Unmarshal(res.Body.Bytes(), &l)
+		var paths []string
+		for _, en := range l.Entries {
+			paths = append(paths, en.Type+":"+en.Path)
+		}
+		if strings.Join(paths, ",") != "folder:docs,file:docs/a.txt,file:docs/b.txt" || l.Files != 2 || l.Folders != 1 || l.Size != 11 || l.Truncated {
+			t.Fatalf("listing %s = %+v", f.name, l)
+		}
+		// Round trip: extracting gives the same files.
+		if r := startTask(t, c, map[string]any{"type": "extract", "itemId": id(f.name)}); r.Status != "done" {
+			t.Fatalf("extract %s = %+v", f.name, r)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(e.root, "Pack", "docs", "b.txt")); string(b) != "second" {
+		t.Fatalf("tar content = %q", b)
+	}
+	if r := c.do("GET", "/api/files/"+id("Pack.zip")+"/archive?limit=1", nil); !strings.Contains(r.Body.String(), `"truncated":true`) {
+		t.Fatalf("limit: %s", r.Body.String())
+	}
+	if r := c.do("GET", "/api/files/"+id("docs", "a.txt")+"/archive", nil); r.Code != 400 {
+		t.Fatalf("not an archive: %d", r.Code)
+	}
+	if r := c.do("POST", "/api/tasks", map[string]any{"type": "compress", "itemIds": []string{id("docs")}, "name": "x", "format": "rar"}); r.Code != 400 {
+		t.Fatalf("bad format: %d", r.Code)
+	}
+}

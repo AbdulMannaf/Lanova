@@ -258,7 +258,28 @@ export type TaskRequest =
   | { type: 'trash' | 'delete'; ids: string[] }
   | { type: 'emptyTrash' }
   | { type: 'extract'; itemId: string; destinationFolderId?: string | null }
-  | { type: 'compress'; itemIds: string[]; destinationFolderId?: string | null; name: string };
+  | { type: 'compress'; itemIds: string[]; destinationFolderId?: string | null; name: string; format?: ArchiveFormat };
+
+/** Formats hosts can write (compress); ZIP is the default. */
+export type ArchiveFormat = 'zip' | 'tar' | 'tgz';
+
+/** One entry of an archive listing (docs/API.md "Archive contents"). */
+export interface ArchiveEntry {
+  path: string;
+  type: 'file' | 'folder';
+  size: number;
+  modifiedAt?: string;
+}
+
+/** The contents of an archive, read without extracting it. */
+export interface ArchiveListing {
+  format: 'zip' | 'tar' | 'tgz' | 'gz';
+  entries: ArchiveEntry[];
+  files: number;
+  folders: number;
+  size: number;
+  truncated: boolean;
+}
 
 export interface HostTask {
   id: string;

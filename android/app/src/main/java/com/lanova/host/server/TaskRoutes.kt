@@ -66,7 +66,8 @@ fun Route.taskRoutes(auth: AuthService, h: HostServices) {
                     else -> {
                         val ids = b.ids("itemIds")?.takeIf { it.isNotEmpty() } ?: return@withContext null
                         val name = b.str("name") ?: return@withContext null
-                        tasks.startCompress(c.user, actor, ids, b.str("destinationFolderId"), name)
+                        val format = com.lanova.host.files.CompressFormat.of(b.str("format")) ?: return@withContext null
+                        tasks.startCompress(c.user, actor, ids, b.str("destinationFolderId"), name, format)
                     }
                 }
             }

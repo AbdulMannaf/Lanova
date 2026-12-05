@@ -165,6 +165,12 @@
     },
     "label": "आर्काइव का नाम",
     "confirm": "संपीड़ित करें",
-    "defaultName": "आर्काइव"
+    "defaultName": "आर्काइव",
+    "format": "फ़ॉर्मेट",
+    "formats": {
+      "zip": "ZIP (.zip) — हर जगह खुलता है",
+      "tar": "TAR (.tar) — बिना संपीड़न, Unix विवरण रखता है",
+      "tgz": "TAR.GZ (.tar.gz) — संपीड़ित TAR"
+    }
   }
 }

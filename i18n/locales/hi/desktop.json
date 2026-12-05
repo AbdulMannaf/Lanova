@@ -339,7 +339,7 @@
       },
       "archive": {
         "name": "संपीड़ित करें",
-        "description": "ZIP आर्काइव बनाएँ।"
+        "description": "आर्काइव बनाएँ (ZIP, TAR, TAR.GZ)।"
       },
       "extract": {
         "name": "एक्सट्रैक्ट करें",

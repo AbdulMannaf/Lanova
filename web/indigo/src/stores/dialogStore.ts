@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { DuplicateMode, ConflictResolution, FileItem, MoveConflict } from '../types';
+import type { ArchiveFormat, DuplicateMode, ConflictResolution, FileItem, MoveConflict } from '../types';
 
 export type DialogRequest =
   | { type: 'confirm'; title: string; message: string; confirmLabel?: string; danger?: boolean; detail?: string[]; resolve: (ok: boolean) => void }
   | { type: 'alert'; title: string; message: string; detail?: string[]; resolve: (ok: boolean) => void }
   | { type: 'prompt'; title: string; label: string; initial: string; confirmLabel?: string; selectBaseName?: boolean; validate?: (v: string) => string | null; resolve: (v: string | null) => void }
+  | { type: 'compress'; title: string; base: string; resolve: (v: { name: string; format: ArchiveFormat } | null) => void }
   | { type: 'conflict'; conflicts: MoveConflict[]; destinationName: string; mode: 'move' | 'copy'; resolve: (r: ConflictResolution | null) => void }
   | { type: 'folderPicker'; title: string; confirmLabel: string; excludeIds: string[]; initialFolderId: string | null; resolve: (id: string | null | undefined) => void }
   | { type: 'share'; item: FileItem; resolve: (ok: boolean) => void }
@@ -37,7 +38,7 @@ export const useDialogs = create<DialogStore>((set, get) => ({
   close: () => {
     const top = get().stack[get().stack.length - 1];
     if (!top) return;
-    (top.resolve as (v: unknown) => void)(top.type === 'prompt' || top.type === 'conflict' || top.type === 'duplicates' ? null : top.type === 'folderPicker' ? undefined : false);
+    (top.resolve as (v: unknown) => void)(top.type === 'prompt' || top.type === 'compress' || top.type === 'conflict' || top.type === 'duplicates' ? null : top.type === 'folderPicker' ? undefined : false);
   },
 }));
 
@@ -48,6 +49,7 @@ export const dialogs = {
   alert: (o: { title: string; message: string; detail?: string[] }) => open<boolean>({ type: 'alert', ...o }),
   prompt: (o: { title: string; label: string; initial?: string; confirmLabel?: string; selectBaseName?: boolean; validate?: (v: string) => string | null }) =>
     open<string | null>({ type: 'prompt', initial: '', ...o }),
+  compress: (o: { title: string; base: string }) => open<{ name: string; format: ArchiveFormat } | null>({ type: 'compress', ...o }),
   conflict: (o: { conflicts: MoveConflict[]; destinationName: string; mode: 'move' | 'copy' }) => open<ConflictResolution | null>({ type: 'conflict', ...o }),
   pickFolder: (o: { title: string; confirmLabel: string; excludeIds: string[]; initialFolderId: string | null }) => open<string | null | undefined>({ type: 'folderPicker', ...o }),
   share: (item: FileItem) => open<boolean>({ type: 'share', item }),

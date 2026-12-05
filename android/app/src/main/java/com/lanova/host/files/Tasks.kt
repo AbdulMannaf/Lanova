@@ -282,17 +282,17 @@ class Tasks(
     }
 
     /** `compress`: a ZIP named [name] (".zip" added) in [destId] (default: the first item's folder). */
-    fun startCompress(user: User, actor: Actor, ids: List<String>, destId: String?, name: String): TaskJson {
+    fun startCompress(user: User, actor: Actor, ids: List<String>, destId: String?, name: String, format: CompressFormat = CompressFormat.ZIP): TaskJson {
         val sources = ids.map { files.resolve(user, it) }
         var zipName = name.trim()
-        if (!zipName.endsWith(".zip", ignoreCase = true)) zipName += ".zip"
-        if (!PathRules.isValidName(zipName) || zipName.equals(".zip", ignoreCase = true)) {
+        if (!zipName.endsWith(format.ext, ignoreCase = true)) zipName += format.ext
+        if (!PathRules.isValidName(zipName) || zipName.equals(format.ext, ignoreCase = true)) {
             throw FileOpException(400, "invalid_name", "\"$name\" is not a valid name.")
         }
         val dest = destFolder(user, destId, sources.first().loc)
         files.checkWriteInto(dest.provider)
         if (PathRules.isForbidden(dest.loc.child(zipName).rel)) throw FileOpException(403, "protected", "This location is not accessible.")
-        return submit(user.id, "compress", zipName, "bytes") { t -> listOf(compress(user, actor, sources, dest, zipName, t)) }
+        return submit(user.id, "compress", zipName, "bytes") { t -> listOf(compress(user, actor, sources, dest, zipName, format, t)) }
     }
 
     /** [destId], or the folder containing [of]; the virtual top level is refused like other writes. */
@@ -375,9 +375,30 @@ class Tasks(
         }
     }
 
+    private fun writeTar(tar: TarWriter, items: List<ZipItem>, t: Task) {
+        for (i in items) {
+            t.check()
+            if (i.isDir) tar.dir(i.path, i.modifiedAt)
+            else i.provider.openRead(i.loc.rel).use { input ->
+                // The size in the header is fixed: exactly that many bytes are copied.
+                tar.file(i.path, i.size, i.modifiedAt) { o -> copyStream(BoundedInput(input, i.size), o, t) }
+            }
+        }
+        tar.finish()
+    }
+
+    /** Reads at most [limit] bytes, so a file that grows during the walk still matches its header. */
+    private class BoundedInput(input: java.io.InputStream, private var limit: Long) : java.io.FilterInputStream(input) {
+        override fun read(): Int = if (limit <= 0) -1 else super.read().also { if (it >= 0) limit-- }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (limit <= 0) return -1
+            return super.read(b, off, minOf(len.toLong(), limit).toInt()).also { if (it > 0) limit -= it }
+        }
+    }
+
     private class ZipItem(val provider: StorageProvider, val loc: Location, val path: String, val isDir: Boolean, val size: Long, val modifiedAt: Long)
 
-    private suspend fun compress(user: User, actor: Actor, sources: List<Resolved>, dest: Resolved, zipName: String, t: Task): String {
+    private suspend fun compress(user: User, actor: Actor, sources: List<Resolved>, dest: Resolved, zipName: String, format: CompressFormat, t: Task): String {
         // Walk first (links and special files are skipped), so the total is known before writing.
         val items = ArrayList<ZipItem>()
         val used = HashSet<String>()
@@ -408,6 +429,13 @@ class Tasks(
         val finalName = files.uniqueIfTaken(dp, dest.loc, zipName, false)
         FilesService.io {
             dp.writeNew(dest.loc.rel, finalName) { out ->
+                if (format != CompressFormat.ZIP) {
+                    val gz = if (format == CompressFormat.TGZ) java.util.zip.GZIPOutputStream(out, 64 * 1024) else null
+                    writeTar(TarWriter((gz ?: out).buffered(64 * 1024)), items, t) // finish() flushes the buffer
+                    gz?.finish()
+                    out.flush()
+                    return@writeNew
+                }
                 val zip = ZipOutputStream(out, Charsets.UTF_8)
                 zip.setMethod(ZipOutputStream.DEFLATED)
                 for (i in items) {

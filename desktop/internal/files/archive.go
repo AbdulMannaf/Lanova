@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"lanova/desktop/internal/fsx"
 )
@@ -234,26 +235,110 @@ func writeEntry(target string, e entry, pr *Progress) error {
 	return out.Close()
 }
 
-// Compress writes the given files and folders into a new ZIP file (removed again on failure).
-func Compress(sources []string, zipPath string, pr *Progress) (err error) {
-	f, err := os.OpenFile(zipPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+// Archive formats Compress can write.
+const (
+	FormatZip = "zip"
+	FormatTar = "tar"
+	FormatTgz = "tgz"
+)
+
+// FormatExt is the file extension of an archive format ("" = unknown format).
+func FormatExt(format string) string {
+	switch format {
+	case FormatZip:
+		return ".zip"
+	case FormatTar:
+		return ".tar"
+	case FormatTgz:
+		return ".tar.gz"
+	}
+	return ""
+}
+
+// archiveWriter adds folders and files to an archive in one format.
+type archiveWriter interface {
+	dir(name string, info fs.FileInfo) error
+	file(name string, info fs.FileInfo) (io.Writer, error)
+	close() error
+}
+
+type zipOut struct{ zw *zip.Writer }
+
+func (z zipOut) dir(name string, info fs.FileInfo) error {
+	h := &zip.FileHeader{Name: name + "/", Modified: info.ModTime()}
+	h.SetMode(fs.ModeDir | 0o755)
+	_, err := z.zw.CreateHeader(h)
+	return err
+}
+
+func (z zipOut) file(name string, info fs.FileInfo) (io.Writer, error) {
+	h, err := zip.FileInfoHeader(info)
+	if err != nil {
+		return nil, err
+	}
+	h.Name, h.Method = name, zip.Deflate
+	return z.zw.CreateHeader(h)
+}
+
+func (z zipOut) close() error { return z.zw.Close() }
+
+type tarOut struct {
+	tw *tar.Writer
+	gz *gzip.Writer
+}
+
+func (t tarOut) dir(name string, info fs.FileInfo) error {
+	return t.tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: name + "/", Mode: 0o755, ModTime: info.ModTime(), Format: tar.FormatPAX})
+}
+
+func (t tarOut) file(name string, info fs.FileInfo) (io.Writer, error) {
+	err := t.tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: int64(info.Mode().Perm() | 0o600), Size: info.Size(), ModTime: info.ModTime(), Format: tar.FormatPAX})
+	return t.tw, err
+}
+
+func (t tarOut) close() error {
+	if err := t.tw.Close(); err != nil {
+		return err
+	}
+	if t.gz != nil {
+		return t.gz.Close()
+	}
+	return nil
+}
+
+// Compress writes the given files and folders into a new archive (removed again on failure).
+// format is FormatZip (deflate), FormatTar or FormatTgz; names are UTF-8.
+func Compress(sources []string, outPath, format string, pr *Progress) (err error) {
+	if FormatExt(format) == "" {
+		return opErr("invalid", "unsupported archive format %q", format)
+	}
+	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
 	defer func() {
 		if err != nil {
 			f.Close()
-			os.Remove(zipPath)
+			os.Remove(outPath)
 		}
 	}()
-	zw := zip.NewWriter(f)
+	var aw archiveWriter
+	switch format {
+	case FormatZip:
+		aw = zipOut{zip.NewWriter(f)}
+	case FormatTar:
+		aw = tarOut{tw: tar.NewWriter(f)}
+	default:
+		gz := gzip.NewWriter(f)
+		aw = tarOut{tw: tar.NewWriter(gz), gz: gz}
+	}
 	for _, src := range sources {
 		base := filepath.Dir(src)
 		err = filepath.WalkDir(src, func(p string, d fs.DirEntry, werr error) error {
 			if werr != nil {
 				return werr
 			}
-			if p == zipPath || (d.IsDir() && d.Name() == TrashDirName) {
+			if p == outPath || (d.IsDir() && d.Name() == TrashDirName) {
 				if d.IsDir() {
 					return fs.SkipDir
 				}
@@ -266,36 +351,158 @@ func Compress(sources []string, zipPath string, pr *Progress) (err error) {
 				return err
 			}
 			if d.IsDir() {
-				h := &zip.FileHeader{Name: name + "/", Modified: info.ModTime()}
-				h.SetMode(fs.ModeDir | 0o755)
-				_, err := zw.CreateHeader(h)
-				return err
+				return aw.dir(name, info)
 			}
 			if !d.Type().IsRegular() {
 				return nil // links are skipped
-			}
-			h, err := zip.FileInfoHeader(info)
-			if err != nil {
-				return err
-			}
-			h.Name, h.Method = name, zip.Deflate
-			w, err := zw.CreateHeader(h)
-			if err != nil {
-				return err
 			}
 			in, err := os.Open(p)
 			if err != nil {
 				return err
 			}
 			defer in.Close()
-			return copyBlocks(w, in, pr)
+			w, err := aw.file(name, info)
+			if err != nil {
+				return err
+			}
+			// TAR headers carry the size: copy exactly that many bytes even if the file grows.
+			return copyBlocks(w, io.LimitReader(in, info.Size()), pr)
 		})
 		if err != nil {
 			return err
 		}
 	}
-	if err = zw.Close(); err != nil {
+	if err = aw.close(); err != nil {
 		return err
 	}
 	return f.Close()
 }
+
+// ArchiveEntry is one file or folder inside an archive (docs/API.md "Archive contents").
+type ArchiveEntry struct {
+	Path       string `json:"path"`
+	Type       string `json:"type"` // file | folder
+	Size       int64  `json:"size"`
+	ModifiedAt string `json:"modifiedAt,omitempty"`
+}
+
+// ArchiveListing is the contents of an archive without extracting it.
+type ArchiveListing struct {
+	Format    string         `json:"format"`
+	Entries   []ArchiveEntry `json:"entries"`
+	Files     int            `json:"files"`
+	Folders   int            `json:"folders"`
+	Size      int64          `json:"size"`
+	Truncated bool           `json:"truncated"`
+}
+
+// ListArchive reads the names in archive (no data is written); at most limit entries are returned.
+// Links and special entries are skipped; unsafe names make the archive invalid, as for Extract.
+func ListArchive(archive string, limit int) (ArchiveListing, error) {
+	kind := ArchiveKind(filepath.Base(archive))
+	out := ArchiveListing{Format: kind, Entries: []ArchiveEntry{}}
+	add := func(name string, dir bool, size int64, mod time.Time) error {
+		clean, err := safeName(name)
+		if err != nil {
+			return err
+		}
+		if clean == "" {
+			return nil
+		}
+		if len(out.Entries) >= limit {
+			out.Truncated = true
+			return errStop
+		}
+		e := ArchiveEntry{Path: clean, Type: "file", Size: size}
+		if dir {
+			e.Type, e.Size = "folder", 0
+			out.Folders++
+		} else {
+			out.Files++
+			out.Size += size
+		}
+		if !mod.IsZero() {
+			e.ModifiedAt = mod.UTC().Format(time.RFC3339)
+		}
+		out.Entries = append(out.Entries, e)
+		return nil
+	}
+	finish := func(err error) (ArchiveListing, error) {
+		if err == nil || errors.Is(err, errStop) {
+			return out, nil
+		}
+		return ArchiveListing{}, err
+	}
+	switch kind {
+	case "":
+		return ArchiveListing{}, ErrUnsupportedArchive
+	case "zip":
+		zr, err := zip.OpenReader(archive)
+		if err != nil {
+			return ArchiveListing{}, ErrBadArchive
+		}
+		defer zr.Close()
+		for _, f := range zr.File {
+			m := f.Mode()
+			if !m.IsDir() && !m.IsRegular() {
+				continue
+			}
+			if err := add(f.Name, m.IsDir(), int64(f.UncompressedSize64), f.Modified); err != nil {
+				return finish(err)
+			}
+		}
+		return out, nil
+	}
+	f, err := os.Open(archive)
+	if err != nil {
+		return ArchiveListing{}, err
+	}
+	defer f.Close()
+	var r io.Reader = f
+	if kind == "tgz" || kind == "gz" {
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return ArchiveListing{}, ErrBadArchive
+		}
+		defer gz.Close()
+		r = gz
+	}
+	if kind == "gz" { // one compressed file; gzip stores its size (mod 4 GiB) in the last 4 bytes
+		info, _ := f.Stat()
+		var mod time.Time
+		size := int64(-1)
+		if info != nil {
+			mod = info.ModTime()
+			var b [4]byte
+			if info.Size() >= 18 {
+				if _, err := f.ReadAt(b[:], info.Size()-4); err == nil {
+					size = int64(b[0]) | int64(b[1])<<8 | int64(b[2])<<16 | int64(b[3])<<24
+				}
+			}
+		}
+		return finish(add(strings.TrimSuffix(filepath.Base(archive), filepath.Ext(archive)), false, size, mod))
+	}
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return out, nil
+		}
+		if err != nil {
+			return ArchiveListing{}, ErrBadArchive
+		}
+		switch h.Typeflag {
+		case tar.TypeDir:
+			err = add(h.Name, true, 0, h.ModTime)
+		case tar.TypeReg, tar.TypeRegA:
+			err = add(h.Name, false, h.Size, h.ModTime)
+		default:
+			continue
+		}
+		if err != nil {
+			return finish(err)
+		}
+	}
+}
+
+var errStop = errors.New("stop")

@@ -1,5 +1,6 @@
 import type {
   Activity,
+  ArchiveListing,
   AppSettings,
   ConflictResolution,
   Device,
@@ -92,6 +93,8 @@ export interface FileService {
    */
   recordDownload(ids: string[], opts?: TransferOptions & { expectedBytes?: number }): Promise<'saved' | 'browser' | void>;
   getPreview(id: string): Promise<FilePreviewData>;
+  /** Lists an archive's files and folders without extracting it (ZIP, TAR, TAR.GZ, GZ). */
+  getArchiveContents(id: string): Promise<ArchiveListing>;
   /** Type detected from the content, never from the extension. */
   getFileType(id: string): Promise<FileTypeInfo>;
   /** Replaces a text file's content. baseModified = the modifiedAt the editor loaded (409 "modified" if it changed); null overwrites. */

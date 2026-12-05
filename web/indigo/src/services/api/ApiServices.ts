@@ -20,6 +20,7 @@ import type {
   SharePermission,
   StorageInfo,
   UploadDescriptor,
+  ArchiveListing,
 } from '../../types';
 import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, TransferOptions, SettingsService, ShareService, StorageService, UploadOptions, UploadProgress } from '../types';
 import { ServiceError, UploadBatchError, errorMessage } from '../errors';
@@ -290,6 +291,9 @@ export class ApiFileService implements FileService {
       return { kind, text: await res.text(), simulated: false };
     }
     return { kind, url, simulated: false };
+  }
+  getArchiveContents(fileId: string) {
+    return this.http.get<ArchiveListing>(`/files/${enc(fileId)}/archive`);
   }
   getFileType(fileId: string) {
     return this.http.get<FileTypeInfo>(`/files/${enc(fileId)}/type`);

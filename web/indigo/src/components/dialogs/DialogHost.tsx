@@ -7,7 +7,7 @@ import { Modal } from '../common/Modal';
 import { Badge, Button, Input, Kbd, Select, LoadingState } from '../common/ui';
 import { fileService, shareService, USE_MOCK_API } from '../../services';
 import { useServiceQuery } from '../../hooks/useServiceQuery';
-import type { DuplicateMode, FileItem, SharePermission } from '../../types';
+import type { ArchiveFormat, DuplicateMode, FileItem, SharePermission } from '../../types';
 import { FileIcon } from '../files/FileIcon';
 import { formatBytes, splitName, typeLabel, validateName } from '../../utils/files';
 import { can } from '../../stores/authStore';
@@ -142,6 +142,52 @@ function PromptDialog({ r }: { r: R<'prompt'> }) {
       <label className="mb-1.5 block text-[12.5px] font-medium text-muted">{r.label}</label>
       <Input ref={ref} value={v} onChange={(e) => (setV(e.target.value), setTouched(true))} aria-invalid={!!err} />
       {err && touched && <p className="mt-1.5 text-[12px] text-danger">{err}</p>}
+    </Modal>
+  );
+}
+
+const ARCHIVE_EXT: Record<ArchiveFormat, string> = { zip: '.zip', tar: '.tar', tgz: '.tar.gz' };
+
+/** Archive name and format for Compress; the extension follows the format. */
+function CompressDialog({ r }: { r: R<'compress'> }) {
+  const { t } = useT();
+  const [base, setBase] = useState(r.base);
+  const [format, setFormat] = useState<ArchiveFormat>('zip');
+  const [touched, setTouched] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const name = base.trim() + ARCHIVE_EXT[format];
+  const err = base.trim() ? validateName(name) : validateName('');
+  useEffect(() => ref.current?.select(), []);
+  const submit = () => {
+    setTouched(true);
+    if (!err) r.resolve({ name, format });
+  };
+  return (
+    <Modal
+      title={r.title}
+      onClose={() => r.resolve(null)}
+      onSubmit={submit}
+      submitDisabled={!!err && touched}
+      size="sm"
+      footer={
+        <>
+          <Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={!!err && touched}>{t('actions.compress.confirm')}</Button>
+        </>
+      }
+    >
+      <label htmlFor="compress-name" className="mb-1.5 block text-[12.5px] font-medium text-muted">{t('actions.compress.label')}</label>
+      <div className="flex items-center gap-2">
+        <Input id="compress-name" ref={ref} value={base} onChange={(e) => (setBase(e.target.value), setTouched(true))} aria-invalid={!!err && touched} className="min-w-0 flex-1" />
+        <span className="shrink-0 font-mono text-[12.5px] text-muted">{ARCHIVE_EXT[format]}</span>
+      </div>
+      {err && touched && <p className="mt-1.5 text-[12px] text-danger">{err}</p>}
+      <label htmlFor="compress-format" className="mt-3 mb-1.5 block text-[12.5px] font-medium text-muted">{t('actions.compress.format')}</label>
+      <Select id="compress-format" value={format} onChange={(e) => setFormat(e.target.value as ArchiveFormat)} className="w-full">
+        {(Object.keys(ARCHIVE_EXT) as ArchiveFormat[]).map((f) => (
+          <option key={f} value={f}>{t(`actions.compress.formats.${f}`)}</option>
+        ))}
+      </Select>
     </Modal>
   );
 }
@@ -513,6 +559,8 @@ export function DialogHost() {
             return <AlertDialog key={key} r={r} />;
           case 'prompt':
             return <PromptDialog key={key} r={r} />;
+          case 'compress':
+            return <CompressDialog key={key} r={r} />;
           case 'conflict':
             return <ConflictDialog key={key} r={r} />;
           case 'folderPicker':

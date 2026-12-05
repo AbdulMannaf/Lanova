@@ -493,6 +493,31 @@ class TasksApiTest {
         assertEquals(HttpStatusCode.BadRequest, s.post("/api/tasks", """{"type":"compress","itemIds":["${id("Docs")}"],"name":"a/b"}""").status)
     }
 
+    @Test fun compressTarFormatsAndListing() = run { login ->
+        val s = login("root", "root")
+        for ((fmt, ext) in listOf("tar" to ".tar", "tgz" to ".tar.gz")) {
+            val t = s.start("""{"type":"compress","itemIds":["${id("Docs")}"],"name":"Pack","format":"$fmt"}""")
+            assertEquals("Pack$ext", t.s("name"))
+            val done = s.await(t.s("id")!!)
+            assertEquals(done.toString(), "done", done.s("status"))
+            val res = s.c.get("/api/files/${id("Pack$ext")}/archive")
+            assertEquals(HttpStatusCode.OK, res.status)
+            val l = json(res.bodyAsText())
+            assertEquals(fmt, l.s("format"))
+            val paths = l["entries"]!!.jsonArray.map { it.jsonObject.s("path") }.toSet()
+            assertTrue(paths.toString(), paths.containsAll(listOf("Docs/a.txt", "Docs/Sub/b.bin")))
+            val x = s.await(s.start("""{"type":"extract","itemId":"${id("Pack$ext")}","destinationFolderId":"${id("Dest")}"}""").s("id")!!)
+            assertEquals(x.toString(), "done", x.s("status"))
+            File(root, "Dest").listFiles()!!.forEach { d ->
+                assertArrayEquals(File(root, "Docs/Sub/b.bin").readBytes(), File(d, "Docs/Sub/b.bin").readBytes())
+                d.deleteRecursively()
+            }
+        }
+        val zl = json(s.c.get("/api/files/${id("Docs/a.txt")}/archive").bodyAsText())
+        assertTrue(zl.toString(), zl.containsKey("message"))
+        assertEquals(HttpStatusCode.BadRequest, s.post("/api/tasks", """{"type":"compress","itemIds":["${id("Docs")}"],"name":"x","format":"rar"}""").status)
+    }
+
     @Test fun cleanNames() {
         assertEquals("a/b", Archives.cleanName("./a//b/"))
         assertEquals(null, Archives.cleanName("./"))

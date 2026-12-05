@@ -105,6 +105,7 @@ func New(d Deps) *Handler {
 	priv("GET /api/files/{id}/content", a.content)
 	priv("PUT /api/files/{id}/content", a.saveContent)
 	priv("GET /api/files/{id}/type", a.fileType)
+	priv("GET /api/files/{id}/archive", a.archiveContents)
 	priv("GET /api/files/{id}/thumbnail", a.content)
 	priv("POST /api/files/{id}/duplicate", a.duplicate)
 	priv("GET /api/search", a.search)

@@ -573,6 +573,31 @@ func activeContent(ct string) bool {
 	return false
 }
 
+// archiveContents lists the files and folders inside an archive without extracting it.
+func (a *API) archiveContents(w http.ResponseWriter, r *http.Request, c *reqCtx) {
+	if !need(w, c, auth.PermRead) {
+		return
+	}
+	p, err := c.sb.Resolve(r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	limit := archiveListLimit
+	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 && n < limit {
+		limit = n
+	}
+	out, err := files.ListArchive(p, limit)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// archiveListLimit bounds the entries one listing returns.
+const archiveListLimit = 5000
+
 // content serves a file inline (previews, Open in new tab) with Range support.
 func (a *API) content(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	if !need(w, c, auth.PermRead) {

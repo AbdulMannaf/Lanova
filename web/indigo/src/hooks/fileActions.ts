@@ -149,13 +149,14 @@ export const fileActions = {
     await runTask({ type: 'extract', itemId: item.id }, item.name);
   },
 
-  /** Compresses items into a ZIP next to them (background task). */
+  /** Compresses items into an archive (ZIP, TAR or TAR.GZ) next to them (background task). */
   async compress(items: FileItem[]) {
     if (!items.length || !guardWrite('files.archive')) return;
     const suggested = items.length === 1 ? splitName(items[0].name)[0] || items[0].name : t('actions.compress.defaultName');
-    const name = await dialogs.prompt({ title: t('actions.compress.title', itemParams(items)), label: t('actions.compress.label'), initial: `${suggested}.zip`, confirmLabel: t('actions.compress.confirm'), selectBaseName: true, validate: validateName });
-    if (!name) return;
-    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name }, name);
+    const picked = await dialogs.compress({ title: t('actions.compress.title', itemParams(items)), base: suggested });
+    if (!picked) return;
+    const { name, format } = picked;
+    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name, format }, name);
     if (started) clearSelections();
   },
 

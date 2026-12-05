@@ -339,7 +339,7 @@
       },
       "archive": {
         "name": "Compress",
-        "description": "Create ZIP archives."
+        "description": "Create archives (ZIP, TAR, TAR.GZ)."
       },
       "extract": {
         "name": "Extract",

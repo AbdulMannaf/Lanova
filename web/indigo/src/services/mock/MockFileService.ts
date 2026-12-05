@@ -1,4 +1,4 @@
-import type { ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import type { ArchiveListing, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -462,6 +462,21 @@ export class MockFileService implements FileService {
     emitChange('activity');
   }
 
+  async getArchiveContents(id: string): Promise<ArchiveListing> {
+    await delay(150);
+    const it = requireItem(id);
+    if (getFileKind(it) !== 'archive') throw new ServiceError('INVALID', tr('files.archive.notListable'));
+    // Mock archives hold no real data: a fixed sample structure.
+    const base = splitName(it.name)[0].replace(/\.tar$/i, '') || 'archive';
+    const entries: ArchiveListing['entries'] = [
+      { path: base, type: 'folder', size: 0 },
+      { path: `${base}/docs`, type: 'folder', size: 0 },
+      { path: `${base}/docs/readme.txt`, type: 'file', size: 1840 },
+      { path: `${base}/docs/notes.md`, type: 'file', size: 920 },
+      { path: `${base}/images/photo.jpg`, type: 'file', size: Math.max(0, it.size - 2760) },
+    ];
+    return { format: 'zip', entries, files: 3, folders: 3, size: entries.reduce((n, e) => n + e.size, 0), truncated: false };
+  }
   async getPreview(id: string): Promise<FilePreviewData> {
     await delay(120);
     const it = requireItem(id);

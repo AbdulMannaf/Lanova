@@ -165,6 +165,12 @@
     },
     "label": "Archive name",
     "confirm": "Compress",
-    "defaultName": "Archive"
+    "defaultName": "Archive",
+    "format": "Format",
+    "formats": {
+      "zip": "ZIP (.zip) — opens everywhere",
+      "tar": "TAR (.tar) — uncompressed, keeps Unix details",
+      "tgz": "TAR.GZ (.tar.gz) — compressed TAR"
+    }
   }
 }

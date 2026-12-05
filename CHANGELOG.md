@@ -9,9 +9,12 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[all]** **Chunked uploads** (`/api/uploads`, docs/API.md): files are sent in 8 MB chunks, so no request holds a whole file in memory and a lost connection resumes from what the host stored. The host checks names, the upload limit and free space for the whole batch before any byte is sent, and explains why an upload cannot start (for example how much space is needed and available). Hosts without chunked uploads still get a single form upload.
 - **[frontend]** Files and folders selected together upload as one batch: one file at a time, each in its own requests (also on hosts without chunked uploads). The task shows the overall percentage and how many items are uploaded, and there is one Completed or Failed notification for the batch. A failed file no longer stops the rest; the result lists what failed. Cancelling removes partial data on the host, also while a file is being finalized. Real uploads no longer show the demo-mode "(simulated)" message.
 - **[frontend]** Uploads show **Uploading** (bytes stored on the host), then **Finalizing** (files being moved into place), and **Done** only when every file is available on the host, with "n of m files on the host".
+- **[all]** **Compress to TAR and TAR.GZ** besides ZIP: the Compress dialog has a format choice, and the extension follows it. Both hosts write all three formats (`format` in the `compress` task).
+- **[all]** **Archive contents without extracting**: the preview of a ZIP, TAR, TAR.GZ or GZ file has *Show contents*, a folder tree with sizes and dates read by the host (`GET /api/files/{id}/archive`, up to 5000 entries).
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- **[frontend]** The Compress menu item no longer says "to ZIP", since the format is chosen in the dialog. Every task in Pending and Recent Tasks shows a readable type badge (Move, Copy, Extract, Compress, Upload, …) in all languages.
 - **[all]** Release output in `dist/` is no longer tracked in Git; build scripts still write to `dist/<os>/<version>/` locally.
 - **[frontend]** The task list, panel and sidebar show the newest tasks first.
 - **[all]** Finished tasks stay listed until you choose Clear or the host stops, also after reloading the page. Hosts no longer drop finished tasks after 24 hours (at most 500 per user are kept), and Clear removes them from the host.

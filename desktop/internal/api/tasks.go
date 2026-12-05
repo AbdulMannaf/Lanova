@@ -238,6 +238,7 @@ type taskBody struct {
 	DestinationFolderID *string  `json:"destinationFolderId"`
 	Resolution          string   `json:"resolution"`
 	Name                string   `json:"name"`
+	Format              string   `json:"format"`
 }
 
 func (a *API) startTask(w http.ResponseWriter, r *http.Request, c *reqCtx) {
@@ -599,8 +600,17 @@ func (a *API) startCompress(w http.ResponseWriter, c *reqCtx, b taskBody) {
 	if name == "" {
 		name = itemsName(srcs)
 	}
-	if !strings.HasSuffix(strings.ToLower(name), ".zip") {
-		name += ".zip"
+	format := b.Format
+	if format == "" {
+		format = files.FormatZip
+	}
+	ext := files.FormatExt(format)
+	if ext == "" {
+		writeErr(w, http.StatusBadRequest, "invalid", "Unsupported archive format.")
+		return
+	}
+	if !strings.HasSuffix(strings.ToLower(name), ext) {
+		name += ext
 	}
 	if strings.ContainsAny(name, `/\:*?"<>|`) || strings.HasPrefix(name, ".") {
 		writeErr(w, http.StatusBadRequest, "invalid_name", "This name is not allowed.")
@@ -625,7 +635,7 @@ func (a *API) startCompress(w http.ResponseWriter, c *reqCtx, b taskBody) {
 		if _, err := os.Lstat(target); err == nil {
 			target = files.UniqueName(target)
 		}
-		if err := files.Compress(srcs, target, t.progress()); err != nil {
+		if err := files.Compress(srcs, target, format, t.progress()); err != nil {
 			return nil, err
 		}
 		a.recordCtx(c, activity.FileUpload, target, false, map[string]any{"compressed": len(srcs)})

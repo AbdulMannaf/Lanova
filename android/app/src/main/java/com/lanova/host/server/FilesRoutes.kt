@@ -175,6 +175,9 @@ private suspend fun ApplicationCall.serveFile(r: Resolved, attachment: Boolean) 
 /** Largest body of the legacy multipart upload; larger files go through chunked uploads. */
 const val MULTIPART_LIMIT = 64L * 1024 * 1024
 
+/** Most entries one archive listing returns. */
+const val ARCHIVE_LIST_LIMIT = 5000
+
 /** `/api/folders/…` and `/api/files/…` (docs/API.md "Files and folders"). */
 fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> Long? = { null }) {
     val svc = h.files
@@ -351,6 +354,25 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
     authed(auth, "/files/{id}/content", HttpMethod.Get) { c ->
         if (!need(c, Perm.READ)) return@authed
         files { serveFile(readable(c.user, parameters["id"]!!), attachment = false) }
+    }
+    // Archive contents without extracting (docs/API.md "Archive contents").
+    authed(auth, "/files/{id}/archive", HttpMethod.Get) { c ->
+        if (!need(c, Perm.READ)) return@authed
+        files {
+            val r = svc.resolve(c.user, parameters["id"]!!)
+            if (r.entry.isDirectory) throw FileOpException(400, "invalid", "This item is a folder.")
+            val format = com.lanova.host.files.ArchiveFormat.of(r.entry.name)
+                ?: throw FileOpException(400, "unsupported_archive", "This type of archive cannot be opened.")
+            val limit = request.queryParameters["limit"]?.toIntOrNull()?.takeIf { it in 1 until ARCHIVE_LIST_LIMIT } ?: ARCHIVE_LIST_LIMIT
+            val listing = withContext(Dispatchers.IO) {
+                try {
+                    com.lanova.host.files.ArchiveListing.list(format, r.entry.name, r.entry.size, limit) { r.provider.openRead(r.loc.rel) }
+                } catch (e: java.io.IOException) {
+                    throw com.lanova.host.files.badArchive()
+                }
+            }
+            respondModel(HttpStatusCode.OK, com.lanova.host.files.ArchiveListingJson.serializer(), listing)
+        }
     }
     authed(auth, "/files/{id}/type", HttpMethod.Get) { c ->
         if (!need(c, Perm.BROWSE)) return@authed

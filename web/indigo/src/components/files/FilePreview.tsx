@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FilePen, Info, Maximize, Minus, Plus, RotateCw, Share2, Star, TriangleAlert, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FilePen, FolderTree, Info, Maximize, Minus, Plus, RotateCw, Share2, Star, TriangleAlert, X } from 'lucide-react';
 import { useSettings } from '../../stores/settingsStore';
 import { toast } from '../../stores/toastStore';
 import { errorMessage } from '../../services/errors';
@@ -12,6 +12,7 @@ import { useServiceQuery } from '../../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../../hooks/fileActions';
 import { Badge, Button, IconButton, LoadingState, ErrorState } from '../common/ui';
 import { FileIcon } from './FileIcon';
+import { ArchiveContents, isListableArchive } from './ArchiveContents';
 import type { FileItem, FilePreviewData, FileTypeInfo } from '../../types';
 import { formatBytes, getFileKind, isPreviewable, kindLabel, splitName, typeLabel } from '../../utils/files';
 import { cn, formatDate } from '../../utils/format';
@@ -247,9 +248,12 @@ const canPreview = (item: FileItem) => isPreviewable(item) && (USE_MOCK_API || N
 
 function Unsupported({ item }: { item: FileItem }) {
   const { t } = useT();
+  // Archives can show their files and folders without being extracted (not from Trash).
+  const listable = isListableArchive(item) && !item.isTrashed;
+  const [showContents, setShowContents] = useState(false);
   return (
-    <div className="flex h-full items-center justify-center p-6">
-      <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-6 text-center">
+    <div className="flex h-full flex-col items-center justify-center gap-4 overflow-auto p-6">
+      <div className="w-full max-w-sm shrink-0 rounded-xl border border-line bg-surface p-6 text-center">
         <div className="mx-auto mb-3 flex size-16 items-center justify-center rounded-xl bg-surface-2">
           <FileIcon item={item} className="size-8" />
         </div>
@@ -260,7 +264,21 @@ function Unsupported({ item }: { item: FileItem }) {
         <Button variant="primary" className="mt-4" icon={<Download className="size-3.5" />} onClick={() => fileActions.download([item])}>
           {USE_MOCK_API ? t('files.preview.downloadSimulated') : t('common.actions.download')}
         </Button>
+        {listable && (
+          <>
+            <p className="mt-4 text-[12px] text-faint">{t('files.archive.hint')}</p>
+            <Button className="mt-2" icon={<FolderTree className="size-3.5" />} aria-expanded={showContents} onClick={() => setShowContents((v) => !v)}>
+              {showContents ? t('files.archive.hide') : t('files.archive.show')}
+            </Button>
+          </>
+        )}
       </div>
+      {listable && showContents && (
+        <section aria-label={t('files.archive.title')} className="flex max-h-[60vh] w-full max-w-3xl min-h-0 flex-col rounded-xl border border-line bg-surface p-4 text-fg">
+          <h2 className="mb-2 text-[13px] font-semibold">{t('files.archive.title')}</h2>
+          <ArchiveContents item={item} />
+        </section>
+      )}
     </div>
   );
 }

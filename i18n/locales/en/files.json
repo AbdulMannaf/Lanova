@@ -73,10 +73,10 @@
     "refresh": "Refresh",
     "edit": "Edit",
     "extract": "Extract here",
-    "compress": "Compress to ZIP…",
+    "compress": "Compress…",
     "compressMany": {
-      "one": "Compress {{count}} item to ZIP…",
-      "other": "Compress {{count}} items to ZIP…"
+      "one": "Compress {{count}} item…",
+      "other": "Compress {{count}} items…"
     }
   },
   "preview": {
@@ -273,5 +273,21 @@
     "fullscreen": "Full screen (F)",
     "exitFullscreen": "Exit full screen (F)",
     "cannotPlay": "This browser can't play this video. Download it to watch it."
+  },
+  "archive": {
+    "show": "Show contents",
+    "hide": "Hide contents",
+    "title": "Contents",
+    "summary": "{{files}} files · {{folders}} folders · {{size}} uncompressed",
+    "truncated": "Only the first {{count}} entries are shown.",
+    "empty": "This archive is empty.",
+    "notListable": "This file is not an archive that can be listed.",
+    "loading": "Reading the archive…",
+    "hint": "Browse what is inside without extracting it.",
+    "name": "Name",
+    "size": "Size",
+    "modified": "Modified",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all"
   }
 }
