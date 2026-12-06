@@ -43,7 +43,7 @@ DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 LDFLAGS="-s -w -X lanova/desktop/internal/version.Version=$VERSION -X lanova/desktop/internal/version.Commit=$COMMIT -X lanova/desktop/internal/version.Date=$DATE"
 
 # Web interface themes: every web/<theme>/ that has a package.json, indigo (the default) first.
-THEMES="indigo $(for d in "$ROOT"/web/*/; do n="$(basename "$d")"; [ -f "$d/package.json" ] && [ "$n" != indigo ] && echo "$n"; done | sort | tr '\n' ' ')"
+THEMES="indigo $( (for d in "$ROOT"/web/*/; do n="$(basename "$d")"; [ -f "$d/package.json" ] && [ "$n" != indigo ] && echo "$n"; done; true) | sort | tr '\n' ' ')"
 
 step "Generating icons from branding/icon.svg"
 (cd "$ROOT/branding" && npm ci --no-audit --no-fund && node generate.mjs)
