@@ -62,7 +62,13 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 
 - **Ids:** `p<base64url(absolute path)>` for files and folders, and `t<n>` for items in the trash. The virtual folder `root` lists the user's top-level locations: every drive for users with all-drive access, otherwise their allowed folders.
 - **Android ids:** `p<base64url("volumeId:relative/path")>` (opaque like the desktop ids). Other apps' data (`Android/data`, `Android/obb`) is never listed or served (`403 protected`).
-- **Folder counts:** folders have no `itemCount` yet; it is computed in a later stage.
+- **Folder counts:** listings do not compute recursive totals (that can be slow). Clients ask for them on demand with `GET /folders/{id}/summary`.
+
+**Folder summary** — **`GET /folders/{id}/summary`** (`files.browse`) counts everything inside a folder, recursively, and is only called when the user asks for it. Returns `FolderSummary` `{ files, folders, size, skipped, partial }`:
+- `files` and `folders`: counts of everything below the folder (hidden items included, the folder itself not counted); `size`: total file size in bytes.
+- Links are not followed; staged uploads are left out. `skipped` counts entries that could not be read.
+- `partial`: `true` when the host stopped after its time limit (2 minutes) or because the request went away; the numbers are then a lower bound.
+- The top level (`root`) and files → 400.
 - **Transfers:** `POST /files/move`, `/files/copy`, `/files/delete` and `DELETE /trash` still run synchronously (older clients). The web interface runs these operations, and archive extraction and compression, as background tasks with progress: see "Background tasks".
 - **Shares:** `GET /shares` and `/files/shared` return `[]`, and creating a share returns `501 not_implemented`.
 - **Error codes:** `invalid_name`, `exists` (409), `invalid_move`, `read_only`, `outside_scope`, `os_denied` (the OS refused access), `trash_unavailable`, `too_large` (413), `not_found`, `conflict` (409 with `conflicts`).

@@ -21,6 +21,7 @@ import type {
   StorageInfo,
   UploadDescriptor,
   ArchiveListing,
+  FolderSummary,
 } from '../../types';
 import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, TransferOptions, SettingsService, ShareService, StorageService, UploadOptions, UploadProgress } from '../types';
 import { ServiceError, UploadBatchError, errorMessage } from '../errors';
@@ -291,6 +292,9 @@ export class ApiFileService implements FileService {
       return { kind, text: await res.text(), simulated: false };
     }
     return { kind, url, simulated: false };
+  }
+  getFolderSummary(folderId: string) {
+    return this.http.get<FolderSummary>(`/folders/${enc(folderId)}/summary`);
   }
   getArchiveContents(fileId: string) {
     return this.http.get<ArchiveListing>(`/files/${enc(fileId)}/archive`);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { sharedBuild, sharedDirs } from '../shared/vite.shared';
 
 // Meridian is a Material-inspired theme (web/README.md). It runs the Indigo theme's application
 // code (../indigo/src) and replaces whole presentation components: any file at
@@ -34,9 +35,8 @@ function indigoOverrides(): Plugin {
 export default defineConfig({
   plugins: [indigoOverrides(), react(), tailwindcss()],
   base: './',
-  // Shared static files (icons, manifest, theme-init.js) and .env.mock come from the Indigo theme.
-  publicDir: '../indigo/public',
-  envDir: '../indigo',
+  // Shared static files and env files: web/shared (vite.shared.ts).
+  ...sharedDirs,
   resolve: {
     alias: { '@indigo': INDIGO_SRC },
     dedupe: ['react', 'react-dom', 'react-router-dom', 'zustand', 'lucide-react', 'pdfjs-dist', '@fontsource/noto-sans-devanagari'],
@@ -47,5 +47,5 @@ export default defineConfig({
     fs: { allow: ['../..'] },
     proxy: { '/api': { target: DEV_BACKEND, changeOrigin: false } },
   },
-  build: { chunkSizeWarningLimit: 900 },
+  build: sharedBuild,
 });

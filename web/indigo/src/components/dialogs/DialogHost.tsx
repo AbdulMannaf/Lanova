@@ -7,7 +7,7 @@ import { Modal } from '../common/Modal';
 import { Badge, Button, Input, Kbd, Select, LoadingState } from '../common/ui';
 import { fileService, shareService, USE_MOCK_API } from '../../services';
 import { useServiceQuery } from '../../hooks/useServiceQuery';
-import type { ArchiveFormat, DuplicateMode, FileItem, SharePermission } from '../../types';
+import type { ArchiveFormat, DuplicateMode, FileItem, FolderSummary, SharePermission } from '../../types';
 import { FileIcon } from '../files/FileIcon';
 import { formatBytes, splitName, typeLabel, validateName } from '../../utils/files';
 import { can } from '../../stores/authStore';
@@ -433,13 +433,57 @@ function ShareDialog({ r }: { r: R<'share'> }) {
   );
 }
 
+/**
+ * Folder size and contents, computed by the host only when asked: walking a big folder can take
+ * a while, so nothing is loaded until the user presses Calculate.
+ */
+function FolderTotals({ item }: { item: FileItem }) {
+  const { t } = useT();
+  const [state, setState] = useState<{ status: 'idle' | 'loading' } | { status: 'done'; s: FolderSummary } | { status: 'error'; message: string }>({ status: 'idle' });
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+  const run = async () => {
+    setState({ status: 'loading' });
+    try {
+      const s = await fileService.getFolderSummary(item.id);
+      if (alive.current) setState({ status: 'done', s });
+    } catch (e) {
+      if (alive.current) setState({ status: 'error', message: errorMessage(e) });
+    }
+  };
+  const known = item.itemCount === undefined ? null : <span className="text-muted">{t('dialogs.info.directItems', { count: item.itemCount })}</span>;
+  if (state.status === 'done') {
+    const { s } = state;
+    return (
+      <div className="grid gap-0.5">
+        <span>{t('dialogs.info.sizeBytes', { size: formatBytes(s.size), bytes: s.size.toLocaleString() })}</span>
+        <span className="text-muted">{t('dialogs.info.contains', { files: t('dialogs.info.filesCount', { count: s.files }), folders: t('dialogs.info.foldersCount', { count: s.folders }) })}</span>
+        {(s.partial || s.skipped > 0) && <span className="text-[12px] text-warning">{s.partial ? t('dialogs.info.partial') : t('dialogs.info.skipped', { count: s.skipped })}</span>}
+        <button type="button" onClick={run} className="w-fit text-[12px] text-accent hover:underline">{t('dialogs.info.recalculate')}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {known}
+      <Button size="sm" loading={state.status === 'loading'} onClick={run}>
+        {state.status === 'loading' ? t('dialogs.info.calculating') : t('dialogs.info.calculate')}
+      </Button>
+      {state.status === 'error' && <span className="basis-full text-[12px] text-danger">{state.message}</span>}
+    </div>
+  );
+}
+
 function InfoDialog({ r }: { r: R<'info'> }) {
   const { t } = useT();
   const q = useServiceQuery(() => fileService.getFileById(r.item.id), [r.item.id], ['files']);
   const it = q.data ?? r.item;
   const rows: [string, React.ReactNode][] = [
     [t('dialogs.info.type'), typeLabel(it)],
-    [t('dialogs.info.size'), it.type === 'folder' ? (it.itemCount === undefined ? '—' : t('common.units.items', { count: it.itemCount })) : t('dialogs.info.sizeBytes', { size: formatBytes(it.size), bytes: it.size.toLocaleString() })],
+    [t('dialogs.info.size'), it.type === 'folder' ? <FolderTotals key={it.id} item={it} /> : t('dialogs.info.sizeBytes', { size: formatBytes(it.size), bytes: it.size.toLocaleString() })],
     [t('dialogs.info.location'), it.location ?? '—'],
     [t('dialogs.info.mimeType'), it.mimeType ?? (it.type === 'folder' ? 'inode/directory' : '—')],
     [t('dialogs.info.created'), formatDate(it.createdAt, true)],

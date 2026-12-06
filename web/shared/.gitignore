@@ -1,0 +1,2 @@
+# Mock-mode env file is not a secret; keep it in the repo.
+!.env.mock

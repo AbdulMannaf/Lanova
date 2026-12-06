@@ -83,6 +83,7 @@ func New(d Deps) *Handler {
 
 	priv("GET /api/folders/{id}/children", a.children)
 	priv("GET /api/folders/{id}/path", a.folderPath)
+	priv("GET /api/folders/{id}/summary", a.folderSummary)
 	priv("GET /api/folders/tree", a.folderTree)
 	priv("POST /api/folders", a.createFolder)
 	priv("GET /api/files/recent", a.recent)

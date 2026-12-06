@@ -8,7 +8,7 @@ node branding/generate.mjs   # also run by desktop/scripts/build.*
 
 | Output | Used by |
 |---|---|
-| `web/indigo/public/favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest` | Web interface (browser tab, home-screen icon) |
+| `web/shared/public/favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest` | Web interface (browser tab, home-screen icon) |
 | `desktop/gui/public/favicon.svg` | Desktop window sidebar logo |
 | `desktop/packaging/appicon.png` (1024 px) | Wails application icon |
 | `desktop/packaging/windows/icon.ico` (16–256 px) | `lanova.exe`, window title bar, taskbar, NSIS installer |

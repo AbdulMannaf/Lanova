@@ -75,7 +75,28 @@
     "readOnly": "केवल पढ़ने के लिए",
     "readWrite": "पढ़ें और लिखें",
     "starred": "तारांकित",
-    "shared": "साझा किया गया"
+    "shared": "साझा किया गया",
+    "calculate": "आकार गणना करें",
+    "calculating": "गणना हो रही है…",
+    "recalculate": "फिर से गणना करें",
+    "directItems": {
+      "one": "सीधे अंदर {{count}} आइटम",
+      "other": "सीधे अंदर {{count}} आइटम"
+    },
+    "contains": "{{files}} और {{folders}}",
+    "filesCount": {
+      "one": "{{count}} फ़ाइल",
+      "other": "{{count}} फ़ाइलें"
+    },
+    "foldersCount": {
+      "one": "{{count}} फ़ोल्डर",
+      "other": "{{count}} फ़ोल्डर"
+    },
+    "partial": "बीच में रुका: फ़ोल्डर बहुत बड़ा है, इसलिए ये योग अधूरे हैं।",
+    "skipped": {
+      "one": "{{count}} आइटम पढ़ा नहीं जा सका और गिना नहीं गया।",
+      "other": "{{count}} आइटम पढ़े नहीं जा सके और गिने नहीं गए।"
+    }
   },
   "shortcuts": {
     "title": "कीबोर्ड शॉर्टकट",

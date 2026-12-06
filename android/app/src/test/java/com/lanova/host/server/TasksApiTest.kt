@@ -518,6 +518,21 @@ class TasksApiTest {
         assertEquals(HttpStatusCode.BadRequest, s.post("/api/tasks", """{"type":"compress","itemIds":["${id("Docs")}"],"name":"x","format":"rar"}""").status)
     }
 
+    @Test fun folderSummary() = run { login ->
+        val s = login("root", "root")
+        val res = s.c.get("/api/folders/${id("Docs")}/summary")
+        assertEquals(HttpStatusCode.OK, res.status)
+        val j = json(res.bodyAsText())
+        val expectFiles = File(root, "Docs").walk().count { it.isFile }.toLong()
+        val expectSize = File(root, "Docs").walk().filter { it.isFile }.sumOf { it.length() }
+        val expectDirs = File(root, "Docs").walk().count { it.isDirectory }.toLong() - 1
+        assertEquals(j.toString(), expectFiles, j.n("files"))
+        assertEquals(expectSize, j.n("size"))
+        assertEquals(expectDirs, j.n("folders"))
+        assertEquals(HttpStatusCode.BadRequest, s.c.get("/api/folders/${id("Docs/a.txt")}/summary").status)
+        assertEquals(HttpStatusCode.BadRequest, s.c.get("/api/folders/root/summary").status)
+    }
+
     @Test fun cleanNames() {
         assertEquals("a/b", Archives.cleanName("./a//b/"))
         assertEquals(null, Archives.cleanName("./"))

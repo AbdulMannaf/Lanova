@@ -7,7 +7,7 @@
  *   node branding/generate.mjs          (run by desktop/scripts/build.*)
  *
  * Outputs (all committed):
- *   web/indigo/public/favicon.svg, icon-192.png, icon-512.png, apple-touch-icon.png
+ *   web/shared/public/favicon.svg, icon-192.png, icon-512.png, apple-touch-icon.png
  *   desktop/gui/public/favicon.svg
  *   desktop/packaging/appicon.png          (Wails app icon, 1024 px)
  *   desktop/packaging/windows/icon.ico     (exe, window, taskbar, NSIS installer: 16–256 px)
@@ -57,13 +57,13 @@ function ico(sizes) {
 }
 
 console.log('Generating icons from branding/icon.svg');
-for (const dest of ['web/indigo/public/favicon.svg', 'desktop/gui/public/favicon.svg']) {
+for (const dest of ['web/shared/public/favicon.svg', 'desktop/gui/public/favicon.svg']) {
   copyFileSync(join(here, 'icon.svg'), join(root, dest));
   console.log('  ' + dest);
 }
-write('web/indigo/public/icon-192.png', png(192));
-write('web/indigo/public/icon-512.png', png(512));
-write('web/indigo/public/apple-touch-icon.png', png(180));
+write('web/shared/public/icon-192.png', png(192));
+write('web/shared/public/icon-512.png', png(512));
+write('web/shared/public/apple-touch-icon.png', png(180));
 write('desktop/packaging/appicon.png', png(1024));
 write('desktop/packaging/windows/icon.ico', ico([16, 20, 24, 32, 40, 48, 64, 96, 128, 256]));
 for (const s of [16, 24, 32, 48, 64, 128, 256, 512]) write(`desktop/packaging/linux/icons/${s}x${s}/lanova.png`, png(s));

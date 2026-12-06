@@ -31,7 +31,13 @@
     "label": "Breadcrumb",
     "home": "Home",
     "showFull": "Show the full path",
-    "fullPath": "Full path"
+    "fullPath": "Full path",
+    "enterPath": "Enter a path",
+    "enterPathShortcut": "Enter a path (Ctrl+L)",
+    "pathLabel": "Path",
+    "pathPlaceholder": "Type a folder or file path, for example /Documents/Reports",
+    "goToPath": "Go to this path",
+    "pathNotFound": "No folder or file exists at this path."
   },
   "topbar": {
     "openNavigation": "Open navigation",

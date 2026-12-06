@@ -358,14 +358,17 @@ export function FilePreview() {
 
   return createPortal(
     <div ref={focusOnce} tabIndex={-1} className="fixed inset-0 z-[75] flex flex-col bg-zinc-950/95 text-white outline-none animate-fade" role="dialog" aria-modal="true" aria-label={t('files.preview.aria', { name: current.name })}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 px-3">
-        <FileIcon item={current} className="size-4" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium">{current.name}</p>
-          <p className="truncate text-[11.5px] text-white/50">
-            {formatBytes(current.size)} · {typeLabel(current)} · {formatDate(current.modifiedAt, true)}
-            {navigable.length > 1 && idx !== -1 && ` · ${t('files.preview.position', { index: idx + 1, total: navigable.length })}`}
-          </p>
+      {/* Phones: the name gets its own full-width row and the buttons wrap below it. */}
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-white/10 px-3 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0">
+        <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full">
+          <FileIcon item={current} className="size-4 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium" title={current.name}>{current.name}</p>
+            <p className="truncate text-[11.5px] text-white/50">
+              {formatBytes(current.size)} · {typeLabel(current)} · {formatDate(current.modifiedAt, true)}
+              {navigable.length > 1 && idx !== -1 && ` · ${t('files.preview.position', { index: idx + 1, total: navigable.length })}`}
+            </p>
+          </div>
         </div>
         {current.extension && <Badge className="border-white/10 bg-white/10 font-mono text-white/80 uppercase max-sm:hidden">.{current.extension}</Badge>}
         {data.data?.simulated && <Badge tone="warning" className="max-sm:hidden">{t('files.preview.mock')}</Badge>}
@@ -399,7 +402,7 @@ export function FilePreview() {
         </IconButton>
         )}
         {navigable.length > 1 && idx !== -1 && (
-          <div className="flex items-center" role="group" aria-label={t('files.preview.navigation')}>
+          <div className="flex items-center max-sm:ml-auto" role="group" aria-label={t('files.preview.navigation')}>
             <IconButton label={t('files.preview.prevFile')} onClick={() => go(-1)} className="text-white/70 hover:bg-white/10 hover:text-white">
               <ChevronLeft className="size-4" />
             </IconButton>

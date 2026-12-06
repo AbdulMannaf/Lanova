@@ -14,7 +14,7 @@ Drag and drop uses the native HTML5 Drag and Drop API, so there is no DnD librar
 ```bash
 npm install
 npm run dev        # http://localhost:5173, proxies /api to the backend on http://localhost:7468
-npm run dev:mock   # same, with the in-browser mock backend (.env.mock); no backend needed
+npm run dev:mock   # same, with the in-browser mock backend (`web/shared/.env.mock`); no backend needed
 ```
 
 ### Production build

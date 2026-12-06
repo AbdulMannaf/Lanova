@@ -1,8 +1,11 @@
 /**
  * Rubber-band selection, like desktop file managers: press on empty space in a file panel and drag
  * to draw a rectangle; every item it touches is selected. Ctrl/⌘ (or Shift) adds to the current
- * selection. The panel scrolls when the pointer nears its top or bottom edge. Mouse only: touch
- * keeps scrolling and long-press selection.
+ * selection. The panel scrolls when the pointer nears its top or bottom edge.
+ *
+ * Touch: a long-press on empty space starts the same rectangle (the device vibrates where it can);
+ * dragging then selects, adding to an existing selection, and the panel does not scroll meanwhile.
+ * A quick swipe still scrolls, and a long-press on an item keeps its own meaning (select / drag to move).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBrowser } from '../stores/browserStore';
@@ -17,6 +20,8 @@ export interface MarqueeRect {
 
 const THRESHOLD = 5;
 const EDGE = 36;
+const LONG_PRESS_MS = 420;
+const TOUCH_SLOP = 10;
 
 export function useMarqueeSelection(rootRef: React.RefObject<HTMLDivElement | null>, panel: PanelId) {
   const [rect, setRect] = useState<MarqueeRect | null>(null);
@@ -47,7 +52,14 @@ export function useMarqueeSelection(rootRef: React.RefObject<HTMLDivElement | nu
     useBrowser.getState().setSelection(panel, ids, hit[hit.length - 1] ?? null);
   }, [panel, rootRef]);
 
+  const pending = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const blockScroll = useRef<((e: TouchEvent) => void) | null>(null);
+
   const stop = useCallback(() => {
+    if (pending.current) window.clearTimeout(pending.current.timer);
+    pending.current = null;
+    if (blockScroll.current) document.removeEventListener('touchmove', blockScroll.current);
+    blockScroll.current = null;
     const d = drag.current;
     if (!d) return;
     cancelAnimationFrame(d.frame);
@@ -72,6 +84,9 @@ export function useMarqueeSelection(rootRef: React.RefObject<HTMLDivElement | nu
 
   useEffect(() => {
     const move = (e: PointerEvent) => {
+      const p = pending.current;
+      // Touch before the long-press fired: moving means scrolling, not selecting.
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > TOUCH_SLOP) stop();
       const d = drag.current;
       if (!d) return;
       d.px = e.clientX;
@@ -95,28 +110,52 @@ export function useMarqueeSelection(rootRef: React.RefObject<HTMLDivElement | nu
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
       const root = rootRef.current;
-      if (!root || e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (!root || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const touch = e.pointerType !== 'mouse';
       const target = e.target as HTMLElement;
       // Items start drag and drop; controls keep their own behaviour; the scrollbar must keep working.
       if (target.closest('[data-item-id], button, a, input, select, textarea, [role=separator], [role=columnheader], thead')) return;
       const box = root.getBoundingClientRect();
       if (e.clientX > box.left + root.clientWidth || e.clientY > box.top + root.clientHeight) return; // scrollbar
+      const begin = (x: number, y: number, additive: boolean) => {
+        const st = useBrowser.getState()[panel];
+        drag.current = {
+          x: x - box.left + root.scrollLeft,
+          y: y - box.top + root.scrollTop,
+          px: x,
+          py: y,
+          base: additive ? st.selectedIds : [],
+          active: false,
+          frame: 0,
+        };
+        drag.current.frame = requestAnimationFrame(tick);
+      };
+      if (touch) {
+        stop();
+        const x = e.clientX;
+        const y = e.clientY;
+        pending.current = {
+          x,
+          y,
+          timer: window.setTimeout(() => {
+            pending.current = null;
+            navigator.vibrate?.(12);
+            // Keep the finger from scrolling the panel while it draws the rectangle.
+            blockScroll.current = (ev: TouchEvent) => ev.cancelable && ev.preventDefault();
+            document.addEventListener('touchmove', blockScroll.current, { passive: false });
+            begin(x, y, true);
+            // Show the selection mode right away, even before the finger moves.
+            if (drag.current) drag.current.active = true;
+            update();
+          }, LONG_PRESS_MS),
+        };
+        return;
+      }
       e.preventDefault(); // no text selection while dragging
       root.focus({ preventScroll: true });
-      const st = useBrowser.getState()[panel];
-      const additive = e.ctrlKey || e.metaKey || e.shiftKey;
-      drag.current = {
-        x: e.clientX - box.left + root.scrollLeft,
-        y: e.clientY - box.top + root.scrollTop,
-        px: e.clientX,
-        py: e.clientY,
-        base: additive ? st.selectedIds : [],
-        active: false,
-        frame: 0,
-      };
-      drag.current.frame = requestAnimationFrame(tick);
+      begin(e.clientX, e.clientY, e.ctrlKey || e.metaKey || e.shiftKey);
     },
-    [panel, rootRef, tick],
+    [panel, rootRef, tick, stop, update],
   );
 
   /** True once after a drag ended (lets the panel skip its "click on empty space clears" rule). */

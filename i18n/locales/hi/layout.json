@@ -31,7 +31,13 @@
     "label": "पथ",
     "home": "होम",
     "showFull": "पूरा पथ दिखाएँ",
-    "fullPath": "पूरा पथ"
+    "fullPath": "पूरा पथ",
+    "enterPath": "पथ दर्ज करें",
+    "enterPathShortcut": "पथ दर्ज करें (Ctrl+L)",
+    "pathLabel": "पथ",
+    "pathPlaceholder": "फ़ोल्डर या फ़ाइल का पथ लिखें, जैसे /Documents/Reports",
+    "goToPath": "इस पथ पर जाएँ",
+    "pathNotFound": "इस पथ पर कोई फ़ोल्डर या फ़ाइल मौजूद नहीं है।"
   },
   "topbar": {
     "openNavigation": "नेविगेशन खोलें",

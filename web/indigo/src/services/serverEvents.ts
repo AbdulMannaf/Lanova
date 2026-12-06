@@ -14,11 +14,15 @@ import { API_BASE, USE_MOCK_API } from './index';
 import { emitChange, subscribe } from './events';
 import { toast } from '../stores/toastStore';
 import { useBrowser } from '../stores/browserStore';
+import { useUi } from '../stores/uiStore';
 import { forgetScans, restoreScans } from '../stores/duplicateStore';
 import { forgetTasks, restoreTasks } from '../stores/taskStore';
 import { t } from '../i18n';
 
-// This browser's own file operations already refresh the view; don't announce their echoes.
+// This browser's own file operations (uploads, copy/move, delete, rename, create, extract,
+// compress…) already refresh the view; their echoes from the host refresh silently. Only changes
+// made elsewhere (another device, other software on the host) are announced.
+const OWN_ECHO_MS = 8000;
 let fromServer = false;
 let lastLocalChange = 0;
 subscribe((topic) => {
@@ -32,6 +36,22 @@ const serverChange = (...topics: Parameters<typeof emitChange>) => {
     fromServer = false;
   }
 };
+
+/**
+ * True while this browser is changing files: one of its uploads or host tasks is running, or one of
+ * its changes finished in the last few seconds (the host's folder watcher reports with a delay).
+ */
+function ownActivity() {
+  const now = Date.now();
+  return ownRunning() || now - Math.max(lastLocalChange, lastOwnTransfer) < OWN_ECHO_MS;
+}
+const ownRunning = () => useUi.getState().transfers.some((x) => (x.kind === 'upload' || x.kind === 'task') && (x.status === 'running' || x.status === 'paused'));
+// Progress updates arrive continuously while an upload or task runs, so this ends up close to the
+// moment the last one finished.
+let lastOwnTransfer = 0;
+useUi.subscribe((s, prev) => {
+  if (s.transfers !== prev.transfers && (ownRunning() || prev.transfers.some((x) => (x.kind === 'upload' || x.kind === 'task') && x.status === 'running'))) lastOwnTransfer = Date.now();
+});
 
 function parse<T>(e: Event): T | null {
   try {
@@ -55,7 +75,7 @@ function onFiles(e: Event) {
   const ids = new Set(d?.folderIds ?? []);
   const b = useBrowser.getState();
   const open = [b.main.currentFolderId, b.dropzone.isOpen ? b.dropzone.currentFolderId : undefined].some((id) => id && ids.has(id));
-  if (open && Date.now() - lastLocalChange > 4000) toast.info(t('layout.live.files.title'), t('layout.live.files.hint'));
+  if (open && !ownActivity()) toast.info(t('layout.live.files.title'), t('layout.live.files.hint'));
 }
 
 interface ServerEventsState {

@@ -1,6 +1,7 @@
 import type {
   Activity,
   ArchiveListing,
+  FolderSummary,
   AppSettings,
   ConflictResolution,
   Device,
@@ -93,6 +94,8 @@ export interface FileService {
    */
   recordDownload(ids: string[], opts?: TransferOptions & { expectedBytes?: number }): Promise<'saved' | 'browser' | void>;
   getPreview(id: string): Promise<FilePreviewData>;
+  /** Counts files, folders and total size inside a folder (slow on big trees; only on request). */
+  getFolderSummary(id: string): Promise<FolderSummary>;
   /** Lists an archive's files and folders without extracting it (ZIP, TAR, TAR.GZ, GZ). */
   getArchiveContents(id: string): Promise<ArchiveListing>;
   /** Type detected from the content, never from the extension. */

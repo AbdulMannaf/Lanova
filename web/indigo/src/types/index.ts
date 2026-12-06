@@ -260,6 +260,18 @@ export type TaskRequest =
   | { type: 'extract'; itemId: string; destinationFolderId?: string | null }
   | { type: 'compress'; itemIds: string[]; destinationFolderId?: string | null; name: string; format?: ArchiveFormat };
 
+/** Totals inside a folder, computed by the host only when asked (docs/API.md "Folder summary"). */
+export interface FolderSummary {
+  files: number;
+  folders: number;
+  /** Total size of the files, in bytes. */
+  size: number;
+  /** Entries that could not be read. */
+  skipped: number;
+  /** The host stopped early (time limit); the numbers are a lower bound. */
+  partial: boolean;
+}
+
 /** Formats hosts can write (compress); ZIP is the default. */
 export type ArchiveFormat = 'zip' | 'tar' | 'tgz';
 

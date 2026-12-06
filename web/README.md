@@ -9,6 +9,13 @@ Every folder here is a **theme**: a complete web interface (React + TypeScript +
 | [`meridian/`](meridian/README.md) | Material-inspired: deep teal and amber tonal palette, navigation drawer that collapses to a rail, tablet rail, mobile bottom navigation, 64 px top app bar, pill buttons, 12/16/28 px shape scale, light and dark. Runs Indigo's application code and replaces layout and UI primitives through component overrides. | Selectable |
 | [`neon/`](neon/README.md) | Neon Light: near-white lavender surfaces, violet to magenta accent, cyan and pink light, with a night variant. Contrast is checked in every build. Runs Indigo's application code with its own styles. | Selectable |
 
+## Shared resources (`shared/`)
+
+`web/shared/` is not a theme (it has no `package.json`, so host builds skip it). It holds what every theme uses, whichever theme is active:
+- `public/`: icons, `manifest.webmanifest` and `theme-init.js`, copied into every theme's build (written by `branding/generate.mjs`).
+- `.env.mock`, `.env.example` (and a local `.env`): the env files of every theme (`envDir`).
+- `vite.shared.ts`: build settings imported by every theme's `vite.config.ts`. Every JS, CSS and asset file gets a content hash in its name (`build.rollupOptions.output`), so hosts can cache them and a new build never mixes with an old one; `index.html` keeps its name.
+
 ## Rules for themes
 - **A theme is presentation only.** All themes use the same REST contract ([docs/API.md](../docs/API.md)), the same data model, and the shared translations in [i18n/](../i18n/README.md). They must not invent backend behaviour.
 - **Self-contained build.** Each theme has its own `package.json`, `node_modules` and `dist/`. Paths to shared code go up two levels (`../../i18n`).

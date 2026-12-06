@@ -11,7 +11,7 @@ import { fileService } from '../services';
 import { fileActions } from '../hooks/fileActions';
 import { FileBrowser } from '../components/files/FileBrowser';
 import { FileToolbar, NavButtons, SelectionBar } from '../components/files/FileToolbar';
-import { Breadcrumbs } from '../components/layout/Breadcrumbs';
+import { PathBar } from '../components/layout/PathBar';
 import { Button, EmptyState, IconButton } from '../components/common/ui';
 import { useT } from '../i18n';
 import { isTreeLocked, protectedHint } from '../utils/permissions';
@@ -126,7 +126,7 @@ export default function FilesPage() {
           onUp={goUp}
         />
         <div className="mx-1 h-4 w-px bg-line" />
-        <Breadcrumbs path={pathItems} onNavigate={(id) => navigate('main', id)} />
+        <PathBar path={pathItems} folderId={folderId} onNavigate={(id) => navigate('main', id)} />
         <IconButton
           size="sm"
           label={ui.toolbarCollapsed ? t('files.toolbar.expand') : t('files.toolbar.collapse')}

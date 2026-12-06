@@ -1,4 +1,4 @@
-import type { ArchiveListing, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import type { ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -462,6 +462,25 @@ export class MockFileService implements FileService {
     emitChange('activity');
   }
 
+  async getFolderSummary(id: string): Promise<FolderSummary> {
+    await delay(400);
+    const root = requireItem(id);
+    if (root.type !== 'folder') throw new ServiceError('INVALID', tr('service.notFound.destination'));
+    const out: FolderSummary = { files: 0, folders: 0, size: 0, skipped: 0, partial: false };
+    const walk = (parentId: string) => {
+      for (const it of db.children(parentId)) {
+        if (it.type === 'folder') {
+          out.folders++;
+          walk(it.id);
+        } else {
+          out.files++;
+          out.size += it.size;
+        }
+      }
+    };
+    walk(root.id);
+    return out;
+  }
   async getArchiveContents(id: string): Promise<ArchiveListing> {
     await delay(150);
     const it = requireItem(id);

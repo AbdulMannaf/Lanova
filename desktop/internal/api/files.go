@@ -761,3 +761,34 @@ func (a *API) starred(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+// folderSummaryLimit bounds how long one folder summary may walk the disk.
+const folderSummaryLimit = 2 * time.Minute
+
+// folderSummary counts everything inside a folder (on request only, it can be slow): files,
+// folders and total file size, recursively. Links are not followed; unreadable entries are
+// counted in skipped. Stops when the client goes away or after folderSummaryLimit (partial).
+func (a *API) folderSummary(w http.ResponseWriter, r *http.Request, c *reqCtx) {
+	if !need(w, c, auth.PermBrowse) {
+		return
+	}
+	dir, err := resolveFolder(c, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if dir == "" {
+		writeErr(w, http.StatusBadRequest, "invalid", "Open a drive or folder first.")
+		return
+	}
+	if fi, err := os.Stat(dir); err != nil {
+		fail(w, err)
+		return
+	} else if !fi.IsDir() {
+		writeErr(w, http.StatusBadRequest, "invalid", "This item is not a folder.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), folderSummaryLimit)
+	defer cancel()
+	writeJSON(w, http.StatusOK, files.Summarize(ctx, dir))
+}

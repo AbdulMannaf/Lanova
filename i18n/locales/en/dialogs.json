@@ -75,7 +75,28 @@
     "readOnly": "Read-only",
     "readWrite": "Read & write",
     "starred": "Starred",
-    "shared": "Shared"
+    "shared": "Shared",
+    "calculate": "Calculate size",
+    "calculating": "Calculating…",
+    "recalculate": "Calculate again",
+    "directItems": {
+      "one": "{{count}} item directly inside",
+      "other": "{{count}} items directly inside"
+    },
+    "contains": "{{files}} and {{folders}}",
+    "filesCount": {
+      "one": "{{count}} file",
+      "other": "{{count}} files"
+    },
+    "foldersCount": {
+      "one": "{{count}} folder",
+      "other": "{{count}} folders"
+    },
+    "partial": "Stopped early: the folder is very large, so these totals are incomplete.",
+    "skipped": {
+      "one": "{{count}} item could not be read and is not counted.",
+      "other": "{{count}} items could not be read and are not counted."
+    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

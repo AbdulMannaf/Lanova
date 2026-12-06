@@ -32,7 +32,7 @@ Project-wide rules are in [CONTRIBUTING.md](../CONTRIBUTING.md), decisions in [D
 
 See [web/indigo/README.md](../web/indigo/README.md#architecture). Components call service
 interfaces (`web/indigo/src/services/types.ts`); `services/index.ts` selects the mock or REST
-implementation. Mutations emit change events so all views refetch from one source.
+implementation. Mutations emit change events so all views refetch from one source. Resources used by every theme (icons, manifest, `theme-init.js`, env files, Vite build settings with hashed asset names) live in `web/shared/` ([web/README.md](../web/README.md#shared-resources-shared)).
 
 Clients are always web browsers; there are no native client apps (ADR-7). Desktop and Android
 hosts are independent codebases kept compatible through the web UI and API (ADR-9).

@@ -12,7 +12,7 @@ Aurora is **presentation only**. It contains no application code of its own:
   - previews, search, sorting, navigation
   - dialogs and settings
 - `src/styles/aurora.css` imports Indigo's base styles (Tailwind, tokens, fonts) and overrides the colour tokens and the surface styling.
-- `vite.config.ts` deduplicates dependencies (one React copy). It takes the public files (icons, manifest, `theme-init.js`) and `.env.mock` from `../indigo`.
+- `vite.config.ts` deduplicates dependencies (one React copy). It takes the public files (icons, manifest, `theme-init.js`), `.env.mock` and the shared build settings from `../shared` (see web/README.md).
 
 Indigo itself is never modified by this theme.
 
