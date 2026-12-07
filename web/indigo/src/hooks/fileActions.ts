@@ -11,6 +11,7 @@ import type { FileItem, PanelId, UploadDescriptor } from '../types';
 import type { UploadProgress } from '../services/types';
 import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
+import { copyText } from '../utils/format';
 import { t } from '../i18n';
 import { can } from '../stores/authStore';
 import { USE_MOCK_API } from '../services';
@@ -352,13 +353,46 @@ export const fileActions = {
     );
   },
 
-  async moveToDropZone(items: FileItem[]) {
+  /** Moves (or copies) items into the folder the Drop Zone shows; needs an open Drop Zone. */
+  async moveToDropZone(items: FileItem[], mode: 'move' | 'copy' = 'move') {
     const dz = useBrowser.getState().dropzone;
+    if (!dz.isOpen || !items.length) return;
     await fileActions.transferItems(
       items.map((i) => i.id),
       dz.currentFolderId,
-      'move',
+      mode,
     );
+  },
+
+  copyToDropZone(items: FileItem[]) {
+    return fileActions.moveToDropZone(items, 'copy');
+  },
+
+  /** Copies the path of a folder known only by id (null = top level). */
+  async copyFolderPath(folderId: string | null) {
+    const chain = folderId ? await fileService.getFolderPath(folderId).catch(() => null) : [];
+    if (!chain) return toast.error(t('actions.copyPath.failed'));
+    await fileActions.copyPath([chain.length ? chain[chain.length - 1] : null]);
+  },
+
+  /**
+   * Copies "/Folder/Sub/name" for each item (one per line), the same form the path box accepts.
+   * `null` copies the top level ("/").
+   */
+  async copyPath(items: (FileItem | null)[]) {
+    try {
+      const paths = await Promise.all(
+        items.map(async (item) => {
+          if (!item) return '/';
+          const chain = item.parentId ? await fileService.getFolderPath(item.parentId) : [];
+          return '/' + [...chain.map((c) => c.name), item.name].join('/');
+        }),
+      );
+      if (await copyText(paths.join('\n'))) toast.success(t('actions.copyPath.done', { count: paths.length }), paths.length === 1 ? paths[0] : undefined);
+      else toast.error(t('actions.copyPath.failed'));
+    } catch (e) {
+      report(e, t('actions.copyPath.failed'));
+    }
   },
 
   async duplicate(item: FileItem) {

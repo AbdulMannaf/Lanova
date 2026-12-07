@@ -25,6 +25,7 @@ import {
   Trash,
   Upload,
   X,
+  Link2,
 } from 'lucide-react';
 import type { MenuItem } from '../common/Menu';
 import type { FileItem, PanelId } from '../../types';
@@ -77,7 +78,9 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 'pasteInto', label: t('files.contextMenu.pasteInto'), icon: <ClipboardPaste />, hidden: !isFolder || !clip, disabled: !canWrite(clip?.mode === 'cut' ? 'files.move' : 'files.copy') || isTreeLocked(item), title: protectedHint([item]), onSelect: () => fileActions.paste(item.id) },
     { key: 'moveTo', label: t('files.contextMenu.moveTo'), icon: <FolderInput />, disabled: !write || !canWrite('files.move') || selLocked, title: selHint, onSelect: () => fileActions.moveTo(sel, 'move') },
     { key: 'copyTo', label: t('files.contextMenu.copyTo'), icon: <Copy />, disabled: !canWrite('files.copy'), onSelect: () => fileActions.moveTo(sel, 'copy') },
-    { key: 'moveDz', label: t('files.contextMenu.moveToDropZone'), icon: <PanelRight />, hidden: panel === 'dropzone' || !dzOpen, disabled: !write || !canWrite('files.move') || selLocked, title: selHint, onSelect: () => fileActions.moveToDropZone(sel) },
+    { key: 'moveDz', label: t('files.contextMenu.moveToDropZone'), icon: <PanelRight />, hidden: panel === 'dropzone', disabled: !dzOpen || !write || !canWrite('files.move') || selLocked, title: dzOpen ? selHint : t('files.contextMenu.dropZoneClosed'), onSelect: () => fileActions.moveToDropZone(sel) },
+    { key: 'copyDz', label: t('files.contextMenu.copyToDropZone'), icon: <PanelRight />, hidden: panel === 'dropzone', disabled: !dzOpen || !canWrite('files.copy'), title: dzOpen ? undefined : t('files.contextMenu.dropZoneClosed'), onSelect: () => fileActions.copyToDropZone(sel) },
+    { key: 'copyPath', label: multi ? t('files.contextMenu.copyPaths') : t('files.contextMenu.copyPath'), icon: <Link2 />, onSelect: () => fileActions.copyPath(sel) },
     { key: 'extract', label: t('files.contextMenu.extract'), icon: <PackageOpen />, hidden: multi || item.type !== 'file' || !isArchive(item), disabled: !write || !canWrite('files.extract'), onSelect: () => fileActions.extract(item) },
     { key: 'compress', label: multi ? t('files.contextMenu.compressMany', { count: sel.length }) : t('files.contextMenu.compress'), icon: <FileArchive />, disabled: !write || !canWrite('files.archive'), onSelect: () => fileActions.compress(sel) },
     { key: 's3', separator: true },

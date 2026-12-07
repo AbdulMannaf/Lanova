@@ -172,5 +172,12 @@
       "tar": "TAR (.tar) — uncompressed, keeps Unix details",
       "tgz": "TAR.GZ (.tar.gz) — compressed TAR"
     }
+  },
+  "copyPath": {
+    "done": {
+      "one": "Path copied",
+      "other": "{{count}} paths copied"
+    },
+    "failed": "Could not copy the path"
   }
 }

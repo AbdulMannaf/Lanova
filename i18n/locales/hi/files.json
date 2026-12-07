@@ -77,7 +77,11 @@
     "compressMany": {
       "one": "{{count}} आइटम संपीड़ित करें…",
       "other": "{{count}} आइटम संपीड़ित करें…"
-    }
+    },
+    "copyToDropZone": "ड्रॉप ज़ोन फ़ोल्डर में कॉपी करें",
+    "copyPath": "पाथ कॉपी करें",
+    "copyPaths": "पाथ कॉपी करें",
+    "dropZoneClosed": "पहले ड्रॉप ज़ोन खोलें"
   },
   "preview": {
     "zoomOut": "ज़ूम आउट (-)",
@@ -163,7 +167,8 @@
     "ascending": "आरोही",
     "descending": "अवरोही",
     "collapse": "कार्रवाइयाँ छिपाएँ",
-    "expand": "कार्रवाइयाँ दिखाएँ"
+    "expand": "कार्रवाइयाँ दिखाएँ",
+    "copyPath": "फ़ोल्डर पाथ कॉपी करें"
   },
   "filterKinds": {
     "folder": "फ़ोल्डर",
@@ -213,7 +218,8 @@
     "info": "जानकारी",
     "delete": "हटाएँ",
     "deletePermanently": "स्थायी रूप से हटाएँ",
-    "moreActions": "और कार्रवाइयाँ"
+    "moreActions": "और कार्रवाइयाँ",
+    "copyToDropZone": "ड्रॉप ज़ोन में कॉपी करें"
   },
   "drag": {
     "andMore": "{{name}} और {{count}} अन्य"
@@ -289,5 +295,10 @@
     "modified": "संशोधित",
     "expandAll": "सभी खोलें",
     "collapseAll": "सभी बंद करें"
+  },
+  "drop": {
+    "title": "यहाँ छोड़ें",
+    "move": "यहाँ ले जाएँ",
+    "copy": "यहाँ कॉपी करें"
   }
 }

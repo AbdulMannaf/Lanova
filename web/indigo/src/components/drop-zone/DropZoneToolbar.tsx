@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, CopyCheck, Ellipsis, FolderOpen, FolderPlus, LayoutGrid, List, Lock, Maximize2, Minimize2, PanelRight, RefreshCw, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, CopyCheck, Ellipsis, FolderOpen, FolderPlus, LayoutGrid, Link2, List, Lock, Maximize2, Minimize2, PanelRight, RefreshCw, X } from 'lucide-react';
 import { useBrowser } from '../../stores/browserStore';
 import { IconButton } from '../common/ui';
 import { DropdownMenu } from '../common/Menu';
@@ -65,6 +65,7 @@ export function DropZoneToolbar({ mobile, title, itemCount, readOnly, folderId, 
             items={[
               { key: 'new', label: t('dropzone.newFolderHere'), icon: <FolderPlus />, disabled: readOnly || !canWrite('files.create'), onSelect: () => fileActions.createFolder(folderId, 'dropzone') },
               { key: 'main', label: t('dropzone.openInMain'), icon: <FolderOpen />, onSelect: () => fileActions.openFolderInMain(folderId) },
+              { key: 'copyPath', label: t('files.toolbar.copyPath'), icon: <Link2 />, onSelect: () => fileActions.copyFolderPath(folderId) },
               { key: 'dupes', label: t('duplicates.findHere'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicatesIn(folderId) },
               { key: 'refresh', label: t('dropzone.refresh'), icon: <RefreshCw />, onSelect: () => emitChange('files') },
             ]}

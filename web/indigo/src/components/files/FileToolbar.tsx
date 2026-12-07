@@ -24,6 +24,7 @@ import {
   Globe,
   Keyboard,
   LayoutGrid,
+  Link2,
   List,
   Lock,
   PanelRight,
@@ -35,7 +36,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { DateFilter, FileItem, FileKind, SortField, ViewMode } from '../../types';
+import type { DateFilter, FileItem, FileKind, PanelId, SortField, ViewMode } from '../../types';
 import { Badge, Button, IconButton } from '../common/ui';
 import { DropdownMenu, type MenuItem } from '../common/Menu';
 import { useUi } from '../../stores/uiStore';
@@ -88,6 +89,7 @@ interface ToolbarProps {
 export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function FileToolbar({ title, count, folder, folderId, readOnly, lockHint, searchActive, onUpload, onUploadFolder, onRefresh, onSelectAll, allItems }, searchRef) {
   const { t } = useT();
   const ui = useUi();
+  const [searchFocused, setSearchFocused] = useState(false);
   const write = canWrite() && !readOnly;
   const filterCount = ui.kindFilter.length + (ui.dateFilter !== 'any' ? 1 : 0);
 
@@ -114,6 +116,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
     { key: 'all', label: t('files.toolbar.selectAll'), icon: <SquareCheck />, shortcut: 'Ctrl+A', onSelect: onSelectAll },
     { key: 'paste', label: ui.clipboard ? t('files.toolbar.pasteMany', { count: ui.clipboard.ids.length }) : t('files.toolbar.paste'), icon: <ClipboardPaste />, shortcut: 'Ctrl+V', disabled: !ui.clipboard || !write || !canWrite(ui.clipboard.mode === 'cut' ? 'files.move' : 'files.copy'), title: lockHint, onSelect: () => fileActions.paste(folderId) },
     { key: 'dz', label: t('files.toolbar.openInDropZone'), icon: <PanelRight />, onSelect: () => fileActions.openInDropZone(folderId) },
+    { key: 'copyPath', label: t('files.toolbar.copyPath'), icon: <Link2 />, onSelect: () => fileActions.copyPath([folder ?? null]) },
     { key: 'dl', label: t('files.toolbar.downloadFolder'), icon: <Download />, hidden: !folder, onSelect: () => folder && fileActions.download([folder]) },
     { key: 'dlall', label: t('files.toolbar.downloadAll'), icon: <Download />, disabled: !allItems.length, onSelect: () => fileActions.download(allItems) },
     { key: 'sep', separator: true },
@@ -171,12 +174,14 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex min-w-[180px] flex-1 items-center">
-          <Search className="pointer-events-none absolute left-2.5 size-3.5 text-faint" />
+          <Search aria-hidden className="pointer-events-none absolute left-2.5 z-[1] size-3.5 text-faint" />
           <input
             ref={searchRef}
             value={ui.search}
             onChange={(e) => ui.set({ search: e.target.value })}
             onKeyDown={(e) => e.key === 'Escape' && (ui.set({ search: '' }), (e.target as HTMLInputElement).blur())}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             placeholder={ui.globalSearch ? t('files.toolbar.searchAll') : t('files.toolbar.searchIn', { folder: title })}
             aria-label={t('files.toolbar.searchAria')}
             className="h-8 w-full rounded-md border border-line bg-surface pr-[118px] pl-8 text-[13px] outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft"
@@ -197,6 +202,8 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
             </button>
           </div>
         </div>
+        {/* Phones: while the search box has focus it gets the whole row. */}
+        <div className={cn('flex items-center gap-2', searchFocused && 'max-sm:hidden')}>
         <DropdownMenu
           items={filterItems}
           minWidth={200}
@@ -224,6 +231,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
             <List className="size-3.5" />
           </IconButton>
         </div>
+        </div>
       </div>
       {searchActive && <p className="-mt-1 text-[12px] text-muted">{ui.globalSearch ? t('files.toolbar.searchingAll') : t('files.toolbar.searchingIn', { folder: title })}</p>}
     </div>
@@ -244,7 +252,7 @@ interface SelAction {
  * Selection toolbar. Shows every action that applies to the selection; actions that do not fit the
  * available width collapse into a "More" (⋯) menu instead of scrolling horizontally.
  */
-export function SelectionBar({ items, onClear, readOnly }: { items: FileItem[]; onClear: () => void; readOnly?: boolean }) {
+export function SelectionBar({ items, onClear, readOnly, panel = 'main' }: { items: FileItem[]; onClear: () => void; readOnly?: boolean; panel?: PanelId }) {
   const { t } = useT();
   const write = canWrite() && !readOnly;
   const dzOpen = useBrowser((s) => s.dropzone.isOpen);
@@ -262,7 +270,13 @@ export function SelectionBar({ items, onClear, readOnly }: { items: FileItem[]; 
     { key: 'cut', label: t('files.selection.cut'), icon: <Scissors />, disabled: !write || !canWrite('files.move') || locked, title: hint, onSelect: () => fileActions.copyToClipboard(items, 'cut') },
     { key: 'compress', label: t('files.contextMenu.compress'), icon: <FileArchive />, disabled: !write || !canWrite('files.archive'), onSelect: () => fileActions.compress(items) },
     ...(single && single.type === 'file' && isArchive(single) ? [{ key: 'extract', label: t('files.contextMenu.extract'), icon: <PackageOpen />, disabled: !write || !canWrite('files.extract'), onSelect: () => fileActions.extract(single) }] : []),
-    ...(dzOpen ? [{ key: 'dz', label: t('files.selection.moveToDropZone'), icon: <PanelRight />, disabled: !write || !canWrite('files.move') || locked, title: hint, onSelect: () => fileActions.moveToDropZone(items) }] : []),
+    ...(panel !== 'dropzone'
+      ? [
+          { key: 'dz', label: t('files.selection.moveToDropZone'), icon: <PanelRight />, disabled: !dzOpen || !write || !canWrite('files.move') || locked, title: dzOpen ? hint : t('files.contextMenu.dropZoneClosed'), onSelect: () => fileActions.moveToDropZone(items) },
+          { key: 'dzCopy', label: t('files.selection.copyToDropZone'), icon: <PanelRight />, disabled: !dzOpen || !canWrite('files.copy'), title: dzOpen ? undefined : t('files.contextMenu.dropZoneClosed'), onSelect: () => fileActions.copyToDropZone(items) },
+        ]
+      : []),
+    { key: 'copyPath', label: items.length > 1 ? t('files.contextMenu.copyPaths') : t('files.contextMenu.copyPath'), icon: <Link2 />, onSelect: () => fileActions.copyPath(items) },
     ...(single
       ? [
           { key: 'rename', label: t('files.selection.rename'), icon: <Pencil />, disabled: !write || !canWrite('files.rename') || isItemLocked(single), title: protectedHint([single]), onSelect: () => fileActions.rename(single) },

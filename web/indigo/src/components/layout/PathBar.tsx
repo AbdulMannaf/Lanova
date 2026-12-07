@@ -13,13 +13,15 @@ interface Props {
   path: FileItem[];
   folderId: string | null;
   onNavigate: (folderId: string | null) => void;
+  /** Called when the path input opens or closes (the files page hides other controls on phones). */
+  onEditingChange?: (editing: boolean) => void;
 }
 
 /**
  * Breadcrumbs with an "enter a path" mode (button or Ctrl+L): a typed folder path opens that
  * folder; a file path opens the file's folder and previews the file.
  */
-export function PathBar({ path, folderId, onNavigate }: Props) {
+export function PathBar({ path, folderId, onNavigate, onEditingChange }: Props) {
   const { t } = useT();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -39,6 +41,8 @@ export function PathBar({ path, folderId, onNavigate }: Props) {
 
   useEffect(() => {
     if (editing) input.current?.select();
+    onEditingChange?.(editing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
   useEffect(() => {

@@ -95,6 +95,46 @@ function computeValidity({ folderId, chainIds, readOnly }: TargetOpts, external:
   return 'valid';
 }
 
+/**
+ * Small "Move here / Copy here" menu at the point where a touch drag ended. Closes on a choice,
+ * a tap elsewhere or Escape (nothing happens then).
+ */
+function chooseDropMode(x: number, y: number, done: (mode: 'move' | 'copy') => void) {
+  const menu = document.createElement('div');
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', t('files.drop.title'));
+  menu.className = 'fixed z-[9999] flex min-w-40 flex-col rounded-lg border border-line bg-surface p-1 text-[13.5px] text-fg shadow-lg';
+  const close = () => {
+    menu.remove();
+    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('keydown', esc, true);
+  };
+  const outside = (e: Event) => !menu.contains(e.target as Node) && close();
+  const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+  (['move', 'copy'] as const).forEach((mode) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.className = 'rounded-md px-3 py-2.5 text-left hover:bg-hover active:bg-hover';
+    b.textContent = t(mode === 'move' ? 'files.drop.move' : 'files.drop.copy');
+    b.onclick = () => {
+      close();
+      done(mode);
+    };
+    menu.appendChild(b);
+  });
+  document.body.appendChild(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(x - r.width / 2, window.innerWidth - r.width - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(y - r.height - 12, window.innerHeight - r.height - 8))}px`;
+  // Wait for the touch that ended the drag to finish before listening for outside taps.
+  window.setTimeout(() => {
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', esc, true);
+  }, 0);
+  (menu.firstElementChild as HTMLElement | null)?.focus();
+}
+
 /** Drop targets known to the touch-drag fallback, keyed by their DOM element. */
 const touchTargets = new Map<Element, { get: () => TargetOpts; setState: (v: Validity) => void }>();
 
@@ -183,7 +223,10 @@ export function startTouchDrag(item: FileItem, panel: PanelId, getItems: (ids: s
     current?.t.setState(null);
     current = null;
     if (commit && target && computeValidity(target.t.get(), false) === 'valid') {
-      void fileActions.transferItems(ids, target.t.get().folderId as string | null, 'move');
+      const dest = target.t.get().folderId as string | null;
+      // Touch has no Ctrl key: ask whether to move or copy (move only without copy permission).
+      if (canWrite('files.copy')) chooseDropMode(x, lastY, (mode) => void fileActions.transferItems(ids, dest, mode));
+      else void fileActions.transferItems(ids, dest, 'move');
     }
     useUi.getState().set({ dragging: null });
   };

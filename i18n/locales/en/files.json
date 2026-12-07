@@ -77,7 +77,11 @@
     "compressMany": {
       "one": "Compress {{count}} item…",
       "other": "Compress {{count}} items…"
-    }
+    },
+    "copyToDropZone": "Copy to Drop Zone folder",
+    "copyPath": "Copy path",
+    "copyPaths": "Copy paths",
+    "dropZoneClosed": "Open the Drop Zone first"
   },
   "preview": {
     "zoomOut": "Zoom out (-)",
@@ -163,7 +167,8 @@
     "ascending": "Ascending",
     "descending": "Descending",
     "collapse": "Hide actions",
-    "expand": "Show actions"
+    "expand": "Show actions",
+    "copyPath": "Copy folder path"
   },
   "filterKinds": {
     "folder": "Folders",
@@ -213,7 +218,8 @@
     "info": "Info",
     "delete": "Delete",
     "deletePermanently": "Delete permanently",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "copyToDropZone": "Copy to Drop Zone"
   },
   "drag": {
     "andMore": "{{name}} and {{count}} more"
@@ -289,5 +295,10 @@
     "modified": "Modified",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all"
+  },
+  "drop": {
+    "title": "Drop here",
+    "move": "Move here",
+    "copy": "Copy here"
   }
 }

@@ -15,6 +15,7 @@ import { PathBar } from '../components/layout/PathBar';
 import { Button, EmptyState, IconButton } from '../components/common/ui';
 import { useT } from '../i18n';
 import { isTreeLocked, protectedHint } from '../utils/permissions';
+import { cn } from '../utils/format';
 
 function useDebounced<T>(v: T, ms = 200) {
   const [d, setD] = useState(v);
@@ -35,6 +36,7 @@ export default function FilesPage() {
   useCan(); // re-render when permissions change
   // The URL (#/files?folder=<id>) is the source of truth for the main browser's folder.
   const [params] = useSearchParams();
+  const [pathEditing, setPathEditing] = useState(false);
   const location = useLocation();
   const navType = useNavigationType();
   const folderId = params.get('folder') || null;
@@ -117,6 +119,7 @@ export default function FilesPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 border-b border-line px-2 py-1.5 md:px-3">
+        <div className={cn('flex items-center gap-1', pathEditing && 'max-sm:hidden')}>
         <NavButtons
           canBack={mainEntries[mainIdx - 1] !== undefined}
           canForward={mainEntries[mainIdx + 1] !== undefined}
@@ -126,14 +129,15 @@ export default function FilesPage() {
           onUp={goUp}
         />
         <div className="mx-1 h-4 w-px bg-line" />
-        <PathBar path={pathItems} folderId={folderId} onNavigate={(id) => navigate('main', id)} />
+        </div>
+        <PathBar path={pathItems} folderId={folderId} onNavigate={(id) => navigate('main', id)} onEditingChange={setPathEditing} />
         <IconButton
           size="sm"
           label={ui.toolbarCollapsed ? t('files.toolbar.expand') : t('files.toolbar.collapse')}
           aria-expanded={!ui.toolbarCollapsed}
           aria-controls="files-actions"
           onClick={() => ui.set({ toolbarCollapsed: !ui.toolbarCollapsed })}
-          className="relative"
+          className={cn('relative', pathEditing && 'max-sm:hidden')}
         >
           {ui.toolbarCollapsed ? <ChevronsUpDown className="size-4" /> : <ChevronsDownUp className="size-4" />}
           {/* A hidden search or filter still limits the list. */}
