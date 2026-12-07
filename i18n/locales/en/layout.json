@@ -35,7 +35,7 @@
     "enterPath": "Enter a path",
     "enterPathShortcut": "Enter a path (Ctrl+L)",
     "pathLabel": "Path",
-    "pathPlaceholder": "Type a folder or file path, for example /Documents/Reports",
+    "pathPlaceholder": "Type a path on the host, for example {{example}}",
     "goToPath": "Go to this path",
     "pathNotFound": "No folder or file exists at this path."
   },

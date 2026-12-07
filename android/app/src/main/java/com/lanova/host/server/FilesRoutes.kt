@@ -327,6 +327,21 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
         }
     }
 
+    authed(auth, "/files/paths", HttpMethod.Post) { c ->
+        if (!need(c, Perm.BROWSE)) return@authed
+        val b = body() ?: return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
+        val ids = b.ids("ids")
+        if (ids.isEmpty() || ids.size > 1000) return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
+        files {
+            val paths = svc.hostPaths(c.user, ids)
+            respondJson(HttpStatusCode.OK, JsonObject(mapOf("paths" to JsonArray(paths.map { JsonPrimitive(it) }))).toString())
+        }
+    }
+    authed(auth, "/files/resolve-path", HttpMethod.Post) { c ->
+        if (!need(c, Perm.BROWSE)) return@authed
+        val b = body() ?: return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
+        files { respondItem(svc.resolveHostPath(c.user, b.str("path") ?: "")) }
+    }
     authed(auth, "/files/{id}", HttpMethod.Get) { c ->
         if (!need(c, Perm.BROWSE)) return@authed
         files {

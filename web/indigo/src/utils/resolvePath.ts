@@ -36,13 +36,19 @@ async function walk(start: FileItem | null, segs: string[]): Promise<ResolvedPat
 }
 
 /**
- * Resolves a typed path ("Documents/Reports", "/Internal storage/DCIM", "C:\Users\me") to an
- * item by walking folder names from the top level, or else from the current folder. Ids stay
- * opaque: the path is only matched against listings. Returns null when nothing matches.
+ * Resolves a typed path: a real host path (asked from the host), else folder names walked from
+ * the top level ("Documents/Reports") or from the current folder. Ids stay opaque. Returns null
+ * when nothing matches.
  */
 export async function resolvePath(text: string, currentId: string | null): Promise<ResolvedPath | null> {
   const segs = split(text);
   if (!segs.length) return { folder: null };
+  // A real path on the host (C:\Users\me, /home/me, /storage/emulated/0/DCIM) first.
+  const host = await fileService.resolveHostPath(text).catch(() => null);
+  if (host) {
+    if (host.type === 'folder') return { folder: host };
+    return { folder: host.parentId ? await fileService.getFileById(host.parentId) : null, file: host };
+  }
   const absolute = await walk(null, segs);
   if (absolute || !currentId || /^[\\/]/.test(text.trim())) return absolute;
   return walk(await fileService.getFileById(currentId), segs);

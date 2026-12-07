@@ -101,6 +101,8 @@ func New(d Deps) *Handler {
 	priv("PUT /api/uploads/{id}", a.putUploadChunk)
 	priv("POST /api/uploads/{id}/complete", a.completeUpload)
 	priv("DELETE /api/uploads/{id}", a.cancelUpload)
+	priv("POST /api/files/paths", a.hostPaths)
+	priv("POST /api/files/resolve-path", a.resolveHostPath)
 	priv("GET /api/files/{id}", a.fileByID)
 	priv("PATCH /api/files/{id}", a.rename)
 	priv("GET /api/files/{id}/content", a.content)

@@ -81,6 +81,8 @@ export interface DropTargetOptions {
 }
 
 type Validity = 'valid' | 'invalid' | null;
+/** What a drop here would do: mouse drops move (copy with Ctrl/Alt), OS files upload, touch drops ask. */
+export type DropMode = 'move' | 'copy' | 'upload' | 'choose';
 type TargetOpts = Pick<DropTargetOptions, 'folderId' | 'chainIds' | 'readOnly'>;
 
 function computeValidity({ folderId, chainIds, readOnly }: TargetOpts, external: boolean): Validity {
@@ -136,7 +138,7 @@ function chooseDropMode(x: number, y: number, done: (mode: 'move' | 'copy') => v
 }
 
 /** Drop targets known to the touch-drag fallback, keyed by their DOM element. */
-const touchTargets = new Map<Element, { get: () => TargetOpts; setState: (v: Validity) => void }>();
+const touchTargets = new Map<Element, { get: () => TargetOpts; setState: (v: Validity) => void; setMode: (m: DropMode) => void }>();
 
 /** Innermost registered drop target under a screen point (mirrors `nested` stopPropagation). */
 function targetAt(x: number, y: number) {
@@ -187,6 +189,7 @@ export function startTouchDrag(item: FileItem, panel: PanelId, getItems: (ids: s
     }
     current?.t.setState(null);
     current = next;
+    current?.t.setMode(canWrite('files.copy') ? 'choose' : 'move');
     current?.t.setState(computeValidity(current.t.get(), false));
   };
   // Auto-scroll the nearest scroll container when the finger is near its top/bottom edge.
@@ -240,6 +243,7 @@ export function startTouchDrag(item: FileItem, panel: PanelId, getItems: (ids: s
 /** Drop target for a folder tile or a whole panel background. Handles internal moves and OS file uploads. */
 export function useDropTarget({ folderId, chainIds, readOnly, nested }: DropTargetOptions) {
   const [state, setState] = useState<Validity>(null);
+  const [mode, setMode] = useState<DropMode>('move');
   const depth = useRef(0);
 
   const validity = useCallback(
@@ -260,7 +264,7 @@ export function useDropTarget({ folderId, chainIds, readOnly, nested }: DropTarg
   const ref = useCallback((el: Element | null) => {
     if (elRef.current) touchTargets.delete(elRef.current);
     elRef.current = el;
-    if (el) touchTargets.set(el, { get: () => opts.current, setState });
+    if (el) touchTargets.set(el, { get: () => opts.current, setState, setMode });
   }, []);
 
   const onDragEnter = useCallback(
@@ -281,7 +285,10 @@ export function useDropTarget({ folderId, chainIds, readOnly, nested }: DropTarg
       if (nested) e.stopPropagation();
       if (v === 'valid') {
         e.preventDefault();
-        e.dataTransfer.dropEffect = e.ctrlKey || e.altKey ? 'copy' : [...e.dataTransfer.types].includes('Files') && ![...e.dataTransfer.types].includes(DRAG_MIME) ? 'copy' : 'move';
+        const types = [...e.dataTransfer.types];
+        const m: DropMode = types.includes('Files') && !types.includes(DRAG_MIME) ? 'upload' : (e.ctrlKey || e.altKey) && canWrite('files.copy') ? 'copy' : 'move';
+        setMode(m);
+        e.dataTransfer.dropEffect = m === 'move' ? 'move' : 'copy';
       } else {
         e.dataTransfer.dropEffect = 'none';
       }
@@ -311,7 +318,7 @@ export function useDropTarget({ folderId, chainIds, readOnly, nested }: DropTarg
       useUi.getState().set({ dragging: null });
       if (raw || dragging) {
         const ids: string[] = raw ? JSON.parse(raw) : dragging!.ids;
-        void fileActions.transferItems(ids, folderId, e.ctrlKey || e.altKey ? 'copy' : 'move');
+        void fileActions.transferItems(ids, folderId, (e.ctrlKey || e.altKey) && canWrite('files.copy') ? 'copy' : 'move');
       } else if (e.dataTransfer.files.length) {
         void fileActions.upload([...e.dataTransfer.files], folderId);
       }
@@ -319,5 +326,5 @@ export function useDropTarget({ folderId, chainIds, readOnly, nested }: DropTarg
     [folderId, validity, nested],
   );
 
-  return { dropState: state, dropHandlers: { ref, onDragEnter, onDragOver, onDragLeave, onDrop } };
+  return { dropState: state, dropMode: mode, dropHandlers: { ref, onDragEnter, onDragOver, onDragLeave, onDrop } };
 }

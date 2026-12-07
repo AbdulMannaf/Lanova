@@ -263,6 +263,35 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
 
     suspend fun get(user: User, id: String): FileItemJson = item(user, resolve(user, id), starSet(user))
 
+    // ── host paths (docs/API.md "Host paths") ──
+
+    /** Absolute path on the device: the volume's mount path (filesystem or external-storage tree) + rel. */
+    fun hostPath(loc: Location): String {
+        val base = storage.volumes().firstOrNull { it.id == loc.volumeId }?.mountPath?.trimEnd('/') ?: throw notFound("This storage is not available.")
+        return if (loc.rel.isEmpty()) base.ifEmpty { "/" } else "$base/${loc.rel}"
+    }
+
+    fun hostPaths(user: User, ids: List<String>): List<String> = ids.map { hostPath(resolve(user, it).loc) }
+
+    /**
+     * The item at a typed device path: the volume with the longest matching mount path, then the rest
+     * as a relative path. 404 when nothing exists there or it is outside the user's locations.
+     */
+    suspend fun resolveHostPath(user: User, raw: String): FileItemJson {
+        val text = raw.trim().trim('"', '\'').replace('\\', '/').trimEnd('/').ifEmpty { if (raw.trim().startsWith("/")) "/" else "" }
+        if (text.isEmpty()) throw badRequest("invalid_path", "Enter a full path on the device.")
+        val vol = storage.volumes().filter { it.available }
+            .map { it to it.mountPath.replace('\\', '/').trimEnd('/') }
+            .filter { (_, m) -> m.isNotEmpty() && (text == m || text.startsWith("$m/")) }
+            .maxByOrNull { it.second.length } ?: throw notFound("Nothing exists at this path.")
+        val rel = PathRules.normalize(text.removePrefix(vol.second).trimStart('/')) ?: throw notFound("Nothing exists at this path.")
+        val loc = Location(vol.first.id, rel)
+        if (PathRules.isForbidden(loc.rel) || !Scopes.allows(user.allAccess, user.scopePaths, loc)) throw notFound("Nothing exists at this path.")
+        val p = provider(loc)
+        val e = io { p.stat(loc.rel) } ?: throw notFound("Nothing exists at this path.")
+        return item(user, Resolved(p, loc, e), starSet(user))
+    }
+
     // ── changes ──
 
     suspend fun createFolder(user: User, parentId: String?, name: String): FileItemJson {

@@ -296,6 +296,12 @@ export class ApiFileService implements FileService {
   getFolderSummary(folderId: string) {
     return this.http.get<FolderSummary>(`/folders/${enc(folderId)}/summary`);
   }
+  async getHostPaths(ids: string[]) {
+    return (await this.http.post<{ paths: string[] }>('/files/paths', { ids })).paths;
+  }
+  resolveHostPath(path: string) {
+    return this.http.post<FileItem>('/files/resolve-path', { path });
+  }
   getArchiveContents(fileId: string) {
     return this.http.get<ArchiveListing>(`/files/${enc(fileId)}/archive`);
   }

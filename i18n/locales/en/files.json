@@ -6,9 +6,20 @@
     "emptyHint": "Drop files here, or use Upload and New folder.",
     "loadingMore": "Loading more… ({{shown}} of {{total}})",
     "refreshing": "Refreshing",
-    "dropHere": "Drop to move here",
+    "dropHere": {
+      "move": "Drop to move here",
+      "copy": "Drop to copy here",
+      "upload": "Drop to upload here",
+      "choose": "Drop here"
+    },
     "readOnly": "This location is read-only",
-    "cantDrop": "Can't drop here"
+    "cantDrop": "Can't drop here",
+    "dropInto": {
+      "move": "Move into \"{{name}}\"",
+      "copy": "Copy into \"{{name}}\"",
+      "upload": "Upload to \"{{name}}\"",
+      "choose": "Drop into \"{{name}}\""
+    }
   },
   "item": {
     "select": "Select",

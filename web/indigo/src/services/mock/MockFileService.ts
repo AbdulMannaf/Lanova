@@ -18,6 +18,9 @@ function requireFolder(id: string | null): FileItem | null {
   return f;
 }
 
+const SEP = '\\';
+const MOCK_HOME = ['C:', 'Users', 'demo'].join(SEP);
+
 function requireItem(id: string): FileItem {
   const it = db.get(id);
   if (!it) throw new ServiceError('NOT_FOUND', tr('service.notFound.item'));
@@ -460,6 +463,33 @@ export class MockFileService implements FileService {
     db.log('download', items.length === 1 ? items[0] : { id: items[0].id, name: `${items.length} items`, type: 'file' }, 'Simulated download');
     db.persist();
     emitChange('activity');
+  }
+
+  /** Demo host is Windows: top-level locations live in C:\Users\demo. */
+  async getHostPaths(ids: string[]) {
+    await delay(60);
+    return ids.map((id) => {
+      const it = requireItem(id);
+      const chain = it.parentId ? db.ancestors(it.parentId) : [];
+      return [MOCK_HOME, ...chain.map((c) => c.name), it.name].join(SEP);
+    });
+  }
+
+  async resolveHostPath(path: string) {
+    await delay(80);
+    const text = path.trim().replace(/^["']|["']$/g, '').split('/').join(SEP).replace(/[\\]+$/, '');
+    const missing = () => new ServiceError('NOT_FOUND', tr('service.notFound.item'));
+    if (!text.toLowerCase().startsWith(MOCK_HOME.toLowerCase() + SEP)) throw missing();
+    let parent: string | null = null;
+    let hit: FileItem | undefined;
+    for (const seg of text.slice(MOCK_HOME.length + 1).split(SEP).filter(Boolean)) {
+      if (hit && hit.type !== 'folder') throw missing();
+      hit = db.children(parent).find((c) => !db.isHidden(c) && c.name.toLowerCase() === seg.toLowerCase());
+      if (!hit) throw missing();
+      parent = hit.id;
+    }
+    if (!hit) throw missing();
+    return db.view(hit, true);
   }
 
   async getFolderSummary(id: string): Promise<FolderSummary> {

@@ -8,6 +8,7 @@ import { fileActions } from '../../hooks/fileActions';
 import { resolvePath } from '../../utils/resolvePath';
 import { cn } from '../../utils/format';
 import { useT } from '../../i18n';
+import { useServerInfo } from '../../hooks/useAppData';
 
 interface Props {
   path: FileItem[];
@@ -29,11 +30,27 @@ export function PathBar({ path, folderId, onNavigate, onEditingChange }: Props) 
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  const os = useServerInfo().data?.platform;
+  const example = os === 'windows' ? 'C:\\Users\\Public\\Documents' : os === 'android' ? '/storage/emulated/0/Download' : '/home/user/Documents';
+
+  /** Opens the input with the current folder's real path on the host (empty at the top level). */
   const start = () => {
-    setText('/' + path.map((p) => p.name).join('/'));
+    setText('');
     setError(null);
     setEditing(true);
+    if (!folderId) return;
+    const asked = folderId;
+    fileService
+      .getHostPaths([asked])
+      .then(([p]) => {
+        if (latest.current !== asked) return;
+        setText((cur) => (cur === '' ? p : cur));
+        requestAnimationFrame(() => input.current?.select());
+      })
+      .catch(() => {});
   };
+  const latest = useRef(folderId);
+  latest.current = folderId;
   const stop = () => {
     setEditing(false);
     setError(null);
@@ -113,7 +130,7 @@ export function PathBar({ path, folderId, onNavigate, onEditingChange }: Props) 
         aria-label={t('layout.breadcrumbs.pathLabel')}
         aria-invalid={!!error}
         aria-describedby={error ? 'path-bar-error' : undefined}
-        placeholder={t('layout.breadcrumbs.pathPlaceholder')}
+        placeholder={t('layout.breadcrumbs.pathPlaceholder', { example })}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"

@@ -96,6 +96,10 @@ export interface FileService {
   getPreview(id: string): Promise<FilePreviewData>;
   /** Counts files, folders and total size inside a folder (slow on big trees; only on request). */
   getFolderSummary(id: string): Promise<FolderSummary>;
+  /** Absolute paths on the host, in its own format (C:\… on Windows, /… elsewhere), in the order of `ids`. */
+  getHostPaths(ids: string[]): Promise<string[]>;
+  /** The item at a typed host path; ServiceError NOT_FOUND when nothing the user can open exists there. */
+  resolveHostPath(path: string): Promise<FileItem>;
   /** Lists an archive's files and folders without extracting it (ZIP, TAR, TAR.GZ, GZ). */
   getArchiveContents(id: string): Promise<ArchiveListing>;
   /** Type detected from the content, never from the extension. */

@@ -182,7 +182,7 @@ export default function FilesPage() {
         onUpload={() => fileInput.current?.click()}
         onUploadFolder={() => folderInput.current?.click()}
         onRefresh={contents.refetch}
-        dropLabel={t('pages.files.dropInto', { name: title })}
+        dropName={title}
         emptyState={
           searching ? (
             <EmptyState icon={<SearchX className="size-5" />} title={t('pages.files.noResults', { query })} description={ui.globalSearch ? t('pages.files.tryDifferent') : t('pages.files.trySearchAll')} action={!ui.globalSearch && <Button onClick={() => ui.set({ globalSearch: true })}>{t('pages.files.searchAll')}</Button>} />

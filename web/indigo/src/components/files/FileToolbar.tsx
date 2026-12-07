@@ -90,6 +90,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
   const { t } = useT();
   const ui = useUi();
   const [searchFocused, setSearchFocused] = useState(false);
+  const searchInput = useRef<HTMLInputElement | null>(null);
   const write = canWrite() && !readOnly;
   const filterCount = ui.kindFilter.length + (ui.dateFilter !== 'any' ? 1 : 0);
 
@@ -116,7 +117,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
     { key: 'all', label: t('files.toolbar.selectAll'), icon: <SquareCheck />, shortcut: 'Ctrl+A', onSelect: onSelectAll },
     { key: 'paste', label: ui.clipboard ? t('files.toolbar.pasteMany', { count: ui.clipboard.ids.length }) : t('files.toolbar.paste'), icon: <ClipboardPaste />, shortcut: 'Ctrl+V', disabled: !ui.clipboard || !write || !canWrite(ui.clipboard.mode === 'cut' ? 'files.move' : 'files.copy'), title: lockHint, onSelect: () => fileActions.paste(folderId) },
     { key: 'dz', label: t('files.toolbar.openInDropZone'), icon: <PanelRight />, onSelect: () => fileActions.openInDropZone(folderId) },
-    { key: 'copyPath', label: t('files.toolbar.copyPath'), icon: <Link2 />, onSelect: () => fileActions.copyPath([folder ?? null]) },
+    { key: 'copyPath', label: t('files.toolbar.copyPath'), icon: <Link2 />, disabled: !folderId, onSelect: () => fileActions.copyFolderPath(folderId) },
     { key: 'dl', label: t('files.toolbar.downloadFolder'), icon: <Download />, hidden: !folder, onSelect: () => folder && fileActions.download([folder]) },
     { key: 'dlall', label: t('files.toolbar.downloadAll'), icon: <Download />, disabled: !allItems.length, onSelect: () => fileActions.download(allItems) },
     { key: 'sep', separator: true },
@@ -173,15 +174,23 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex min-w-[180px] flex-1 items-center">
+        <div
+          className="relative flex min-w-[180px] flex-1 items-center"
+          // The scope and clear buttons belong to the search box: it stays expanded while they are used.
+          onFocus={() => setSearchFocused(true)}
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setSearchFocused(false)}
+          onMouseDown={(e) => e.target !== searchInput.current && (e.target as HTMLElement).closest('button') && e.preventDefault()}
+        >
           <Search aria-hidden className="pointer-events-none absolute left-2.5 z-[1] size-3.5 text-faint" />
           <input
-            ref={searchRef}
+            ref={(el) => {
+              searchInput.current = el;
+              if (typeof searchRef === 'function') searchRef(el);
+              else if (searchRef) searchRef.current = el;
+            }}
             value={ui.search}
             onChange={(e) => ui.set({ search: e.target.value })}
             onKeyDown={(e) => e.key === 'Escape' && (ui.set({ search: '' }), (e.target as HTMLInputElement).blur())}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
             placeholder={ui.globalSearch ? t('files.toolbar.searchAll') : t('files.toolbar.searchIn', { folder: title })}
             aria-label={t('files.toolbar.searchAria')}
             className="h-8 w-full rounded-md border border-line bg-surface pr-[118px] pl-8 text-[13px] outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft"

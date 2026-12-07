@@ -46,8 +46,8 @@ export interface FileBrowserProps {
   onUploadFolder?: () => void;
   onRefresh?: () => void;
   className?: string;
-  /** Text shown in the drop overlay. */
-  dropLabel?: string;
+  /** Folder name for the drop overlay ("Move into …", "Copy into …"). */
+  dropName?: string;
 }
 
 /**
@@ -70,6 +70,7 @@ export function FileBrowser(props: FileBrowserProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const lastPointer = useRef<string>('mouse');
+  const collapseTimer = useRef<number | undefined>(undefined);
 
   const selected = useMemo(() => new Set(nav.selectedIds), [nav.selectedIds]);
   const cutIds = useMemo(() => new Set(clipboard?.mode === 'cut' ? clipboard.ids : []), [clipboard]);
@@ -98,7 +99,12 @@ export function FileBrowser(props: FileBrowserProps) {
 
 
   const openMenuFor = useCallback(
-    (item: FileItem, x: number, y: number) => {
+    (item: FileItem, x: number, y: number, only = false) => {
+      // The item's own ⋯ button (only = true) acts on that item and leaves the selection alone.
+      if (only) {
+        setMenu({ x, y, items: buildItemMenu({ item, selection: [item], panel, siblings: itemsRef.current, readOnly }) });
+        return;
+      }
       const st = useBrowser.getState()[panel];
       let sel = st.selectedIds;
       if (!sel.includes(item.id)) {
@@ -135,6 +141,11 @@ export function FileBrowser(props: FileBrowserProps) {
             setSelection(panel, has ? st.selectedIds.filter((i) => i !== item.id) : [...st.selectedIds, item.id], item.id);
           } else if (touch) {
             fileActions.openItem(item, panel, itemsRef.current);
+          } else if (st.selectedIds.length > 1 && st.selectedIds.includes(item.id)) {
+            // Inside a multi-selection a click narrows it only if no double-click follows, so
+            // double-clicking a selected file previews it and keeps the selection.
+            window.clearTimeout(collapseTimer.current);
+            collapseTimer.current = window.setTimeout(() => setSelection(panel, [item.id], item.id), 280);
           } else setSelection(panel, [item.id], item.id);
           setFocused(panel, item.id);
           break;
@@ -145,6 +156,7 @@ export function FileBrowser(props: FileBrowserProps) {
           break;
         }
         case 'dblclick':
+          window.clearTimeout(collapseTimer.current);
           if (lastPointer.current !== 'touch') fileActions.openItem(item, panel, itemsRef.current);
           break;
         case 'context':
@@ -159,7 +171,7 @@ export function FileBrowser(props: FileBrowserProps) {
           break;
         case 'menu': {
           const r = (me.currentTarget as HTMLElement).getBoundingClientRect();
-          openMenuFor(item, r.left, r.bottom + 4);
+          openMenuFor(item, r.left, r.bottom + 4, true);
           break;
         }
       }
@@ -264,7 +276,9 @@ export function FileBrowser(props: FileBrowserProps) {
     if (key === 'F2' && sel.length === 1) return handled(), fileActions.rename(sel[0]);
     if (key === 'Enter' && e.altKey && sel.length === 1) return handled(), fileActions.info(sel[0]);
     if (key === 'Enter' && sel.length === 1) return handled(), fileActions.openItem(sel[0], panel, list);
-    if (key === ' ' && sel.length === 1 && isPreviewable(sel[0])) return handled(), fileActions.preview(sel[0], list);
+    // Space previews the focused item; a multi-selection stays as it is.
+    const focusedItem = list.find((i) => i.id === st.focusedId) ?? (sel.length === 1 ? sel[0] : undefined);
+    if (key === ' ' && focusedItem && isPreviewable(focusedItem)) return handled(), fileActions.preview(focusedItem, list);
     if (key === '?' && !mod) return handled(), dialogs.shortcuts();
   };
 
@@ -272,7 +286,7 @@ export function FileBrowser(props: FileBrowserProps) {
   const marquee = useMarqueeSelection(rootRef, panel);
 
   // ---------- Background drop ----------
-  const { dropState, dropHandlers } = useDropTarget({ folderId: folderId === undefined ? undefined : folderId, chainIds, readOnly });
+  const { dropState, dropMode, dropHandlers } = useDropTarget({ folderId: folderId === undefined ? undefined : folderId, chainIds, readOnly });
   const { ref: dropRef, ...dropEvents } = dropHandlers;
   const setRootRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -333,7 +347,7 @@ export function FileBrowser(props: FileBrowserProps) {
           )}
         >
           <Upload className="size-3.5" />
-          {dropState === 'valid' ? props.dropLabel ?? t('files.browser.dropHere') : readOnly ? t('files.browser.readOnly') : t('files.browser.cantDrop')}
+          {dropState === 'valid' ? (props.dropName ? t(`files.browser.dropInto.${dropMode}`, { name: props.dropName }) : t(`files.browser.dropHere.${dropMode}`)) : readOnly ? t('files.browser.readOnly') : t('files.browser.cantDrop')}
         </div>
       )}
       {dropState && <div className={cn('pointer-events-none absolute inset-1 rounded-lg border-2 border-dashed', dropState === 'valid' ? 'border-accent/70 bg-accent-soft/40' : 'border-danger/50')} />}

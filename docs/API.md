@@ -97,6 +97,17 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 
 `resolution` is `'replace' | 'keepBoth'`.
 
+## Host paths (desktop and Android hosts)
+
+Real paths on the host, in its own format, for "Copy path" and typed paths. Ids stay opaque: clients never build or parse paths to get an id.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/files/paths` | `{ ids: string[] }` (1 to 1000) → `{ paths: string[] }` in the same order. `files.browse`. Windows: `C:\Users\me\Report.pdf`; Linux: `/home/me/Report.pdf`; Android: the volume's mount path plus the relative path (`/storage/emulated/0/DCIM/a.jpg`; SAF volumes outside shared storage use their document tree, `authority/docId/…`). An id outside the user's locations fails like any other request (403 `outside_scope`); `root` and trash ids are 400. |
+| POST | `/files/resolve-path` | `{ path }` → `FileItem` at that path. `files.browse`. Surrounding spaces and quotes and a trailing separator are ignored; Windows also accepts `/` and `C:` for the drive root. 400 `invalid_path` for an empty or relative path (desktop); 404 `not_found` when nothing exists there **or** it is outside the user's locations, so the answer never reveals what exists elsewhere. |
+
+The web UI shows the host path in the path box and tries it before the older name-based form (`/Documents/Reports`, relative names), which keeps working.
+
 ## Chunked uploads (desktop and Android hosts)
 
 Large files are uploaded in chunks, so no request holds a whole file and the host checks space before any byte is sent. All routes need `files.upload`; a session belongs to the user who created it.

@@ -265,7 +265,6 @@
   },
   "files": {
     "home": "Home",
-    "dropInto": "Drop to move into \"{{name}}\"",
     "noResults": "No results for \"{{query}}\"",
     "tryDifferent": "Try a different name.",
     "trySearchAll": "Try searching all files instead.",

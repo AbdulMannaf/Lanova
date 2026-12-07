@@ -47,7 +47,7 @@ export function DropZoneBrowser({ mobile }: { mobile: boolean }) {
             readOnly={readOnly}
             lockHint={lockHint}
             onRefresh={contents.refetch}
-            dropLabel={t('dropzone.moveInto', { name: folder?.name ?? t('dropzone.home') })}
+            dropName={folder?.name ?? t('dropzone.home')}
             emptyState={
               <EmptyState
                 icon={<FolderOpen className="size-5" />}

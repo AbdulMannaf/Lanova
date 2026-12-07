@@ -1,7 +1,6 @@
 {
   "title": "Drop Zone",
   "home": "Home",
-  "moveInto": "Move into \"{{name}}\"",
   "emptyTitle": "Empty folder",
   "emptyReadOnly": "This location is read-only.",
   "emptyHint": "Drag files here from the main browser to move them into this folder.",

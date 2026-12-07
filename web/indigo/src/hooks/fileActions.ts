@@ -368,26 +368,19 @@ export const fileActions = {
     return fileActions.moveToDropZone(items, 'copy');
   },
 
-  /** Copies the path of a folder known only by id (null = top level). */
-  async copyFolderPath(folderId: string | null) {
-    const chain = folderId ? await fileService.getFolderPath(folderId).catch(() => null) : [];
-    if (!chain) return toast.error(t('actions.copyPath.failed'));
-    await fileActions.copyPath([chain.length ? chain[chain.length - 1] : null]);
+  /** Copies a folder's path on the host (the top level has none). */
+  copyFolderPath(folderId: string | null) {
+    if (folderId) return fileActions.copyPath([folderId]);
   },
 
   /**
-   * Copies "/Folder/Sub/name" for each item (one per line), the same form the path box accepts.
-   * `null` copies the top level ("/").
+   * Copies each item's real path on the host, in the host's own format (`C:\Users\…` on Windows,
+   * `/home/…` on Linux, `/storage/emulated/0/…` on Android), one per line.
    */
-  async copyPath(items: (FileItem | null)[]) {
+  async copyPath(items: (FileItem | string)[]) {
+    if (!items.length) return;
     try {
-      const paths = await Promise.all(
-        items.map(async (item) => {
-          if (!item) return '/';
-          const chain = item.parentId ? await fileService.getFolderPath(item.parentId) : [];
-          return '/' + [...chain.map((c) => c.name), item.name].join('/');
-        }),
-      );
+      const paths = await fileService.getHostPaths(items.map((i) => (typeof i === 'string' ? i : i.id)));
       if (await copyText(paths.join('\n'))) toast.success(t('actions.copyPath.done', { count: paths.length }), paths.length === 1 ? paths[0] : undefined);
       else toast.error(t('actions.copyPath.failed'));
     } catch (e) {

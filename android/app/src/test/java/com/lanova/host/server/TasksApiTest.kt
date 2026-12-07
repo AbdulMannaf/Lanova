@@ -533,6 +533,20 @@ class TasksApiTest {
         assertEquals(HttpStatusCode.BadRequest, s.c.get("/api/folders/root/summary").status)
     }
 
+    @Test fun hostPaths() = run { login ->
+        val s = login("root", "root")
+        val res = s.post("/api/files/paths", """{"ids":["${id("Docs/a.txt")}"]}""")
+        assertEquals(HttpStatusCode.OK, res.status)
+        val base = root.path.replace('\\', '/').trimEnd('/')
+        val got = (json(res.bodyAsText())["paths"] as kotlinx.serialization.json.JsonArray)[0].jsonPrimitive.content
+        assertEquals("$base/Docs/a.txt", got.replace('\\', '/'))
+        val ok = s.post("/api/files/resolve-path", """{"path":"$base/Docs/"}""")
+        assertEquals(HttpStatusCode.OK, ok.status)
+        assertEquals(id("Docs"), json(ok.bodyAsText()).s("id"))
+        assertEquals(HttpStatusCode.NotFound, s.post("/api/files/resolve-path", """{"path":"$base/Docs/missing"}""").status)
+        assertEquals(HttpStatusCode.NotFound, s.post("/api/files/resolve-path", """{"path":"/elsewhere"}""").status)
+    }
+
     @Test fun cleanNames() {
         assertEquals("a/b", Archives.cleanName("./a//b/"))
         assertEquals(null, Archives.cleanName("./"))
