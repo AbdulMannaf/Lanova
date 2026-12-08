@@ -37,7 +37,7 @@ Still to come:
 
 Two builds are produced per OS:
 
-- **GUI build** (`lanova`, `lanova.exe`): window and CLI. On Linux it needs WebKitGTK 4.1. On Windows it needs WebView2, which is preinstalled on Windows 10/11.
+- **GUI build** (`lanova`, `lanova.exe`): window and CLI. On Linux it needs WebKitGTK 4.1 (`lanova-focal`, built with `--webkit 4.0`, uses WebKitGTK 4.0 for Ubuntu 20.04). On Windows it needs WebView2, which is preinstalled on Windows 10/11.
 - **Headless build** (`lanova-headless`): server and CLI only, with no GUI dependencies. Use it on servers and for scripting.
 
 On Windows the GUI build is a GUI-subsystem program: its CLI output appears in the terminal, but the
@@ -134,7 +134,14 @@ powershell -ExecutionPolicy Bypass -File desktop\scripts\build.ps1            # 
 ```bash
 desktop/scripts/build.sh                 # Linux (GUI + headless)
 desktop/scripts/build.sh --headless-only # Linux without WebKitGTK
+desktop/scripts/build.sh --webkit 4.0 --skip-tests   # lanova-focal, run on Ubuntu 20.04
 ```
+
+**Older distributions (Ubuntu 20.04, Debian 11).** These have no WebKitGTK 4.1 and an older glibc than the
+regular `lanova` build needs. Run `build.sh --webkit 4.0` *on* Ubuntu 20.04 (a WSL `Ubuntu-20.04` distro or
+an `ubuntu:20.04` container) with `libwebkit2gtk-4.0-dev` installed instead of `libwebkit2gtk-4.1-dev`.
+It produces `lanova-focal`, which also runs on newer distributions that still ship WebKitGTK 4.0.
+The headless builds are static and already run on 20.04.
 
 The scripts:
 

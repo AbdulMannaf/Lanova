@@ -6,28 +6,40 @@
 #   3. go test ./...
 #   4. GUI build      (wails build, CGO + WebKitGTK 4.1)  -> lanova
 #   5. Headless build (CGO_ENABLED=0, static, no GUI)     -> lanova-headless
+#   --webkit 4.0 links the GUI to WebKitGTK 4.0 instead and names it lanova-focal, for Ubuntu 20.04,
+#   Debian 11 and other distros without WebKitGTK 4.1. Build it on the oldest target distro so the
+#   glibc it needs is available there.
 #   Output: dist/linux/<version>/ plus SHA256SUMS.txt. .deb/AppImage packaging comes in a later stage.
 #
 # Requirements: Go 1.23+, Node.js 20+, Wails CLI v2, and for the GUI build:
 #   sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
 #
+#   (with --webkit 4.0: libwebkit2gtk-4.0-dev instead of libwebkit2gtk-4.1-dev)
+#
 # Usage: desktop/scripts/build.sh [--version X.Y.Z] [--skip-tests] [--skip-frontend] [--headless-only]
+#                                 [--webkit 4.0|4.1]
 set -euo pipefail
 
 DESKTOP="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(dirname "$DESKTOP")"
 VERSION="$(tr -d '[:space:]' < "$DESKTOP/VERSION")"
-SKIP_TESTS=0 SKIP_FRONTEND=0 HEADLESS_ONLY=0
+SKIP_TESTS=0 SKIP_FRONTEND=0 HEADLESS_ONLY=0 WEBKIT=4.1
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="$2"; shift ;;
     --skip-tests) SKIP_TESTS=1 ;;
     --skip-frontend) SKIP_FRONTEND=1 ;;
     --headless-only) HEADLESS_ONLY=1 ;;
+    --webkit) WEBKIT="$2"; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
 done
+case "$WEBKIT" in
+  4.1) WEBKIT_TAGS="-tags webkit2_41" GUI_NAME=lanova ;;
+  4.0) WEBKIT_TAGS="" GUI_NAME=lanova-focal ;;
+  *) echo "--webkit must be 4.0 or 4.1" >&2; exit 2 ;;
+esac
 OUT="$ROOT/dist/linux/$VERSION"
 export PATH="$PATH:$HOME/go/bin:/usr/local/go/bin"
 
@@ -35,7 +47,7 @@ step() { printf '\n\033[36m==> %s\033[0m\n' "$*"; }
 for t in go npm; do command -v "$t" >/dev/null || { echo "$t not found; see desktop/README.md" >&2; exit 1; }; done
 if [ "$HEADLESS_ONLY" = 0 ]; then
   command -v wails >/dev/null || { echo "wails not found (go install github.com/wailsapp/wails/v2/cmd/wails@latest)" >&2; exit 1; }
-  pkg-config --exists webkit2gtk-4.1 || { echo "WebKitGTK 4.1 headers missing (libwebkit2gtk-4.1-dev); use --headless-only to skip the GUI" >&2; exit 1; }
+  pkg-config --exists "webkit2gtk-$WEBKIT" || { echo "WebKitGTK $WEBKIT headers missing (libwebkit2gtk-$WEBKIT-dev); use --headless-only to skip the GUI" >&2; exit 1; }
 fi
 
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -78,9 +90,10 @@ mkdir -p "$OUT"
 if [ "$SKIP_TESTS" = 0 ]; then step "Running tests"; CGO_ENABLED=0 go test -tags headless ./...; fi
 
 if [ "$HEADLESS_ONLY" = 0 ]; then
-  step "Building GUI binary (WebKitGTK 4.1)"
-  wails build -s -m -skipbindings -trimpath -tags webkit2_41 -ldflags "$LDFLAGS"
-  cp packaging/bin/lanova "$OUT/lanova"
+  step "Building GUI binary (WebKitGTK $WEBKIT)"
+  # shellcheck disable=SC2086
+  wails build -s -m -skipbindings -trimpath $WEBKIT_TAGS -ldflags "$LDFLAGS"
+  cp packaging/bin/lanova "$OUT/$GUI_NAME"
 fi
 
 step "Building headless binary (static)"
