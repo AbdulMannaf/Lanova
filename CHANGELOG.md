@@ -6,6 +6,12 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Name conflicts when pasting, copying, moving or extracting open a dialog with an editable suggested name (or Replace) instead of failing; copying into the same folder suggests "Name (2)". API: `rename` resolution with `names`, self-conflicts, extract `name` (both hosts).
+- Duplicate and Get info for multiple selections; Get info totals with Calculate for folders, and copy buttons for name and path.
+- Current folder More actions: Get info, Copy to, Move to, Copy folder name, Add to Starred and more.
+- Show in the host's file manager for browsers running on the host (`POST /files/:id/reveal`, `client.canReveal`; desktop only).
+- Trash shows where items are stored (`GET /trash/locations`) and supports multi-select (Ctrl+A, Shift, touch).
+- Path info buttons in Duplicates and Trash show the full location on hover or tap; Duplicates can select all copies by folder.
 - **[desktop]** Real thumbnails: `GET /files/:id/thumbnail?size=` returns a small JPEG (cached on disk under the cache folder, capped at 512 MB) instead of the original file, so folders of large photos load quickly. JPEG (EXIF rotation applied), PNG, GIF, WebP, BMP and TIFF are scaled by the host; on Windows, videos, PDFs, Office documents and audio cover art use the installed Shell thumbnail handlers, and with `ffmpeg` on `PATH` (Windows and Linux) videos and cover art get a frame. Files without a preview return 404.
 - **[android]** Thumbnails for audio cover art and the first page of PDFs, and video frames on Android 9 and older. Large images the decoder cannot read are no longer sent whole as their own thumbnail (only images up to 256 KB).
 - **[frontend]** Grids show thumbnails for videos (with a play mark), audio covers, PDFs and documents wherever the host has one, and ask for small sizes (64 px in lists, 320 px in grids). A file the host has no thumbnail for is asked once per page load.
@@ -35,6 +41,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- The Recent page is titled "Recent Files".
 - **[frontend]** "This folder changed on the host" is shown only for changes made elsewhere (other devices or software on the host). Changes from this browser's own uploads, tasks and file actions, including the host's delayed echo of them, refresh the folder silently.
 - **[frontend]** The preview header on phones shows the file icon and full name on their own row, with the buttons below.
 - **[frontend]** Shared web resources (icons, manifest, `theme-init.js`, env files and build settings) moved from `web/indigo/` to `web/shared/`; every theme's build hashes all asset file names through `build.rollupOptions`.

@@ -182,3 +182,33 @@ func (t *Trash) Delete(ctx context.Context, e *Entry) error {
 	_, err := t.db.ExecContext(ctx, `DELETE FROM trash WHERE id = ?`, e.Row)
 	return err
 }
+
+// Locations lists the existing folders holding userID's trashed items (all
+// users when 0) whose original path passes keep, plus the app data trash
+// folder; deduplicated, in host format.
+func (t *Trash) Locations(ctx context.Context, userID int64, keep func(original string) bool) ([]string, error) {
+	list, err := t.List(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(dir string) {
+		dir = filepath.Clean(dir)
+		if seen[norm(dir)] {
+			return
+		}
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			return
+		}
+		seen[norm(dir)] = true
+		out = append(out, dir)
+	}
+	add(filepath.Join(t.dataDir, "trash"))
+	for _, e := range list {
+		if keep == nil || keep(e.OriginalPath) {
+			add(filepath.Dir(e.TrashPath))
+		}
+	}
+	return out, nil
+}

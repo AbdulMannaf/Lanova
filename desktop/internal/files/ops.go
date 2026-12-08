@@ -30,6 +30,8 @@ type Conflict struct {
 	ItemID     string `json:"itemId"`
 	Name       string `json:"name"`
 	ExistingID string `json:"existingId"`
+	// Self: a copy into the item's own folder (the item clashes with itself).
+	Self bool `json:"self,omitempty"`
 }
 
 // ConflictError lists name clashes in the destination.
@@ -118,8 +120,11 @@ func Validate(sb *fsx.Sandbox, sources []string, dest string, mode string) Valid
 			continue
 		}
 		target := filepath.Join(dest, name)
-		if _, err := os.Lstat(target); err == nil && !samePath(target, src) {
-			v.Conflicts = append(v.Conflicts, Conflict{ItemID: fsx.EncodeID(src), Name: name, ExistingID: fsx.EncodeID(target)})
+		if _, err := os.Lstat(target); err == nil {
+			self := samePath(target, src)
+			if !self || mode == "copy" {
+				v.Conflicts = append(v.Conflicts, Conflict{ItemID: fsx.EncodeID(src), Name: name, ExistingID: fsx.EncodeID(target), Self: self})
+			}
 		}
 	}
 	v.Noop = noop && len(v.Errors) == 0
@@ -134,11 +139,16 @@ func Validate(sb *fsx.Sandbox, sources []string, dest string, mode string) Valid
 type Pair struct{ From, To string }
 
 func Transfer(sb *fsx.Sandbox, sources []string, dest, mode, resolution string, onReplace func(path string) error) ([]Pair, error) {
-	return TransferP(sb, sources, dest, mode, resolution, onReplace, nil)
+	return TransferP(sb, sources, dest, mode, resolution, nil, onReplace, nil)
 }
 
 // TransferP is Transfer with progress reporting and cancellation (background tasks).
-func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string, onReplace func(path string) error, pr *Progress) ([]Pair, error) {
+// names (source path -> new name) is used with resolution "rename" only: those
+// items are placed under the chosen name; items without an entry keep theirs.
+func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string, names map[string]string, onReplace func(path string) error, pr *Progress) ([]Pair, error) {
+	if resolution != "rename" {
+		names = nil
+	}
 	if err := sb.Check(dest); err != nil {
 		return nil, err
 	}
@@ -156,22 +166,41 @@ func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string,
 	if len(v.Errors) > 0 {
 		return nil, opErr("invalid_move", "%s", strings.Join(v.Errors, " "))
 	}
-	if len(v.Conflicts) > 0 && resolution == "" {
+	if resolution == "rename" {
+		conflicts, err := renameConflicts(sb, sources, dest, mode, names, v.Conflicts)
+		if err != nil {
+			return nil, err
+		}
+		if len(conflicts) > 0 {
+			return nil, &ConflictError{Conflicts: conflicts}
+		}
+	} else if len(v.Conflicts) > 0 && resolution == "" {
 		return nil, &ConflictError{Conflicts: v.Conflicts}
+	}
+	if resolution == "replace" {
+		for _, c := range v.Conflicts {
+			if c.Self {
+				return nil, opErr("invalid_move", "An item cannot replace itself.")
+			}
+		}
 	}
 	var out []Pair
 	for _, src := range sources {
 		if err := pr.check(); err != nil {
 			return out, err
 		}
-		if mode == "move" && samePath(filepath.Dir(src), dest) {
+		name, renamed := names[src]
+		if !renamed {
+			name = filepath.Base(src)
+		}
+		if mode == "move" && samePath(filepath.Dir(src), dest) && (!renamed || name == filepath.Base(src)) {
 			continue
 		}
-		target := filepath.Join(dest, filepath.Base(src))
+		target := filepath.Join(dest, name)
 		if err := sb.Check(target); err != nil {
 			return out, err
 		}
-		if _, err := os.Lstat(target); err == nil && !samePath(target, src) {
+		if _, err := os.Lstat(target); err == nil && (!samePath(target, src) || mode == "copy") {
 			switch resolution {
 			case "replace":
 				if err := fsx.CheckModify(target); err != nil {
@@ -194,6 +223,49 @@ func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string,
 			return out, err
 		}
 		out = append(out, Pair{From: src, To: target})
+	}
+	return out, nil
+}
+
+// renameConflicts checks resolution "rename" before anything changes: chosen
+// names must be valid and free (also among each other); conflicting items
+// without a chosen name stay conflicts.
+func renameConflicts(sb *fsx.Sandbox, sources []string, dest, mode string, names map[string]string, base []Conflict) ([]Conflict, error) {
+	out := []Conflict{}
+	used := map[string]bool{}
+	for _, src := range sources {
+		if _, ok := names[src]; !ok {
+			used[norm(filepath.Join(dest, filepath.Base(src)))] = true
+		}
+	}
+	for _, c := range base {
+		p, err := fsx.DecodeID(c.ItemID)
+		if err != nil {
+			continue
+		}
+		if _, ok := names[p]; !ok {
+			out = append(out, c)
+		}
+	}
+	for _, src := range sources {
+		name, ok := names[src]
+		if !ok {
+			continue
+		}
+		if !fsx.ValidName(name) {
+			return nil, opErr("invalid_name", "%q is not a valid name", name)
+		}
+		target := filepath.Join(dest, name)
+		if err := sb.Check(target); err != nil {
+			return nil, err
+		}
+		_, statErr := os.Lstat(target)
+		// A move may change only the case of its own name.
+		taken := statErr == nil && !(mode == "move" && samePath(target, src))
+		if taken || used[norm(target)] {
+			out = append(out, Conflict{ItemID: fsx.EncodeID(src), Name: name, ExistingID: fsx.EncodeID(target)})
+		}
+		used[norm(target)] = true
 	}
 	return out, nil
 }

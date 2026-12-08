@@ -66,9 +66,10 @@ export interface FileService {
   moveFile(id: string, destinationId: string | null, resolution?: ConflictResolution): Promise<void>;
   validateMove(itemIds: string[], destinationFolderId: string | null, mode?: 'move' | 'copy'): Promise<MoveValidation>;
   /** Atomic: validates the whole selection first, throws ConflictError / ServiceError without partial changes. */
-  moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution): Promise<void>;
+  /** resolution 'rename': the clashing items in `names` (item id → name) get those names. */
+  moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution, names?: Record<string, string>): Promise<void>;
   copyFile(id: string, destinationId: string | null, resolution?: ConflictResolution): Promise<FileItem[]>;
-  copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution): Promise<FileItem[]>;
+  copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution, names?: Record<string, string>): Promise<FileItem[]>;
   duplicateFile(id: string): Promise<FileItem>;
   searchFiles(query: string, options?: SearchOptions): Promise<FileItem[]>;
   getRecentFiles(limit?: number): Promise<FileItem[]>;
@@ -80,6 +81,10 @@ export interface FileService {
   restoreFile(id: string): Promise<{ restoredToRoot: boolean }>;
   restoreItems(ids: string[]): Promise<{ restoredToRoot: number }>;
   emptyTrash(): Promise<number>;
+  /** Host paths of the folders where this user's trashed items are stored (may be empty). */
+  getTrashLocations(): Promise<string[]>;
+  /** Opens the item in the host's file manager; only when ServerInfo.client.canReveal. */
+  revealOnHost(id: string): Promise<void>;
   setStarred(ids: string[], starred: boolean): Promise<void>;
   /**
    * Uploads files. Real hosts receive them in chunks after checking space for the whole batch

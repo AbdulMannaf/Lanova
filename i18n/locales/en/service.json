@@ -32,7 +32,8 @@
     "moveIntoItself": "Cannot move \"{{name}}\" into itself.",
     "copyIntoItself": "Cannot copy \"{{name}}\" into itself.",
     "moveIntoSubfolder": "Cannot move \"{{name}}\" into one of its own subfolders.",
-    "copyIntoSubfolder": "Cannot copy \"{{name}}\" into one of its own subfolders."
+    "copyIntoSubfolder": "Cannot copy \"{{name}}\" into one of its own subfolders.",
+    "replaceSelf": "An item cannot replace itself."
   },
   "device": {
     "protected": "You cannot change the host or the device you are using.",

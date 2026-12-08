@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -335,10 +336,31 @@ func (a *API) deleteItems(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 }
 
 type transferBody struct {
-	ItemIDs             []string `json:"itemIds"`
-	DestinationFolderID *string  `json:"destinationFolderId"`
-	Resolution          string   `json:"resolution"`
-	Mode                string   `json:"mode"`
+	ItemIDs             []string          `json:"itemIds"`
+	DestinationFolderID *string           `json:"destinationFolderId"`
+	Resolution          string            `json:"resolution"`
+	Names               map[string]string `json:"names"`
+	Mode                string            `json:"mode"`
+}
+
+// transferNames maps resolution "rename" names (item id -> new name) to source
+// paths; other resolutions ignore names.
+func transferNames(c *reqCtx, resolution string, byID map[string]string) (map[string]string, error) {
+	if resolution != "rename" || len(byID) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(byID))
+	for id, name := range byID {
+		p, err := c.sb.Resolve(id)
+		if err != nil {
+			return nil, err
+		}
+		if !fsx.ValidName(name) {
+			return nil, &files.OpError{Code: "invalid_name", Message: fmt.Sprintf("%q is not a valid name", name)}
+		}
+		out[p] = name
+	}
+	return out, nil
 }
 
 func (a *API) parseTransfer(w http.ResponseWriter, r *http.Request, c *reqCtx) (srcs []string, dest string, body transferBody, ok bool) {
@@ -409,9 +431,14 @@ func (a *API) transfer(w http.ResponseWriter, r *http.Request, c *reqCtx, mode s
 		need(w, c, auth.PermTrash)
 		return
 	}
-	done, err := files.Transfer(c.sb, srcs, dest, mode, body.Resolution, func(p string) error {
+	names, err := transferNames(c, body.Resolution, body.Names)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	done, err := files.TransferP(c.sb, srcs, dest, mode, body.Resolution, names, func(p string) error {
 		return a.Trash.Move(r.Context(), c.user.ID, p) // replaced items stay recoverable
-	})
+	}, nil)
 	typ := activity.FileMove
 	if mode == "copy" {
 		typ = activity.FileCopy

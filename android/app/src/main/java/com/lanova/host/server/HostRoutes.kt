@@ -1,5 +1,6 @@
 package com.lanova.host.server
 
+import kotlinx.serialization.json.JsonObject
 import com.lanova.host.auth.AuthService
 import com.lanova.host.auth.Perm
 import com.lanova.host.data.HistoryDao
@@ -146,6 +147,15 @@ fun Route.hostRoutes(auth: AuthService, h: HostServices) {
         if (!need(c, Perm.BROWSE)) return@authed
         val items = h.trash.list(owner(c)).filter { inScope(c, Location(it.volumeId, it.originalRel)) }.map { trashItem(it, files, c.user) }
         respondJson(HttpStatusCode.OK, ApiJson.encodeToString(ListSerializer(TrashItemJson.serializer()), items))
+    }
+    // Host-format paths of the folders holding this user's trashed items (one ".lanova-trash" per volume).
+    authed(auth, "/trash/locations", HttpMethod.Get) { c ->
+        if (!need(c, Perm.BROWSE)) return@authed
+        val paths = h.trash.list(owner(c)).filter { inScope(c, Location(it.volumeId, it.originalRel)) }
+            .map { it.volumeId }.distinct()
+            .mapNotNull { v -> runCatching { files.hostPath(Location(v, PathRules.TRASH_DIR)) }.getOrNull() }
+            .distinct()
+        respondJson(HttpStatusCode.OK, JsonObject(mapOf("paths" to JsonArray(paths.map { JsonPrimitive(it) }))).toString())
     }
     authed(auth, "/trash/{id}/children", HttpMethod.Get) { c ->
         if (!need(c, Perm.BROWSE)) return@authed

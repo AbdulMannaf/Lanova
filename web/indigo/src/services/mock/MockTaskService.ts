@@ -4,7 +4,8 @@
  */
 import type { HostTask, TaskRequest } from '../../types';
 import type { FileService, TaskService } from '../types';
-import { ServiceError } from '../errors';
+import { ConflictError, ServiceError } from '../errors';
+import { checkRenames } from './MockFileService';
 import { db, delay } from './db';
 import { makeId } from '../../utils/files';
 import { t as tr } from '../../i18n';
@@ -15,6 +16,12 @@ export class MockTaskService implements TaskService {
 
   async startTask(req: TaskRequest): Promise<HostTask> {
     await delay(60);
+    // Like the hosts: name clashes are refused before the task starts (409 with the conflicts).
+    if (req.type === 'move' || req.type === 'copy') {
+      const v = await this.files.validateMove(req.itemIds, req.destinationFolderId, req.type);
+      if (v.conflicts.length && !req.resolution) throw new ConflictError(v.conflicts);
+      if (req.resolution === 'rename') checkRenames(v.conflicts, req.destinationFolderId, req.names ?? {});
+    }
     const ids: string[] = 'itemIds' in req ? req.itemIds : 'itemId' in req ? [req.itemId] : 'ids' in req ? req.ids : [];
     const items = ids.map((id) => db.items.get(id)).filter((i) => !!i);
     const bytes = items.reduce((n, i) => n + (i.size || 1_000_000), 0) || 1_000_000;
@@ -47,9 +54,9 @@ export class MockTaskService implements TaskService {
   private async perform(req: TaskRequest, task: HostTask) {
     switch (req.type) {
       case 'move':
-        return this.files.moveItems(req.itemIds, req.destinationFolderId, req.resolution);
+        return this.files.moveItems(req.itemIds, req.destinationFolderId, req.resolution, req.names);
       case 'copy':
-        task.resultIds = (await this.files.copyItems(req.itemIds, req.destinationFolderId, req.resolution)).map((i) => i.id);
+        task.resultIds = (await this.files.copyItems(req.itemIds, req.destinationFolderId, req.resolution, req.names)).map((i) => i.id);
         return;
       case 'trash':
         return this.files.deleteItems(req.ids);

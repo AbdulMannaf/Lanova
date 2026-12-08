@@ -92,7 +92,9 @@
     "copyToDropZone": "Copy to Drop Zone folder",
     "copyPath": "Copy path",
     "copyPaths": "Copy paths",
-    "dropZoneClosed": "Open the Drop Zone first"
+    "dropZoneClosed": "Open the Drop Zone first",
+    "duplicateMany": "Duplicate {{count}} items",
+    "showOnHost": "Show in file manager"
   },
   "preview": {
     "zoomOut": "Zoom out (-)",
@@ -182,7 +184,9 @@
     "descending": "Descending",
     "collapse": "Hide actions",
     "expand": "Show actions",
-    "copyPath": "Copy folder path"
+    "copyPath": "Copy folder path",
+    "copyFolderName": "Copy folder name",
+    "nameCopied": "Name copied"
   },
   "filterKinds": {
     "folder": "Folders",

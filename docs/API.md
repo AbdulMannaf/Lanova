@@ -50,7 +50,8 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 - A browser chooses its own theme with the cookie `lanova_theme=<id>` (`Path=/`, `SameSite=Strict`, not HttpOnly; the web interface's Settings page sets it). The server serves that theme for page loads when it is packaged, otherwise the default. Page responses carry `Vary: Cookie`. Removing the cookie follows the host default again.
 - Changing either takes effect on the next page load; the API itself is identical for every theme.
 
-**`ServerInfo.client`** tells the UI whether the browser runs on the host itself: `{ ip: string, isHost: boolean }`.
+**`ServerInfo.client`** tells the UI whether the browser runs on the host itself: `{ ip: string, isHost: boolean, canReveal?: boolean }`.
+- `canReveal` is `true` when `isHost` is true and the host can open its file manager (Windows; Linux with a desktop session). **`POST /files/:id/reveal`** (`files.browse`) shows the item in the host's file manager → 204; 403 `not_host` for other browsers, 400 `unsupported` (always on Android).
 - The server computes it from the TCP peer address of the request, never from headers the client could forge.
 - `isHost` is `true` when that address is:
   - a loopback address (`127.0.0.0/8`, `::1`), or
@@ -95,7 +96,9 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 | GET | `/search?q=&folderId=&global=&kinds=&date=&limit=` | → `FileItem[]` |
 | GET | `/files/recent?limit=` · `/files/starred` · `/files/shared` | → `FileItem[]` |
 
-`resolution` is `'replace' | 'keepBoth'`.
+`resolution` is `'replace' | 'keepBoth' | 'rename'`.
+- Copying an item into the folder it is already in is a conflict with itself: `{ itemId, name, existingId: itemId, self: true }`. `replace` cannot resolve it (400 "An item cannot replace itself.").
+- `rename` takes `names: { [itemId]: newName }` (move, copy, and the `move`/`copy` tasks): conflicting items are written under the new name. An invalid name → 400 `invalid_name`; a name that is also taken → 409 with `conflicts`.
 
 ## Host paths (desktop and Android hosts)
 
@@ -203,7 +206,7 @@ Long file operations run on the host as tasks, so the browser can keep working a
 | `trash` | `{ ids }` | items | `files.trash` |
 | `delete` | `{ ids }` | items | permanent; `files.deletePermanent`; accepts trash ids like `/files/delete` |
 | `emptyTrash` | `{}` | items | `files.deletePermanent` |
-| `extract` | `{ itemId, destinationFolderId? }` | bytes (uncompressed) | `files.extract`. Into a new folder named after the archive (made unique) in `destinationFolderId`, default the archive's folder. |
+| `extract` | `{ itemId, destinationFolderId?, name? }` | bytes (uncompressed) | `files.extract`. Into a new folder named after the archive (made unique) in `destinationFolderId`, default the archive's folder. With `name`, that exact folder name is used instead: taken → 409 at creation with `conflicts: [{ itemId: archiveId, name, existingId }]`, invalid → 400. |
 | `compress` | `{ itemIds, destinationFolderId?, name, format? }` | bytes (of the sources) | `files.archive`. `format` is `zip` (default), `tar` or `tgz`; any other value → 400. Writes an archive named `name` (the format's extension `.zip`, `.tar` or `.tar.gz` added when missing, made unique) in `destinationFolderId`, default the first item's folder. Folders are added recursively; links are skipped. |
 
 **`Task`** `{ id, type, status, name, processed, total, unit, startedAt, finishedAt, error, errorCode, resultIds }`
@@ -275,6 +278,7 @@ Items carry `protected: "item" | "tree"` when restricted (absent otherwise), so 
 |---|---|---|
 | GET | `/trash` | → `FileItem[]` |
 | DELETE | `/trash` | → number of items removed |
+| GET | `/trash/locations` | → `{ paths: string[] }`: host folders where the user's trashed items are stored (desktop: the app trash folder; Android: `<volume>/.lanova-trash`) |
 | POST | `/trash/:id/restore` | → `{ restoredToRoot: boolean }` |
 | POST | `/trash/restore` | `{ ids }` → `{ restoredToRoot: number }` |
 | GET | `/trash/:id/children` | → `FileItem[]`: the contents of a trashed folder (or of a folder inside one), for preview. `files.browse`, owner only (root: any), original location inside the user's locations. 400 for a file. |

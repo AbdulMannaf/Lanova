@@ -69,6 +69,24 @@ function deepCopy(src: FileItem, parentId: string | null, name: string): FileIte
   return out;
 }
 
+/** Chosen names for clashing items (resolution "rename"): every clash needs a valid, free name. */
+export function checkRenames(conflicts: MoveConflict[], destinationFolderId: string | null, names: Record<string, string>) {
+  const taken = new Set(db.children(destinationFolderId).map((c) => c.name.toLowerCase()));
+  const still: MoveConflict[] = [];
+  for (const c of conflicts) {
+    const n = names[c.itemId]?.trim();
+    if (!n) {
+      still.push(c);
+      continue;
+    }
+    const bad = validateName(n);
+    if (bad) throw new ServiceError('INVALID', bad);
+    if (taken.has(n.toLowerCase())) still.push({ ...c, name: n, self: undefined });
+    taken.add(n.toLowerCase());
+  }
+  if (still.length) throw new ConflictError(still);
+}
+
 export class MockFileService implements FileService {
   async getFiles(folderId: string | null) {
     await delay();
@@ -195,8 +213,8 @@ export class MockFileService implements FileService {
         seen.set(key, it.id);
       }
       if (mode === 'copy') {
-        // Copying into the same folder never prompts – it creates "(2)" copies.
-        for (let i = conflicts.length - 1; i >= 0; i--) if (db.get(conflicts[i].itemId)?.parentId === destinationFolderId) conflicts.splice(i, 1);
+        // Copying into the item's own folder: a clash with itself, which only another name solves.
+        for (const it of moving) if (it.parentId === destinationFolderId && !conflicts.some((c) => c.itemId === it.id)) conflicts.push({ itemId: it.id, name: it.name, existingId: it.id, self: true });
       }
     }
     return { ok: errors.length === 0 && conflicts.length === 0 && !noop, errors: [...new Set(errors)], conflicts, noop };
@@ -206,13 +224,14 @@ export class MockFileService implements FileService {
     return this.moveItems([id], destinationId, resolution);
   }
 
-  async moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution) {
+  async moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution, names?: Record<string, string>) {
     await delay(200);
     if (db.accessLevel === 'read-only') assertWritable(null);
     const v = await this.validateMove(itemIds, destinationFolderId, 'move');
     if (v.errors.length) throw new ServiceError('INVALID', v.errors[0], v.errors);
     if (v.noop) return;
     if (v.conflicts.length && !resolution) throw new ConflictError(v.conflicts);
+    if (resolution === 'rename') checkRenames(v.conflicts, destinationFolderId, names ?? {});
 
     // Validation passed: apply atomically.
     const t = now();
@@ -229,6 +248,8 @@ export class MockFileService implements FileService {
           existing.isTrashed = true;
           existing.trashedAt = t;
           taken.delete(existing.name);
+        } else if (resolution === 'rename' && names?.[id]) {
+          setName(it, names[id].trim());
         } else {
           setName(it, uniqueName(it.name, taken));
         }
@@ -249,12 +270,14 @@ export class MockFileService implements FileService {
     return this.copyItems([id], destinationId, resolution);
   }
 
-  async copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution) {
+  async copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution, names?: Record<string, string>) {
     await delay(220);
     assertWritable(destinationFolderId, 'copyInto');
     const v = await this.validateMove(itemIds, destinationFolderId, 'copy');
     if (v.errors.length) throw new ServiceError('INVALID', v.errors[0], v.errors);
     if (v.conflicts.length && !resolution) throw new ConflictError(v.conflicts);
+    if (resolution === 'replace' && v.conflicts.some((c) => c.self)) throw new ServiceError('INVALID', tr('service.move.replaceSelf'));
+    if (resolution === 'rename') checkRenames(v.conflicts, destinationFolderId, names ?? {});
     const t = now();
     const taken = siblingNames(destinationFolderId);
     const created: FileItem[] = [];
@@ -263,7 +286,8 @@ export class MockFileService implements FileService {
       const src = db.get(id)!;
       let name = src.name;
       const existingId = conflictIds.get(id);
-      if (existingId && resolution === 'replace') {
+      if (existingId && resolution === 'rename' && names?.[id]) name = names[id].trim();
+      else if (existingId && resolution === 'replace') {
         const ex = db.get(existingId);
         if (ex && ex.parentId === destinationFolderId) {
           ex.isTrashed = true;
@@ -374,6 +398,16 @@ export class MockFileService implements FileService {
     }
     commit();
     return { restoredToRoot: toRoot };
+  }
+
+  async getTrashLocations() {
+    await delay(40);
+    return [[MOCK_HOME, 'AppData', 'Roaming', 'Lanova', 'trash'].join(SEP)];
+  }
+
+  async revealOnHost(id: string) {
+    await delay(80);
+    requireItem(id);
   }
 
   async emptyTrash() {

@@ -272,7 +272,7 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             // Replaced items go to the trash, so a replace stays recoverable (desktop host behaviour).
             if (resolution == "replace" && !need(c, Perm.TRASH)) return@authed
             files {
-                val done = h.ops.transfer(c.user, c.actor(), ids, b.str("destinationFolderId"), mode, resolution)
+                val done = h.ops.transfer(c.user, c.actor(), ids, b.str("destinationFolderId"), mode, resolution, b.names())
                 if (mode == "copy") respondItems(done.map { it.item }) else respond(HttpStatusCode.NoContent)
             }
         }
@@ -330,6 +330,14 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
         }
     }
 
+    // Opening the device's file manager needs a foreground activity start, which Android blocks here.
+    authed(auth, "/files/{id}/reveal", HttpMethod.Post) { c ->
+        if (!need(c, Perm.BROWSE)) return@authed
+        files {
+            svc.resolve(c.user, parameters["id"].orEmpty())
+            throw FileOpException(400, "unsupported", "Opening the file manager is not available on this host.")
+        }
+    }
     authed(auth, "/files/paths", HttpMethod.Post) { c ->
         if (!need(c, Perm.BROWSE)) return@authed
         val b = body() ?: return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")

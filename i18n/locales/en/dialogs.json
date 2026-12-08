@@ -6,12 +6,12 @@
       "other": "{{count}} items already exist"
     },
     "descriptionMove": {
-      "one": "The destination \"{{destination}}\" already contains an item with the same name. Choose how to move it — the choice applies to every conflict.",
-      "other": "The destination \"{{destination}}\" already contains items with the same name. Choose how to move them — the choice applies to every conflict."
+      "one": "\"{{destination}}\" already contains an item with this name.",
+      "other": "\"{{destination}}\" already contains items with these names."
     },
     "descriptionCopy": {
-      "one": "The destination \"{{destination}}\" already contains an item with the same name. Choose how to copy it — the choice applies to every conflict.",
-      "other": "The destination \"{{destination}}\" already contains items with the same name. Choose how to copy them — the choice applies to every conflict."
+      "one": "\"{{destination}}\" already contains an item with this name.",
+      "other": "\"{{destination}}\" already contains items with these names."
     },
     "keepBoth": "Keep both",
     "keepBothHint": "The incoming item is renamed, e.g. “{{example}}”.",
@@ -19,7 +19,19 @@
     "replaceHint": {
       "one": "The existing item is moved to Trash and replaced.",
       "other": "The existing items are moved to Trash and replaced."
-    }
+    },
+    "descriptionExtract": "A folder with this name already exists in {{destination}}.",
+    "renameHint": {
+      "one": "Choose a different name. You can edit the suggestion.",
+      "other": "Choose different names. You can edit the suggestions."
+    },
+    "pasteRenamed": "Paste with new name",
+    "moveRenamed": "Move with new name",
+    "extractRenamed": "Extract with new name",
+    "sameName": "This name is already taken. Choose another one.",
+    "duplicateName": "Two items can't get the same name.",
+    "newName": "New name",
+    "newNameFor": "New name for {{name}}"
   },
   "folderPicker": {
     "destination": "Destination:",
@@ -97,7 +109,12 @@
     "skipped": {
       "one": "{{count}} item could not be read and is not counted.",
       "other": "{{count}} items could not be read and are not counted."
-    }
+    },
+    "name": "Name",
+    "path": "Path",
+    "copyName": "Copy name",
+    "copyPath": "Copy path",
+    "copied": "Copied"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -129,5 +146,21 @@
       "copyWhileDragging": "Copy instead of move while dragging",
       "clearClose": "Clear selection / close"
     }
+  },
+  "infoMany": {
+    "title": "{{count}} items",
+    "selected": "Selected",
+    "filesSize": "Files size",
+    "totalSize": "Total size",
+    "insideFolders": "Folders contain {{files}} and {{folders}}",
+    "needsFolders": {
+      "one": "Calculate the size of {{count}} folder to see the total",
+      "other": "Calculate the size of {{count}} folders to see the total"
+    },
+    "calculateAll": {
+      "one": "Calculate folder size",
+      "other": "Calculate {{count}} folder sizes"
+    },
+    "failed": "Failed"
   }
 }

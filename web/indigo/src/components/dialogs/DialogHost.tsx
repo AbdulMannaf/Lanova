@@ -193,40 +193,78 @@ function CompressDialog({ r }: { r: R<'compress'> }) {
   );
 }
 
+/**
+ * Name clash in the destination: each item gets an editable suggested name ("Report (2).pdf"),
+ * or the existing items are replaced. Replacing is not offered for an item copied into its own
+ * folder, or for extracting.
+ */
 function ConflictDialog({ r }: { r: R<'conflict'> }) {
   const { t } = useT();
   const n = r.conflicts.length;
+  const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(r.conflicts.map((c) => [c.itemId, r.suggestions[c.itemId] ?? c.name])));
+  const errors = Object.fromEntries(
+    r.conflicts.map((c) => {
+      const v = names[c.itemId]?.trim() ?? '';
+      const dup = r.conflicts.some((o) => o.itemId !== c.itemId && names[o.itemId]?.trim().toLowerCase() === v.toLowerCase());
+      return [c.itemId, validateName(v) ?? (v.toLowerCase() === c.name.toLowerCase() ? t('dialogs.conflict.sameName') : dup ? t('dialogs.conflict.duplicateName') : null)];
+    }),
+  );
+  const invalid = Object.values(errors).some(Boolean);
+  const canReplace = r.mode !== 'extract' && !r.conflicts.some((c) => c.self);
+  const submit = () => !invalid && r.resolve({ resolution: 'rename', names: Object.fromEntries(r.conflicts.map((c) => [c.itemId, names[c.itemId].trim()])) });
+  const description = r.mode === 'extract' ? 'dialogs.conflict.descriptionExtract' : r.mode === 'copy' ? 'dialogs.conflict.descriptionCopy' : 'dialogs.conflict.descriptionMove';
   return (
     <Modal
       title={n === 1 ? t('dialogs.conflict.titleOne', { name: r.conflicts[0].name }) : t('dialogs.conflict.titleMany', { count: n })}
       icon={<div className="flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--c-warning)_15%,transparent)] text-warning"><TriangleExclamationPoint className="size-4" /></div>}
-      description={t(r.mode === 'copy' ? 'dialogs.conflict.descriptionCopy' : 'dialogs.conflict.descriptionMove', { count: n, destination: r.destinationName })}
+      description={t(description, { count: n, destination: r.destinationName })}
       onClose={() => r.resolve(null)}
+      onSubmit={submit}
+      submitDisabled={invalid}
       size="md"
-      footer={<Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>}
+      footer={
+        <>
+          {canReplace && (
+            <Button variant="ghost" icon={<Replace className="size-3.5" />} className="mr-auto text-danger" title={t('dialogs.conflict.replaceHint', { count: n })} onClick={() => r.resolve({ resolution: 'replace' })}>
+              {t('dialogs.conflict.replace')}
+            </Button>
+          )}
+          <Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" variant="primary" icon={<CopyPlus className="size-3.5" />} disabled={invalid}>
+            {t(r.mode === 'extract' ? 'dialogs.conflict.extractRenamed' : r.mode === 'copy' ? 'dialogs.conflict.pasteRenamed' : 'dialogs.conflict.moveRenamed')}
+          </Button>
+        </>
+      }
     >
-      {n > 1 && (
-        <ul className="mb-3 max-h-32 overflow-auto rounded-md border border-line bg-surface-2 p-2 text-[12.5px] text-muted">
-          {r.conflicts.map((c) => (
-            <li key={c.itemId} className="truncate py-0.5">{c.name}</li>
-          ))}
-        </ul>
-      )}
-      <div className="grid gap-2">
-        <button data-autofocus onClick={() => r.resolve('keepBoth')} className="flex items-start gap-3 rounded-lg border border-line p-3 text-left transition-colors hover:border-accent hover:bg-accent-soft">
-          <CopyPlus className="mt-0.5 size-4 text-accent" />
-          <div>
-            <p className="text-[13px] font-medium">{t('dialogs.conflict.keepBoth')}</p>
-            <p className="text-[12px] text-muted">{t('dialogs.conflict.keepBothHint', { example: `${splitName(r.conflicts[0].name)[0]} (2)${splitName(r.conflicts[0].name)[1]}` })}</p>
-          </div>
-        </button>
-        <button onClick={() => r.resolve('replace')} className="flex items-start gap-3 rounded-lg border border-line p-3 text-left transition-colors hover:border-danger/60 hover:bg-danger-soft">
-          <Replace className="mt-0.5 size-4 text-danger" />
-          <div>
-            <p className="text-[13px] font-medium">{t('dialogs.conflict.replace')}</p>
-            <p className="text-[12px] text-muted">{t('dialogs.conflict.replaceHint', { count: n })}</p>
-          </div>
-        </button>
+      <p className="mb-2 text-[12.5px] text-muted">{t('dialogs.conflict.renameHint', { count: n })}</p>
+      <div className="grid max-h-[45vh] gap-2.5 overflow-auto p-0.5">
+        {r.conflicts.map((c, i) => {
+          const err = errors[c.itemId];
+          const id = `conflict-name-${i}`;
+          return (
+            <div key={c.itemId}>
+              {n > 1 && (
+                <label htmlFor={id} className="mb-1 block truncate text-[12px] text-faint" title={c.name}>
+                  {c.name}
+                </label>
+              )}
+              <Input
+                id={id}
+                data-autofocus={i === 0 || undefined}
+                aria-label={n === 1 ? t('dialogs.conflict.newName') : t('dialogs.conflict.newNameFor', { name: c.name })}
+                aria-invalid={!!err}
+                value={names[c.itemId] ?? ''}
+                onChange={(e) => setNames((s) => ({ ...s, [c.itemId]: e.target.value }))}
+                onFocus={(e) => {
+                  // Select the name without its extension, like rename does.
+                  e.currentTarget.setSelectionRange(0, splitName(e.currentTarget.value)[0].length);
+                }}
+                className="w-full"
+              />
+              {err && <p className="mt-1 text-[12px] text-danger">{err}</p>}
+            </div>
+          );
+        })}
       </div>
     </Modal>
   );
@@ -508,14 +546,37 @@ function FolderTotals({ item }: { item: FileItem }) {
   );
 }
 
+/** Text with a small button that copies it (or `copy`, when that differs from what is shown). */
+function Copyable({ text, copy, label }: { text: React.ReactNode; copy: string; label: string }) {
+  const { t } = useT();
+  return (
+    <span className="flex min-w-0 items-start gap-1">
+      <span className="min-w-0 break-words">{text}</span>
+      <button
+        type="button"
+        title={label}
+        aria-label={label}
+        onClick={async () => ((await copyText(copy)) ? toast.success(t('dialogs.info.copied'), copy) : toast.error(t('dialogs.share.copyFailed')))}
+        className="-mt-0.5 shrink-0 rounded p-1 text-faint hover:bg-hover hover:text-fg"
+      >
+        <Copy className="size-3.5" />
+      </button>
+    </span>
+  );
+}
+
 function InfoDialog({ r }: { r: R<'info'> }) {
   const { t } = useT();
   const q = useServiceQuery(() => fileService.getFileById(r.item.id), [r.item.id], ['files']);
   const it = q.data ?? r.item;
+  // The real path on the host, in its own format (Trash items have none).
+  const hostPath = useServiceQuery(() => (it.isTrashed ? Promise.resolve(null) : fileService.getHostPaths([it.id]).then((p) => p[0] ?? null)), [it.id, it.isTrashed]).data;
   const rows: [string, React.ReactNode][] = [
+    [t('dialogs.info.name'), <Copyable text={it.name} copy={it.name} label={t('dialogs.info.copyName')} />],
     [t('dialogs.info.type'), typeLabel(it)],
     [t('dialogs.info.size'), it.type === 'folder' ? <FolderTotals key={it.id} item={it} /> : t('dialogs.info.sizeBytes', { size: formatBytes(it.size), bytes: it.size.toLocaleString() })],
     [t('dialogs.info.location'), it.location ?? '—'],
+    ...(hostPath ? ([[t('dialogs.info.path'), <Copyable text={<span className="font-mono text-[12px]">{hostPath}</span>} copy={hostPath} label={t('dialogs.info.copyPath')} />]] as [string, React.ReactNode][]) : []),
     [t('dialogs.info.mimeType'), it.mimeType ?? (it.type === 'folder' ? 'inode/directory' : '—')],
     [t('dialogs.info.created'), formatDate(it.createdAt, true)],
     [t('dialogs.info.modified'), formatDate(it.modifiedAt, true)],
@@ -537,6 +598,106 @@ function InfoDialog({ r }: { r: R<'info'> }) {
         {it.isStarred && <Badge tone="warning">{t('dialogs.info.starred')}</Badge>}
         {it.isShared && <Badge tone="accent">{t('dialogs.info.shared')}</Badge>}
       </div>
+    </Modal>
+  );
+}
+
+/**
+ * Get info for a selection: how many files and folders, the files' total size, and each item's
+ * size. Folder sizes are calculated by the host only when asked (one by one, or all at once).
+ */
+function InfoManyDialog({ r }: { r: R<'infoMany'> }) {
+  const { t } = useT();
+  const files = r.items.filter((i) => i.type === 'file');
+  const folders = r.items.filter((i) => i.type === 'folder');
+  const fileBytes = files.reduce((n, f) => n + (f.size || 0), 0);
+  type S = { status: 'loading' } | { status: 'done'; s: FolderSummary } | { status: 'error'; message: string };
+  const [sums, setSums] = useState<Record<string, S>>({});
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+  const calc = async (id: string) => {
+    setSums((m) => ({ ...m, [id]: { status: 'loading' } }));
+    try {
+      const s = await fileService.getFolderSummary(id);
+      if (alive.current) setSums((m) => ({ ...m, [id]: { status: 'done', s } }));
+    } catch (e) {
+      if (alive.current) setSums((m) => ({ ...m, [id]: { status: 'error', message: errorMessage(e) } }));
+    }
+  };
+  const calcAll = async () => {
+    for (const f of folders) if (sums[f.id]?.status !== 'done') await calc(f.id);
+  };
+  const done = folders.map((f) => sums[f.id]).filter((s): s is Extract<S, { status: 'done' }> => s?.status === 'done');
+  const allDone = done.length === folders.length;
+  const busy = folders.some((f) => sums[f.id]?.status === 'loading');
+  const total = fileBytes + done.reduce((n, d) => n + d.s.size, 0);
+  const inside = done.reduce((a, d) => ({ files: a.files + d.s.files, folders: a.folders + d.s.folders }), { files: 0, folders: 0 });
+  const sorted = [...folders, ...files];
+  return (
+    <Modal
+      title={t('dialogs.infoMany.title', { count: r.items.length })}
+      icon={<Info className="size-5 text-accent" />}
+      onClose={() => r.resolve(true)}
+      size="md"
+      footer={
+        <>
+          {folders.length > 0 && !allDone && (
+            <Button className="mr-auto" loading={busy} onClick={() => void calcAll()}>
+              {t('dialogs.infoMany.calculateAll', { count: folders.length })}
+            </Button>
+          )}
+          <Button onClick={() => r.resolve(true)}>{t('common.actions.close')}</Button>
+        </>
+      }
+    >
+      <dl className="grid grid-cols-[130px_1fr] gap-x-4 gap-y-2 text-[13px]">
+        <dt className="text-muted">{t('dialogs.infoMany.selected')}</dt>
+        <dd>{t('dialogs.info.contains', { files: t('dialogs.info.filesCount', { count: files.length }), folders: t('dialogs.info.foldersCount', { count: folders.length }) })}</dd>
+        <dt className="text-muted">{t('dialogs.infoMany.filesSize')}</dt>
+        <dd>{t('dialogs.info.sizeBytes', { size: formatBytes(fileBytes), bytes: fileBytes.toLocaleString() })}</dd>
+        {folders.length > 0 && (
+          <>
+            <dt className="text-muted">{t('dialogs.infoMany.totalSize')}</dt>
+            <dd>
+              {allDone ? (
+                <span className="grid gap-0.5">
+                  <span>{t('dialogs.info.sizeBytes', { size: formatBytes(total), bytes: total.toLocaleString() })}</span>
+                  <span className="text-muted">{t('dialogs.infoMany.insideFolders', { files: t('dialogs.info.filesCount', { count: inside.files }), folders: t('dialogs.info.foldersCount', { count: inside.folders }) })}</span>
+                </span>
+              ) : (
+                <span className="text-muted">{t('dialogs.infoMany.needsFolders', { count: folders.length - done.length })}</span>
+              )}
+            </dd>
+          </>
+        )}
+      </dl>
+      <ul className="mt-4 max-h-[40vh] divide-y divide-line/60 overflow-auto rounded-lg border border-line">
+        {sorted.map((it) => {
+          const s = sums[it.id];
+          return (
+            <li key={it.id} className="flex items-center gap-2.5 px-3 py-2 text-[13px]">
+              <FileIcon item={it} className="size-4" />
+              <span className="min-w-0 flex-1 truncate" title={it.name}>{it.name}</span>
+              <span className="shrink-0 text-[12.5px] text-muted tabular-nums">
+                {it.type === 'file' ? (
+                  formatBytes(it.size)
+                ) : s?.status === 'done' ? (
+                  <span title={t('dialogs.info.contains', { files: t('dialogs.info.filesCount', { count: s.s.files }), folders: t('dialogs.info.foldersCount', { count: s.s.folders }) })}>{formatBytes(s.s.size)}</span>
+                ) : s?.status === 'error' ? (
+                  <span className="text-danger" title={s.message}>{t('dialogs.infoMany.failed')}</span>
+                ) : (
+                  <Button size="sm" variant="ghost" loading={s?.status === 'loading'} onClick={() => void calc(it.id)}>
+                    {t('dialogs.info.calculate')}
+                  </Button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </Modal>
   );
 }
@@ -644,6 +805,8 @@ export function DialogHost() {
             return <ShareDialog key={key} r={r} />;
           case 'info':
             return <InfoDialog key={key} r={r} />;
+          case 'infoMany':
+            return <InfoManyDialog key={key} r={r} />;
           case 'shortcuts':
             return <ShortcutsDialog key={key} r={r} />;
         }

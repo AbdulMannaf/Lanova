@@ -102,14 +102,14 @@ export class ApiFileService implements FileService {
   validateMove(itemIds: string[], destinationFolderId: string | null, mode: 'move' | 'copy' = 'move') {
     return this.http.post<MoveValidation>('/files/validate-move', { itemIds, destinationFolderId, mode });
   }
-  moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution) {
-    return this.mutate(this.http.post<void>('/files/move', { itemIds, destinationFolderId, resolution }));
+  moveItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution, names?: Record<string, string>) {
+    return this.mutate(this.http.post<void>('/files/move', { itemIds, destinationFolderId, resolution, names }));
   }
   copyFile(fileId: string, destinationId: string | null, resolution?: ConflictResolution) {
     return this.copyItems([fileId], destinationId, resolution);
   }
-  copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution) {
-    return this.mutate(this.http.post<FileItem[]>('/files/copy', { itemIds, destinationFolderId, resolution }));
+  copyItems(itemIds: string[], destinationFolderId: string | null, resolution?: ConflictResolution, names?: Record<string, string>) {
+    return this.mutate(this.http.post<FileItem[]>('/files/copy', { itemIds, destinationFolderId, resolution, names }));
   }
   duplicateFile(fileId: string) {
     return this.mutate(this.http.post<FileItem>(`/files/${enc(fileId)}/duplicate`));
@@ -128,7 +128,8 @@ export class ApiFileService implements FileService {
   }
   getTrashFiles() {
     return this.http.get<FileItem[]>('/trash');
-  }  getTrashChildren(trashId: string) {
+  }
+  getTrashChildren(trashId: string) {
     return this.http.get<FileItem[]>(`/trash/${enc(trashId)}/children`);
   }
 
@@ -140,6 +141,12 @@ export class ApiFileService implements FileService {
   }
   emptyTrash() {
     return this.mutate(this.http.del<number>('/trash'));
+  }
+  async getTrashLocations() {
+    return (await this.http.get<{ paths: string[] }>('/trash/locations')).paths ?? [];
+  }
+  revealOnHost(id: string) {
+    return this.http.post<void>(`/files/${enc(id)}/reveal`);
   }
   setStarred(ids: string[], starred: boolean) {
     return this.mutate(this.http.post<void>('/files/star', { ids, starred }));

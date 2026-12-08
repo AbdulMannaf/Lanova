@@ -414,6 +414,29 @@ class TasksApiTest {
         assertFalse(File(root, "Docs/pack (2)/link").exists()) // links are skipped
     }
 
+    @Test fun extractWithChosenNameAndRenameResolution() = run { login ->
+        val s = login("root", "root")
+        File(root, "Docs/pack.zip").writeBytes(zipBytes(listOf("x.txt" to "xx".toByteArray())))
+        val bad = s.post("/api/tasks", """{"type":"extract","itemId":"${id("Docs/pack.zip")}","name":"a/b"}""")
+        assertEquals(HttpStatusCode.BadRequest, bad.status)
+        assertTrue(bad.bodyAsText().contains("invalid_name"))
+        val taken = s.post("/api/tasks", """{"type":"extract","itemId":"${id("Docs/pack.zip")}","name":"Sub"}""")
+        assertEquals(HttpStatusCode.Conflict, taken.status)
+        val c = json(taken.bodyAsText())["conflicts"]!!.jsonArray.single().jsonObject
+        assertEquals(id("Docs/pack.zip"), c.s("itemId"))
+        assertEquals(id("Docs/Sub"), c.s("existingId"))
+        val done = s.await(s.start("""{"type":"extract","itemId":"${id("Docs/pack.zip")}","name":"Unpacked"}""").s("id")!!)
+        assertEquals(listOf(id("Docs/Unpacked")), done.results())
+        assertEquals("xx", File(root, "Docs/Unpacked/x.txt").readText())
+
+        // Copy task with chosen names.
+        val r = s.start("""{"type":"copy","itemIds":["${id("Docs/a.txt")}"],"destinationFolderId":"${id("Docs")}","resolution":"rename","names":{"${id("Docs/a.txt")}":"c.txt"}}""")
+        assertEquals(listOf(id("Docs/c.txt")), s.await(r.s("id")!!).results())
+        assertEquals("hello", File(root, "Docs/c.txt").readText())
+        val clash = s.post("/api/tasks", """{"type":"move","itemIds":["${id("Docs/a.txt")}"],"destinationFolderId":"${id("Docs")}","resolution":"rename","names":{"${id("Docs/a.txt")}":"c.txt"}}""")
+        assertEquals(HttpStatusCode.Conflict, clash.status)
+    }
+
     @Test fun extractRefusesUnsafeZipEntries() = run { login ->
         val s = login("root", "root")
         for ((i, bad) in listOf("../evil.txt", "/abs.txt", "C:/win.txt", "a/../../evil.txt", "a\\..\\..\\evil.txt").withIndex()) {

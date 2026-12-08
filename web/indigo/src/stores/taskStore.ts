@@ -5,7 +5,7 @@
  */
 import { taskService } from '../services';
 import { emitChange } from '../services/events';
-import { errorMessage } from '../services/errors';
+import { ConflictError, errorMessage } from '../services/errors';
 import type { HostTask, TaskRequest } from '../types';
 import { formatBytes } from '../utils/files';
 import { forgetBrowserTransfers, restoreBrowserTransfers, setClearHandler, setTaskControl, useUi, type Transfer } from './uiStore';
@@ -93,6 +93,8 @@ export async function runTask(req: TaskRequest, title: string, onDone?: (task: H
     schedule();
     return s;
   } catch (e) {
+    // Name clashes are the caller's to ask about (new names or replace).
+    if (e instanceof ConflictError) throw e;
     toast.error(t(`tasks.failed.${req.type}`, { name: title }), errorMessage(e));
     return null;
   }

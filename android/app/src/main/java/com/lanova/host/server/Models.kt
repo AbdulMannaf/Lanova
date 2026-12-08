@@ -28,7 +28,7 @@ data class WebThemesInfo(val available: List<String>, val default: String)
 
 /** ServerInfo.client: the TCP peer address and whether it is this device (docs/API.md). */
 @Serializable
-data class ClientInfo(val ip: String, val isHost: Boolean)
+data class ClientInfo(val ip: String, val isHost: Boolean, val canReveal: Boolean = false)
 
 @Serializable
 data class Health(val status: String, val version: String)

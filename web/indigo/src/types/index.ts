@@ -55,12 +55,15 @@ export interface SearchOptions {
   limit?: number;
 }
 
-export type ConflictResolution = 'replace' | 'keepBoth';
+/** rename: the items in `names` (item id → new name) are placed under those names. */
+export type ConflictResolution = 'replace' | 'keepBoth' | 'rename';
 
 export interface MoveConflict {
   itemId: string;
   name: string;
   existingId: string;
+  /** The item would be copied onto itself (copy into its own folder): it can only get another name. */
+  self?: boolean;
 }
 
 export interface MoveValidation {
@@ -153,6 +156,8 @@ export interface WebThemes {
 export interface ServerClient {
   ip: string;
   isHost: boolean;
+  /** The host can open its file manager for this browser (only on the host itself, where supported). */
+  canReveal?: boolean;
 }
 
 // ---------- Authentication ----------
@@ -254,10 +259,10 @@ export interface AppSettings {
 export type TaskType = 'move' | 'copy' | 'trash' | 'delete' | 'emptyTrash' | 'extract' | 'compress';
 
 export type TaskRequest =
-  | { type: 'move' | 'copy'; itemIds: string[]; destinationFolderId: string | null; resolution?: ConflictResolution }
+  | { type: 'move' | 'copy'; itemIds: string[]; destinationFolderId: string | null; resolution?: ConflictResolution; names?: Record<string, string> }
   | { type: 'trash' | 'delete'; ids: string[] }
   | { type: 'emptyTrash' }
-  | { type: 'extract'; itemId: string; destinationFolderId?: string | null }
+  | { type: 'extract'; itemId: string; destinationFolderId?: string | null; name?: string }
   | { type: 'compress'; itemIds: string[]; destinationFolderId?: string | null; name: string; format?: ArchiveFormat };
 
 /** Totals inside a folder, computed by the host only when asked (docs/API.md "Folder summary"). */

@@ -92,7 +92,9 @@
     "copyToDropZone": "ड्रॉप ज़ोन फ़ोल्डर में कॉपी करें",
     "copyPath": "पाथ कॉपी करें",
     "copyPaths": "पाथ कॉपी करें",
-    "dropZoneClosed": "पहले ड्रॉप ज़ोन खोलें"
+    "dropZoneClosed": "पहले ड्रॉप ज़ोन खोलें",
+    "duplicateMany": "{{count}} आइटम की प्रतिलिपि बनाएँ",
+    "showOnHost": "फ़ाइल मैनेजर में दिखाएँ"
   },
   "preview": {
     "zoomOut": "ज़ूम आउट (-)",
@@ -182,7 +184,9 @@
     "descending": "अवरोही",
     "collapse": "कार्रवाइयाँ छिपाएँ",
     "expand": "कार्रवाइयाँ दिखाएँ",
-    "copyPath": "फ़ोल्डर पाथ कॉपी करें"
+    "copyPath": "फ़ोल्डर पाथ कॉपी करें",
+    "copyFolderName": "फ़ोल्डर का नाम कॉपी करें",
+    "nameCopied": "नाम कॉपी हो गया"
   },
   "filterKinds": {
     "folder": "फ़ोल्डर",

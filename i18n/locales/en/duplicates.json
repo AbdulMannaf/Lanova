@@ -119,5 +119,14 @@
   "moreActions": "More actions for {{name}}",
   "previewGroup": "Preview group",
   "previewGroupHint": "Look at every file of this group one after another (← → or swipe)",
-  "folderCount": "{{count}} folders"
+  "folderCount": "{{count}} folders",
+  "byFolder": {
+    "button": "Select by folder",
+    "title": "Select by folder",
+    "hint": "Choosing a folder selects every duplicate file in it. Protected files are left out.",
+    "count": {
+      "one": "{{count}} file",
+      "other": "{{count}} files"
+    }
+  }
 }

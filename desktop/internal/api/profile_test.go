@@ -108,7 +108,7 @@ func TestServerInfoClient(t *testing.T) {
 	e := newEnv(t)
 	c := e.login("alice", "pw-alice") // test client is 192.168.1.50, not this machine
 	res := c.do("GET", "/api/server", nil)
-	if !strings.Contains(res.Body.String(), `"client":{"ip":"192.168.1.50","isHost":false}`) {
+	if !strings.Contains(res.Body.String(), `"client":{"ip":"192.168.1.50","isHost":false,"canReveal":false}`) {
 		t.Fatalf("remote client: %s", res.Body.String())
 	}
 	c.ip = "127.0.0.1"

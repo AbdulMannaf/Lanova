@@ -153,9 +153,9 @@ class FilesApiTest {
         val bad = c.send("/api/folders", csrf, """{"name":"a:b","parentId":"${id("Documents")}"}""")
         assertTrue(bad.bodyAsText().contains("invalid_name"))
         assertTrue(c.send("/api/folders", csrf, """{"name":"x","parentId":"root"}""").bodyAsText().contains("read_only"))
-        val made = json(c.send("/api/folders", csrf, """{"name":"Ünïcode folder","parentId":"${id("Documents")}"}""").bodyAsText()).jsonObject
-        assertTrue(File(root, "Documents/Ünïcode folder").isDirectory)
-        assertEquals(HttpStatusCode.Conflict, c.send("/api/folders", csrf, """{"name":"Ünïcode folder","parentId":"${id("Documents")}"}""").status)
+        val made = json(c.send("/api/folders", csrf, """{"name":"ÃœnÃ¯code folder","parentId":"${id("Documents")}"}""").bodyAsText()).jsonObject
+        assertTrue(File(root, "Documents/ÃœnÃ¯code folder").isDirectory)
+        assertEquals(HttpStatusCode.Conflict, c.send("/api/folders", csrf, """{"name":"ÃœnÃ¯code folder","parentId":"${id("Documents")}"}""").status)
 
         val notes = id("Documents/notes.md")
         assertEquals(HttpStatusCode.NoContent, c.send("/api/files/star", csrf, """{"ids":["$notes"],"starred":true}""").status)
@@ -168,14 +168,14 @@ class FilesApiTest {
 
         // Trash, list, restore (to the original folder) and delete from the trash.
         assertEquals(HttpStatusCode.NoContent, c.send("/api/files/delete", csrf, """{"ids":["${made["id"]!!.jsonPrimitive.content}"]}""").status)
-        assertFalse(File(root, "Documents/Ünïcode folder").exists())
+        assertFalse(File(root, "Documents/ÃœnÃ¯code folder").exists())
         val trash = json(c.get("/api/trash").bodyAsText()).jsonArray.map { it.jsonObject }
-        assertEquals(listOf("Ünïcode folder"), trash.map { it["name"]!!.jsonPrimitive.content })
+        assertEquals(listOf("ÃœnÃ¯code folder"), trash.map { it["name"]!!.jsonPrimitive.content })
         assertTrue(trash[0]["isTrashed"]!!.jsonPrimitive.boolean)
         assertEquals("Internal shared storage/Documents", trash[0]["location"]!!.jsonPrimitive.content)
         val tid = trash[0]["id"]!!.jsonPrimitive.content
         assertEquals(HttpStatusCode.OK, c.post("/api/trash/$tid/restore") { header(CSRF_HEADER, csrf) }.status)
-        assertTrue(File(root, "Documents/Ünïcode folder").isDirectory)
+        assertTrue(File(root, "Documents/ÃœnÃ¯code folder").isDirectory)
         assertEquals("[]", c.get("/api/trash").bodyAsText())
         assertEquals(listOf("Documents"), names(c.get("/api/folders/${id("")}/children").bodyAsText()).filter { it == "Documents" || it == ".lanova-trash" }) // trash dir never listed
         // The read-only volume has no trash.
@@ -219,9 +219,64 @@ class FilesApiTest {
         assertTrue(File(root, "Work").isDirectory)
         val dup = json(c.post("/api/files/${id("Documents/report.txt")}/duplicate") { header(CSRF_HEADER, csrf) }.bodyAsText()).jsonObject
         assertEquals("report (3).txt", dup["name"]!!.jsonPrimitive.content)
-        val sameFolder = json(c.send("/api/files/copy", csrf, """{"itemIds":["${id("Documents/notes.md")}"],"destinationFolderId":"$docs"}""").bodyAsText()).jsonArray
+        // A copy into its own folder is a conflict with itself; keepBoth makes a unique name, replace is refused.
+        val notesId = id("Documents/notes.md")
+        val self = c.send("/api/files/copy", csrf, """{"itemIds":["$notesId"],"destinationFolderId":"$docs"}""")
+        assertEquals(HttpStatusCode.Conflict, self.status)
+        val sc = json(self.bodyAsText()).jsonObject["conflicts"]!!.jsonArray.single().jsonObject
+        assertEquals(notesId, sc["existingId"]!!.jsonPrimitive.content)
+        assertTrue(sc["self"]!!.jsonPrimitive.boolean)
+        val sv = json(c.send("/api/files/validate-move", csrf, """{"itemIds":["$notesId"],"destinationFolderId":"$docs","mode":"copy"}""").bodyAsText()).jsonObject
+        assertTrue(sv["conflicts"]!!.jsonArray.single().jsonObject["self"]!!.jsonPrimitive.boolean)
+        assertFalse(v["conflicts"]!!.jsonArray.single().jsonObject.containsKey("self")) // omitted for ordinary conflicts
+        val rep = c.send("/api/files/copy", csrf, """{"itemIds":["$notesId"],"destinationFolderId":"$docs","resolution":"replace"}""")
+        assertEquals(HttpStatusCode.BadRequest, rep.status)
+        assertTrue(rep.bodyAsText().contains("invalid_move"))
+        val sameFolder = json(c.send("/api/files/copy", csrf, """{"itemIds":["$notesId"],"destinationFolderId":"$docs","resolution":"keepBoth"}""").bodyAsText()).jsonArray
         assertEquals("notes (2).md", sameFolder[0].jsonObject["name"]!!.jsonPrimitive.content) // copy into its own folder
         assertFalse(root.walk().any { it.name.startsWith(".lanova-part-") }) // no temporary files left
+    }
+
+    @Test fun renameResolution() = run { c, csrf ->
+        val docs = id("Documents")
+        val report = id("Documents/Work/report.txt")
+        val notes = id("Documents/notes.md")
+        File(root, "Documents/report.txt").writeText("old")
+        fun body(mode: String, ids: List<String>, names: String) =
+            """{"itemIds":[${ids.joinToString(",") { "\"$it\"" }}],"destinationFolderId":"$docs","resolution":"rename","names":{$names}}"""
+        // Invalid name: 400; a taken name: 409 listing that item; nothing changes.
+        assertTrue(c.send("/api/files/copy", csrf, body("copy", listOf(report), """"$report":"a/b"""")).bodyAsText().contains("invalid_name"))
+        val taken = c.send("/api/files/move", csrf, body("move", listOf(report), """"$report":"notes.md""""))
+        assertEquals(HttpStatusCode.Conflict, taken.status)
+        assertEquals(report, json(taken.bodyAsText()).jsonObject["conflicts"]!!.jsonArray.single().jsonObject["itemId"]!!.jsonPrimitive.content)
+        // A conflicting item without a name is still a conflict.
+        assertEquals(HttpStatusCode.Conflict, c.send("/api/files/move", csrf, body("move", listOf(report), "")).status)
+        assertTrue(File(root, "Documents/Work/report.txt").exists())
+        // Chosen names are used.
+        val copies = json(c.send("/api/files/copy", csrf, body("copy", listOf(report, notes), """"$report":"r2.txt","$notes":"n2.md"""")).bodyAsText()).jsonArray
+        assertEquals(listOf("r2.txt", "n2.md"), copies.map { it.jsonObject["name"]!!.jsonPrimitive.content })
+        assertEquals("0123456789", File(root, "Documents/r2.txt").readText())
+        assertTrue(File(root, "Documents/notes.md").exists())
+        // A move into the same folder with a name is a rename.
+        assertEquals(HttpStatusCode.NoContent, c.send("/api/files/move", csrf, body("move", listOf(notes), """"$notes":"renamed.md"""")).status)
+        assertTrue(File(root, "Documents/renamed.md").exists() && !File(root, "Documents/notes.md").exists())
+        // Names are ignored for other resolutions.
+        val kb = json(c.send("/api/files/copy", csrf, """{"itemIds":["$report"],"destinationFolderId":"$docs","resolution":"keepBoth","names":{"$report":"zzz.txt"}}""").bodyAsText()).jsonArray
+        assertEquals("report (2).txt", kb[0].jsonObject["name"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun revealAndTrashLocations() = run { c, csrf ->
+        val notes = id("Documents/notes.md")
+        val r = c.post("/api/files/$notes/reveal") { header(CSRF_HEADER, csrf) }
+        assertEquals(HttpStatusCode.BadRequest, r.status)
+        assertTrue(r.bodyAsText().contains("\"unsupported\""))
+        assertEquals(HttpStatusCode.NotFound, c.post("/api/files/${id("nope")}/reveal") { header(CSRF_HEADER, csrf) }.status)
+        assertFalse(json(c.get("/api/server").bodyAsText()).jsonObject["client"]!!.jsonObject["canReveal"]!!.jsonPrimitive.boolean)
+
+        assertEquals("""{"paths":[]}""", c.get("/api/trash/locations").bodyAsText())
+        c.send("/api/files/delete", csrf, """{"ids":["$notes","${id("Documents/Work/report.txt")}"]}""")
+        val paths = json(c.get("/api/trash/locations").bodyAsText()).jsonObject["paths"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf(root.path.trimEnd('/') + "/.lanova-trash"), paths)
     }
 
     @Test fun contentRangesAndDownloads() = run { c, _ ->
@@ -482,9 +537,9 @@ class FilesApiTest {
             val notes = id("Documents/notes.md")
             val item = json(c.get("/api/files/$notes").bodyAsText()).jsonObject
             val base = item["modifiedAt"]!!.jsonPrimitive.content
-            val ok = c.put("/api/files/$notes/content") { header(CSRF_HEADER, csrf); header("X-Lanova-Base-Modified", base); setBody("# edited ✓".toByteArray()) }
+            val ok = c.put("/api/files/$notes/content") { header(CSRF_HEADER, csrf); header("X-Lanova-Base-Modified", base); setBody("# edited âœ“".toByteArray()) }
             assertEquals(HttpStatusCode.OK, ok.status)
-            assertEquals("# edited ✓", File(root, "Documents/notes.md").readText())
+            assertEquals("# edited âœ“", File(root, "Documents/notes.md").readText())
             assertEquals("notes.md", json(ok.bodyAsText()).jsonObject["name"]!!.jsonPrimitive.content)
             assertEquals(emptyList<String>(), File(root, "Documents").list()!!.filter { it.startsWith(".lanova-part") })
 
@@ -493,7 +548,7 @@ class FilesApiTest {
             val stale = c.put("/api/files/$notes/content") { header(CSRF_HEADER, csrf); header("X-Lanova-Base-Modified", "2020-01-01T00:00:00Z"); setBody("lost") }
             assertEquals(HttpStatusCode.Conflict, stale.status)
             assertTrue(stale.bodyAsText().contains("\"modified\""))
-            assertEquals("# edited ✓", File(root, "Documents/notes.md").readText())
+            assertEquals("# edited âœ“", File(root, "Documents/notes.md").readText())
 
             val big = c.put("/api/files/$notes/content") { header(CSRF_HEADER, csrf); setBody(ByteArray(5 * 1024 * 1024 + 1)) }
             assertEquals(HttpStatusCode.PayloadTooLarge, big.status)

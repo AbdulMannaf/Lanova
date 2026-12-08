@@ -28,5 +28,11 @@
     "back": "Go back",
     "details": "Technical details",
     "copy": "Copy details"
+  },
+  "pathInfo": {
+    "show": "Show full path: {{path}}",
+    "title": "Full path",
+    "copy": "Copy path",
+    "copied": "Path copied"
   }
 }

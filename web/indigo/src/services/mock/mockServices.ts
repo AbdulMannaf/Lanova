@@ -89,6 +89,11 @@ export class MockStorageService implements StorageService {
       addresses: s.addresses.map((a) => ({ ...a, kind: a.kind as 'ipv4' | 'localhost' })),
       currentUser: { ...s.currentUser, accessLevel: db.accessLevel as AccessLevel },
       webThemes: { available: ['aurora', 'indigo', 'meridian', 'neon'], default: 'aurora' },
+      // Demo: a browser opened at localhost counts as running on the (pretend) host.
+      client: (() => {
+        const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+        return { ip: local ? '127.0.0.1' : '192.168.1.23', isHost: local, canReveal: local };
+      })(),
     };
   }
 }

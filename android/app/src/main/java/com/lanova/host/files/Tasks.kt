@@ -242,14 +242,14 @@ class Tasks(
     // ── task types ──
 
     /** `move` / `copy`: same checks as the synchronous routes. */
-    fun startTransfer(user: User, actor: Actor, mode: String, ids: List<String>, destId: String?, resolution: String?): TaskJson {
-        val (dest, sources) = files.checkTransfer(user, ids, destId, mode, resolution)
+    fun startTransfer(user: User, actor: Actor, mode: String, ids: List<String>, destId: String?, resolution: String?, names: Map<String, String> = emptyMap()): TaskJson {
+        val (dest, sources) = files.checkTransfer(user, ids, destId, mode, resolution, names)
         val renames = mode == "move" && sources.all { it.provider === dest.provider && it.provider.info.nativeRenameMove }
         val unit = if (renames) "items" else "bytes"
         val name = describe(sources.map { it.entry.name.ifEmpty { it.provider.info.name } })
         return submit(user.id, mode, name, unit, if (renames) sources.size.toLong() else 0) { t ->
             if (!renames) t.total = sources.sumOf { FilesService.io { files.treeBytes(it.provider, it.loc, it.entry, t) } }
-            ops.transfer(user, actor, ids, destId, mode, resolution, t).map { it.item.id }
+            ops.transfer(user, actor, ids, destId, mode, resolution, names, t).map { it.item.id }
         }
     }
 
@@ -272,13 +272,23 @@ class Tasks(
     }
 
     /** `extract`: into a new folder named after the archive, in [destId] (default: the archive's folder). */
-    fun startExtract(user: User, actor: Actor, itemId: String, destId: String?): TaskJson {
+    fun startExtract(user: User, actor: Actor, itemId: String, destId: String?, name: String? = null): TaskJson {
         val src = files.resolve(user, itemId)
         if (src.entry.isDirectory) throw FileOpException(400, "unsupported_archive", "This item is not an archive.")
         val format = ArchiveFormat.of(src.entry.name) ?: throw FileOpException(400, "unsupported_archive", "This archive type is not supported.")
         val dest = destFolder(user, destId, src.loc)
         files.checkWriteInto(dest.provider)
-        return submit(user.id, "extract", src.entry.name, "bytes") { t -> listOf(extract(user, actor, src, format, dest, t)) }
+        // An explicit folder name must be valid and free; it is never made unique.
+        val chosen = name?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null && (chosen == null || !PathRules.isValidName(chosen))) throw FileOpException(400, "invalid_name", "\"$name\" is not a valid name.")
+        if (chosen != null) {
+            val target = dest.loc.child(chosen)
+            if (PathRules.isForbidden(target.rel)) throw FileOpException(403, "protected", "This location is not accessible.")
+            if (FilesService.io { dest.provider.stat(target.rel) } != null) {
+                throw FileOpException(409, "conflict", "An item with this name already exists.", listOf(MoveConflict(ItemIds.encode(src.loc), chosen, ItemIds.encode(target))))
+            }
+        }
+        return submit(user.id, "extract", src.entry.name, "bytes") { t -> listOf(extract(user, actor, src, format, dest, t, chosen)) }
     }
 
     /** `compress`: a ZIP named [name] (".zip" added) in [destId] (default: the first item's folder). */
@@ -304,7 +314,7 @@ class Tasks(
 
     // ── archives ──
 
-    private suspend fun extract(user: User, actor: Actor, src: Resolved, format: ArchiveFormat, dest: Resolved, t: Task): String {
+    private suspend fun extract(user: User, actor: Actor, src: Resolved, format: ArchiveFormat, dest: Resolved, t: Task, chosen: String? = null): String {
         val p = src.provider
         fun reader() = Archives.open(format, src.entry.name, src.entry.size) { FilesService.io { p.openRead(src.loc.rel) } }
         val free = freeSpace(dest.provider)
@@ -332,7 +342,7 @@ class Tasks(
         t.total = total
         // Pass 2: write into a new folder.
         val dp = dest.provider
-        val folderName = files.uniqueIfTaken(dp, dest.loc, format.stem(src.entry.name).let { if (PathRules.isValidName(it)) it else "archive" }, true)
+        val folderName = chosen ?: files.uniqueIfTaken(dp, dest.loc, format.stem(src.entry.name).let { if (PathRules.isValidName(it)) it else "archive" }, true)
         FilesService.io { dp.mkdir(dest.loc.rel, folderName) }
         val folder = dest.loc.child(folderName)
         val made = HashSet<String>()

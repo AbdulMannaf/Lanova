@@ -86,7 +86,7 @@
     "openInDropZone": "Open in Drop Zone"
   },
   "recent": {
-    "title": "Recent",
+    "title": "Recent Files",
     "description": "Files you opened or changed most recently",
     "empty": "No recent files"
   },
@@ -261,7 +261,10 @@
     "summary": {
       "one": "{{count}} item · {{size}} used",
       "other": "{{count}} items · {{size}} used"
-    }
+    },
+    "storedIn": "Trashed items are stored on the host in:",
+    "copyLocation": "Copy location",
+    "locationCopied": "Location copied"
   },
   "files": {
     "home": "Home",

@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileItem } from '../types';
 import { TrashFolderDialog } from '../components/files/TrashFolderDialog';
-import { Eye, LayoutGrid, List, RotateCcw, Search, Trash, TriangleExclamationPoint, X } from 'lucide-react';
+import { Copy, Eye, FolderArchive, LayoutGrid, List, RotateCcw, Search, Trash, TriangleExclamationPoint, X } from 'lucide-react';
+import { PathInfo } from '../components/common/PathInfo';
+import { toast } from '../stores/toastStore';
 import { useUi } from '../stores/uiStore';
 import { fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
@@ -9,7 +11,7 @@ import { fileActions, canWrite } from '../hooks/fileActions';
 import { Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader } from '../components/common/ui';
 import { FileIcon, Thumbnail } from '../components/files/FileIcon';
 import { formatBytes, isPreviewable } from '../utils/files';
-import { cn, formatDate, relativeTime } from '../utils/format';
+import { cn, copyText, formatDate, relativeTime } from '../utils/format';
 import { useT } from '../i18n';
 
 export default function TrashPage() {
@@ -35,6 +37,69 @@ export default function TrashPage() {
     n.has(id) ? n.delete(id) : n.add(id);
     return n;
   });
+  // Selection like the file browser: click selects one, Ctrl/⌘ adds or removes, Shift selects a
+  // range, Ctrl+A everything shown, Esc nothing. On touch screens a long press starts selecting
+  // and taps then add or remove items.
+  const anchor = useRef<string | null>(null);
+  const touch = useRef<{ timer: number; fired: boolean; x: number; y: number } | null>(null);
+  const lastPointer = useRef<string>('mouse');
+  const select = (e: React.MouseEvent, i: FileItem) => {
+    if (touch.current?.fired) return void (touch.current = null);
+    if (lastPointer.current === 'touch' && sel.size) {
+      toggle(i.id);
+    } else if (e.shiftKey && anchor.current) {
+      const a = items.findIndex((x) => x.id === anchor.current);
+      const b = items.findIndex((x) => x.id === i.id);
+      if (a !== -1 && b !== -1) {
+        const range = items.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id);
+        setSel((s) => new Set([...(e.ctrlKey || e.metaKey ? s : []), ...range]));
+        return;
+      }
+    } else if (e.ctrlKey || e.metaKey) {
+      toggle(i.id);
+    } else if (lastPointer.current === 'touch') {
+      return look(i);
+    } else {
+      setSel(new Set([i.id]));
+    }
+    anchor.current = i.id;
+  };
+  const pressHandlers = (i: FileItem) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      lastPointer.current = e.pointerType;
+      if (e.pointerType !== 'touch') return;
+      const st = { timer: 0, fired: false, x: e.clientX, y: e.clientY };
+      st.timer = window.setTimeout(() => {
+        st.fired = true;
+        anchor.current = i.id;
+        setSel((s) => new Set(s).add(i.id));
+        navigator.vibrate?.(15);
+      }, 480);
+      touch.current = st;
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const st = touch.current;
+      if (st && !st.fired && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) window.clearTimeout(st.timer);
+    },
+    onPointerUp: () => touch.current && !touch.current.fired && window.clearTimeout(touch.current.timer),
+    onPointerCancel: () => touch.current && window.clearTimeout(touch.current.timer),
+    onContextMenu: (e: React.MouseEvent) => lastPointer.current === 'touch' && e.preventDefault(),
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input:not([type=checkbox]), textarea, [role=dialog], [role=menu]') || useUi.getState().preview) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSel(new Set(items.map((i) => i.id)));
+      } else if (e.key === 'Escape') setSel(new Set());
+      else if (e.key === 'Delete' && selected.length && canPurge) void fileActions.deletePermanently(selected).then((ok) => ok && setSel(new Set()));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [items, selected, canPurge]);
+  // Where the host keeps trashed items (its own path format).
+  const locations = useServiceQuery(() => fileService.getTrashLocations().catch(() => []), [], ['files']).data ?? [];
 
   const empty2 = () => fileActions.emptyTrash(all.length);
   const totalBytes = all.reduce((n, i) => n + (i.size || 0), 0);
@@ -63,6 +128,27 @@ export default function TrashPage() {
           <TriangleExclamationPoint className="size-4 shrink-0 text-warning" />
           {t('pages.trash.warning')}
         </div>
+        {locations.length > 0 && (
+          <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
+            <FolderArchive className="mt-0.5 size-4 shrink-0 text-faint" />
+            <div className="min-w-0 flex-1">
+              <p>{t('pages.trash.storedIn', { count: locations.length })}</p>
+              {locations.map((p) => (
+                <div key={p} className="flex min-w-0 items-center gap-1">
+                  <code className="min-w-0 font-mono text-[12px] break-all text-fg">{p}</code>
+                  <IconButton
+                    size="sm"
+                    label={t('pages.trash.copyLocation')}
+                    onClick={async () => ((await copyText(p)) ? toast.success(t('pages.trash.locationCopied'), p) : toast.error(t('actions.copyPath.failed')))}
+                    className="size-6 shrink-0"
+                  >
+                    <Copy className="size-3.5" />
+                  </IconButton>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="relative flex min-w-[180px] flex-1 items-center">
             <Search className="pointer-events-none absolute left-2.5 size-3.5 text-faint" />
@@ -110,9 +196,10 @@ export default function TrashPage() {
               {items.map((i) => (
                 <div
                   key={i.id}
-                  onClick={() => toggle(i.id)}
+                  {...pressHandlers(i)}
+                  onClick={(e) => select(e, i)}
                   onDoubleClick={() => look(i)}
-                  className={cn('group relative flex cursor-default flex-col overflow-hidden rounded-lg border bg-surface transition-colors', sel.has(i.id) ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:border-line-strong hover:bg-surface-2')}
+                  className={cn('no-select group relative flex cursor-default flex-col overflow-hidden rounded-lg border bg-surface transition-colors', sel.has(i.id) ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:border-line-strong hover:bg-surface-2')}
                 >
                   <div className="relative aspect-[16/11] w-full overflow-hidden border-b border-line/70 bg-surface-2">
                     <Thumbnail item={i} className="h-full w-full opacity-80" iconClass="size-10" />
@@ -130,7 +217,10 @@ export default function TrashPage() {
                       <FileIcon item={i} className="size-4" />
                       <p className="truncate text-[13px] font-medium" title={i.name}>{i.name}</p>
                     </div>
-                    <p className="mt-0.5 truncate text-[11.5px] text-muted" title={i.location}>{i.location}</p>
+                    <p className="mt-0.5 flex min-w-0 items-center gap-0.5 text-[11.5px] text-muted">
+                      <span className="truncate" title={i.location}>{i.location}</span>
+                      <PathInfo path={i.location ?? ''} />
+                    </p>
                     <p className="truncate text-[11.5px] text-faint" title={formatDate(i.trashedAt, true)}>
                       {i.type === 'folder' ? (i.itemCount === undefined ? '—' : t('pages.common.itemCount', { count: i.itemCount })) : formatBytes(i.size)} · {i.trashedAt ? relativeTime(i.trashedAt) : '—'}
                     </p>
@@ -166,7 +256,7 @@ export default function TrashPage() {
                 </thead>
                 <tbody className="divide-y divide-line">
                   {items.map((i) => (
-                    <tr key={i.id} className={cn('hover:bg-hover/60', sel.has(i.id) && 'bg-accent-soft')} onClick={() => toggle(i.id)} onDoubleClick={() => look(i)}>
+                    <tr key={i.id} {...pressHandlers(i)} className={cn('no-select hover:bg-hover/60', sel.has(i.id) && 'bg-accent-soft')} onClick={(e) => select(e, i)} onDoubleClick={() => look(i)}>
                       <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" aria-label={t('pages.trash.selectItem', { name: i.name })} checked={sel.has(i.id)} onChange={() => toggle(i.id)} className="accent-[var(--c-accent)]" />
                       </td>
@@ -176,7 +266,12 @@ export default function TrashPage() {
                           <span className="truncate">{i.name}</span>
                         </div>
                       </td>
-                      <td className="max-w-[260px] truncate px-3 py-2.5 text-muted" title={i.location}>{i.location}</td>
+                      <td className="max-w-[260px] px-3 py-2.5 text-muted">
+                        <span className="flex min-w-0 items-center gap-0.5">
+                          <span className="truncate" title={i.location}>{i.location}</span>
+                          <PathInfo path={i.location ?? ''} />
+                        </span>
+                      </td>
                       <td className="px-3 py-2.5 text-muted tabular-nums">{i.type === 'folder' ? (i.itemCount === undefined ? '—' : t('pages.common.itemCount', { count: i.itemCount })) : formatBytes(i.size)}</td>
                       <td className="px-3 py-2.5 text-muted" title={formatDate(i.trashedAt, true)}>{i.trashedAt ? relativeTime(i.trashedAt) : '—'}</td>
                       <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>

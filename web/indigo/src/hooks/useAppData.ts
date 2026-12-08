@@ -3,9 +3,14 @@ import type { ServerAddress } from '../types';
 import { useT } from '../i18n';
 import { addressLabel as connectionAddressLabel, type ConnectionInfo } from '../utils/connection';
 import { activityService, deviceService, shareService, storageService } from '../services';
+import { setHostClient } from '../utils/hostClient';
 import { useServiceQuery } from './useServiceQuery';
 
-export const useServerInfo = () => useServiceQuery(() => storageService.getServerInfo(), [], ['settings']);
+export const useServerInfo = () => {
+  const q = useServiceQuery(() => storageService.getServerInfo(), [], ['settings']);
+  if (q.data) setHostClient(q.data.client);
+  return q;
+};
 export const useStorageInfo = () => useServiceQuery(() => storageService.getStorageInfo(), [], ['storage']);
 export const useDevices = () => useServiceQuery(() => deviceService.getDevices(), [], ['devices']);
 export const useActivities = (limit = 20) => useServiceQuery(() => activityService.getActivities(limit), [limit], ['activity']);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCheck, CopyCheck, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { CheckCheck, CopyCheck, FolderCheck, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { duplicateService, fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../hooks/fileActions';
@@ -10,6 +10,7 @@ import { useCan } from '../stores/authStore';
 import { useUi } from '../stores/uiStore';
 import { Badge, Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, Progress } from '../components/common/ui';
 import { Thumbnail } from '../components/files/FileIcon';
+import { PathInfo } from '../components/common/PathInfo';
 import { DropdownMenu } from '../components/common/Menu';
 import { buildItemMenu } from '../components/files/FileContextMenu';
 import { isItemLocked } from '../utils/permissions';
@@ -197,7 +198,10 @@ function ItemRow(p: ItemProps) {
           <span className="min-w-0 truncate text-[13px] font-medium" title={item.name}>{item.name}</span>
           <Badges {...p} />
         </p>
-        <p className="truncate text-[12px] text-muted" title={item.location}>{item.location || t('actions.home')}</p>
+        <p className="flex min-w-0 items-center gap-0.5 text-[12px] text-muted">
+          <span className="truncate" title={item.location}>{item.location || t('actions.home')}</span>
+          <PathInfo path={item.location ?? ''} />
+        </p>
         <p className="truncate text-[11.5px] text-faint tabular-nums">
           {sizeLine(item)} · {formatDate(item.modifiedAt, true)}
         </p>
@@ -223,7 +227,10 @@ function ItemTile(p: ItemProps) {
       </div>
       <div className="min-w-0 px-2.5 pt-2">
         <p className="truncate text-[13px] font-medium" title={item.name}>{item.name}</p>
-        <p className="truncate text-[11.5px] text-muted" title={item.location}>{item.location || t('actions.home')}</p>
+        <p className="flex min-w-0 items-center gap-0.5 text-[11.5px] text-muted">
+          <span className="truncate" title={item.location}>{item.location || t('actions.home')}</span>
+          <PathInfo path={item.location ?? ''} />
+        </p>
         <p className="truncate text-[11.5px] text-faint tabular-nums">{sizeLine(item)}</p>
       </div>
       <div className="mt-auto flex justify-end px-1 pb-1">
@@ -266,6 +273,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
   const q = useServiceQuery(() => duplicateService.getScan(scan.id), [scan.id, scan.status], ['files']);
   const groups = useMemo(() => q.data?.groups ?? [], [q.data]);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [byFolderOpen, setByFolderOpen] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const visual = scan.mode === 'visual';
   const [view, setView] = useState<'list' | 'grid'>(() => (localStorage.getItem(VIEW_KEY) as 'list' | 'grid' | null) ?? (visual ? 'grid' : 'list'));
@@ -288,6 +296,26 @@ function Results({ scan }: { scan: DuplicateScan }) {
   /** Everything but the first item; only for byte-identical files, similar ones need a look each. */
   const extras = (g: DuplicateGroup) => g.items.slice(1).filter((i) => !locked(i)).map((i) => i.id);
   const exact = groups.filter((g) => g.kind === 'exact');
+  // Folders that hold duplicates, with the files in each; choosing a folder selects its files.
+  const byFolder = (() => {
+    const m = new Map<string, { key: string; location: string; ids: string[] }>();
+    for (const g of groups)
+      for (const i of g.items) {
+        if (locked(i)) continue;
+        const key = i.parentId ?? 'root';
+        const e = m.get(key) ?? { key, location: i.location || t('actions.home'), ids: [] };
+        e.ids.push(i.id);
+        m.set(key, e);
+      }
+    return [...m.values()].sort((a, b) => b.ids.length - a.ids.length || a.location.localeCompare(b.location));
+  })();
+  const folderState = (ids: string[]) => (ids.every((id) => sel.has(id)) ? 'all' : ids.some((id) => sel.has(id)) ? 'some' : 'none');
+  const toggleFolder = (ids: string[]) => {
+    const n = new Set(sel);
+    if (folderState(ids) === 'all') ids.forEach((id) => n.delete(id));
+    else ids.forEach((id) => n.add(id));
+    setSel(n);
+  };
 
   const remove = async () => {
     const whole = groups.filter((g) => g.items.every((i) => sel.has(i.id)));
@@ -325,6 +353,11 @@ function Results({ scan }: { scan: DuplicateScan }) {
             {t('duplicates.selectExtras')}
           </Button>
         )}
+        {byFolder.length > 1 && (
+          <Button size="sm" icon={<FolderCheck className="size-3.5" />} aria-expanded={byFolderOpen} onClick={() => setByFolderOpen((v) => !v)}>
+            {t('duplicates.byFolder.button')}
+          </Button>
+        )}
         {selected.length > 0 && (
           <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>
             {t('duplicates.clearSelection')}
@@ -342,6 +375,40 @@ function Results({ scan }: { scan: DuplicateScan }) {
           {t('duplicates.trash')}
         </Button>
       </div>
+      {byFolderOpen && byFolder.length > 1 && (
+        <Card className="p-3">
+          <div className="mb-2 flex items-center gap-2">
+            <p className="mr-auto text-[13px] font-medium">{t('duplicates.byFolder.title')}</p>
+            <IconButton size="sm" label={t('common.actions.close')} onClick={() => setByFolderOpen(false)} className="size-6">
+              <X className="size-3.5" />
+            </IconButton>
+          </div>
+          <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
+          <ul className="grid max-h-72 gap-0.5 overflow-auto">
+            {byFolder.map((f) => {
+              const st = folderState(f.ids);
+              return (
+                <li key={f.key}>
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-hover">
+                    <input
+                      type="checkbox"
+                      checked={st === 'all'}
+                      ref={(el) => {
+                        if (el) el.indeterminate = st === 'some';
+                      }}
+                      onChange={() => toggleFolder(f.ids)}
+                      className="size-4 shrink-0 accent-[var(--c-accent)]"
+                    />
+                    <span className="min-w-0 flex-1 truncate" title={f.location}>{f.location}</span>
+                    <PathInfo path={f.location} />
+                    <span className="shrink-0 text-[12px] text-muted tabular-nums">{t('duplicates.byFolder.count', { count: f.ids.length })}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
       {groups.slice(0, limit).map((g) => (
         <Card key={g.id} className="overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-2">

@@ -18,6 +18,7 @@ import (
 	"lanova/desktop/internal/files"
 	"lanova/desktop/internal/fsx"
 	"lanova/desktop/internal/netinfo"
+	"lanova/desktop/internal/reveal"
 	"lanova/desktop/internal/server"
 	"lanova/desktop/internal/sysinfo"
 	"lanova/desktop/internal/thumbs"
@@ -118,6 +119,7 @@ func New(d Deps) *Handler {
 	priv("GET /api/files/{id}/archive", a.archiveContents)
 	priv("GET /api/files/{id}/thumbnail", a.thumbnail)
 	priv("POST /api/files/{id}/duplicate", a.duplicate)
+	priv("POST /api/files/{id}/reveal", a.revealFile)
 	priv("GET /api/search", a.search)
 
 	priv("POST /api/tasks", a.startTask)
@@ -133,6 +135,7 @@ func New(d Deps) *Handler {
 	priv("DELETE /api/duplicates/scans/{id}", a.deleteDuplicateScan)
 
 	priv("GET /api/trash", a.trashList)
+	priv("GET /api/trash/locations", a.trashLocations)
 	priv("DELETE /api/trash", a.trashEmpty)
 	priv("POST /api/trash/restore", a.trashRestore)
 	priv("POST /api/trash/{id}/restore", a.trashRestoreOne)
@@ -263,6 +266,8 @@ type webThemes struct {
 type clientInfo struct {
 	IP     string `json:"ip"`
 	IsHost bool   `json:"isHost"`
+	// CanReveal: the client is the host and the host can open its file manager.
+	CanReveal bool `json:"canReveal"`
 }
 
 func (a *API) serverInfo(w http.ResponseWriter, r *http.Request, c *reqCtx) {
@@ -287,6 +292,7 @@ func (a *API) serverInfo(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	if ip, err := netip.ParseAddr(c.ip); err == nil {
 		ip = ip.Unmap()
 		info.Client = clientInfo{IP: ip.String(), IsHost: netinfo.IsHostAddress(ip)}
+		info.Client.CanReveal = info.Client.IsHost && reveal.Supported()
 	}
 	switch s.State {
 	case server.Running:

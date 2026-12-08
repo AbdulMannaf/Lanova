@@ -26,6 +26,7 @@ import {
   Upload,
   X,
   Link2,
+  MonitorUp,
 } from 'lucide-react';
 import type { MenuItem } from '../common/Menu';
 import type { FileItem, PanelId } from '../../types';
@@ -35,6 +36,7 @@ import { useUi } from '../../stores/uiStore';
 import { useBrowser } from '../../stores/browserStore';
 import { isArchive, isEditable, isPreviewable } from '../../utils/files';
 import { t } from '../../i18n';
+import { canRevealOnHost } from '../../utils/hostClient';
 
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -66,13 +68,14 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 'dz', label: t('files.contextMenu.openInDropZone'), icon: <PanelRight />, hidden: !isFolder || panel === 'dropzone', onSelect: () => fileActions.openInDropZone(item.id) },
     { key: 'main', label: t('files.contextMenu.openInMain'), icon: <FolderOpen />, hidden: !isFolder || panel !== 'dropzone', onSelect: () => fileActions.openFolderInMain(item.id) },
     { key: 'loc', label: t('files.contextMenu.showInFolder'), icon: <FolderSymlink />, hidden: multi || !item.location, onSelect: () => fileActions.showInFolder(item) },
+    { key: 'reveal', label: t('files.contextMenu.showOnHost'), icon: <MonitorUp />, hidden: multi || !canRevealOnHost() || !!item.isTrashed, onSelect: () => fileActions.reveal(item) },
     { key: 's1', separator: true },
     { key: 'download', label: multi ? t('files.contextMenu.downloadMany', { count: sel.length }) : t('files.contextMenu.download'), icon: <Download />, hint: multi || isFolder ? t('files.contextMenu.zipHint') : undefined, onSelect: () => fileActions.download(sel) },
     { key: 'share', label: t('files.contextMenu.share'), icon: <Share2 />, hidden: multi, disabled: !canWrite('files.download'), onSelect: () => fileActions.share(item) },
     { key: 'star', label: allStarred ? t('files.contextMenu.removeStar') : t('files.contextMenu.addStar'), icon: <Star />, disabled: !canWrite('files.star'), onSelect: () => fileActions.toggleStar(sel) },
     { key: 's2', separator: true },
     { key: 'rename', label: t('files.contextMenu.rename'), icon: <Pencil />, shortcut: 'F2', hidden: multi, disabled: !write || !canWrite('files.rename') || isItemLocked(item), title: protectedHint([item]), onSelect: () => fileActions.rename(item) },
-    { key: 'dup', label: t('files.contextMenu.duplicate'), icon: <CopyPlus />, shortcut: `${MOD}D`, hidden: multi || item.type === 'folder', disabled: !write || !canWrite('files.copy'), onSelect: () => fileActions.duplicate(item) },
+    { key: 'dup', label: multi ? t('files.contextMenu.duplicateMany', { count: sel.length }) : t('files.contextMenu.duplicate'), icon: <CopyPlus />, shortcut: `${MOD}D`, disabled: !write || !canWrite('files.copy'), onSelect: () => fileActions.duplicate(sel) },
     { key: 'copy', label: t('files.contextMenu.copy'), icon: <Copy />, shortcut: `${MOD}C`, onSelect: () => fileActions.copyToClipboard(sel, 'copy') },
     { key: 'cut', label: t('files.contextMenu.cut'), icon: <Scissors />, shortcut: `${MOD}X`, disabled: !write || !canWrite('files.move') || selLocked, title: selHint, onSelect: () => fileActions.copyToClipboard(sel, 'cut') },
     { key: 'pasteInto', label: t('files.contextMenu.pasteInto'), icon: <ClipboardPaste />, hidden: !isFolder || !clip, disabled: !canWrite(clip?.mode === 'cut' ? 'files.move' : 'files.copy') || isTreeLocked(item), title: protectedHint([item]), onSelect: () => fileActions.paste(item.id) },
@@ -85,7 +88,7 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 'compress', label: multi ? t('files.contextMenu.compressMany', { count: sel.length }) : t('files.contextMenu.compress'), icon: <FileArchive />, disabled: !write || !canWrite('files.archive'), onSelect: () => fileActions.compress(sel) },
     { key: 's3', separator: true },
     { key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(sel) },
-    { key: 'info', label: t('files.contextMenu.info'), icon: <Info />, shortcut: 'Alt+Enter', hidden: multi, onSelect: () => fileActions.info(item) },
+    { key: 'info', label: t('files.contextMenu.info'), icon: <Info />, shortcut: 'Alt+Enter', onSelect: () => fileActions.info(sel) },
     { key: 'preview', label: t('files.contextMenu.preview'), icon: <Eye />, shortcut: 'Space', hidden: multi || !isPreviewable(item), onSelect: () => fileActions.preview(item, siblings) },
     { key: 's4', separator: true },
     { key: 'trash', label: multi ? t('files.contextMenu.trashMany', { count: sel.length }) : t('files.contextMenu.trash'), icon: <Trash />, shortcut: 'Del', danger: true, disabled: !write || !canWrite('files.trash') || selLocked, title: selHint, onSelect: () => fileActions.trash(sel) },

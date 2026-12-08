@@ -1,13 +1,13 @@
 import { fileService } from '../services';
 import { ConflictError, ServiceError, UploadBatchError, errorMessage } from '../services/errors';
 import { useBrowser } from '../stores/browserStore';
-import { dialogs } from '../stores/dialogStore';
+import { dialogs, type ConflictChoice } from '../stores/dialogStore';
 import { useSettings } from '../stores/settingsStore';
 import { toast } from '../stores/toastStore';
 import { startScan } from '../stores/duplicateStore';
 import { clearSelections, runTask } from '../stores/taskStore';
 import { setTransferAbort, useUi, type PreviewSource } from '../stores/uiStore';
-import type { FileItem, PanelId, UploadDescriptor } from '../types';
+import type { FileItem, MoveConflict, PanelId, UploadDescriptor } from '../types';
 import type { UploadProgress } from '../services/types';
 import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
@@ -40,6 +40,23 @@ async function folderName(id: string | null) {
   } catch {
     return t('actions.folderFallback');
   }
+}
+
+/** A free name ("Report (2).pdf") in the destination for each clashing item, none used twice. */
+async function suggestNames(conflicts: MoveConflict[], destinationId: string | null): Promise<Record<string, string>> {
+  let taken = new Set<string>();
+  try {
+    taken = new Set((await fileService.getFiles(destinationId)).map((f) => f.name));
+  } catch {
+    /* suggestions only: the host still checks */
+  }
+  const out: Record<string, string> = {};
+  for (const c of conflicts) {
+    taken.add(c.name);
+    out[c.itemId] = uniqueName(c.name, taken);
+    taken.add(out[c.itemId]);
+  }
+  return out;
 }
 
 function report(e: unknown, title = t('actions.failed')) {
@@ -147,7 +164,32 @@ export const fileActions = {
   /** Extracts an archive into a new folder next to it (background task). */
   async extract(item: FileItem) {
     if (!guardWrite('files.extract')) return;
-    await runTask({ type: 'extract', itemId: item.id }, item.name);
+    // The new folder is named after the archive; when that name is taken, ask for another one.
+    const folder = item.name.replace(/\.(tar\.gz|tgz|zip|tar|gz)$/i, '') || item.name;
+    let siblings: FileItem[] = [];
+    try {
+      siblings = await fileService.getFiles(item.parentId);
+    } catch {
+      /* the host still makes the name unique */
+    }
+    let name: string | undefined;
+    const existing = siblings.find((s) => s.name.toLowerCase() === folder.toLowerCase());
+    let conflicts: MoveConflict[] = existing ? [{ itemId: item.id, name: folder, existingId: existing.id }] : [];
+    for (;;) {
+      if (conflicts.length) {
+        const r = await dialogs.conflict({ conflicts, destinationName: await folderName(item.parentId), mode: 'extract', suggestions: { [item.id]: uniqueName(folder, new Set(siblings.map((s) => s.name))) } });
+        if (!r || r.resolution !== 'rename') return;
+        name = r.names[item.id];
+      }
+      try {
+        await runTask({ type: 'extract', itemId: item.id, name }, item.name);
+        return;
+      } catch (e) {
+        if (!(e instanceof ConflictError)) return report(e, t('actions.failed'));
+        conflicts = e.conflicts.length ? e.conflicts : [{ itemId: item.id, name: name ?? folder, existingId: '' }];
+        siblings = await fileService.getFiles(item.parentId).catch(() => siblings);
+      }
+    }
   },
 
   /** Compresses items into an archive (ZIP, TAR or TAR.GZ) next to them (background task). */
@@ -309,37 +351,35 @@ export const fileActions = {
       await dialogs.alert({ title: mode === 'move' ? t('actions.transfer.cantMove', { count }) : t('actions.transfer.cantCopy', { count }), message: v.errors.length === 1 ? v.errors[0] : t('actions.transfer.someInvalid'), detail: v.errors.length > 1 ? v.errors : undefined });
       return false;
     }
-    let resolution: 'replace' | 'keepBoth' | undefined;
-    if (v.conflicts.length) {
-      const r = await dialogs.conflict({ conflicts: v.conflicts, destinationName: destName, mode });
-      if (!r) return false;
-      resolution = r;
-    }
-    // A background task with progress; a conflict that appears meanwhile is asked about again.
-    const run = (res?: 'replace' | 'keepBoth') =>
-      runTask({ type: mode, itemIds: ids, destinationFolderId: destinationId, resolution: res }, t(mode === 'move' ? 'tasks.title.moveTo' : 'tasks.title.copyTo', { count, destination: destName }), (task) => {
-        if (mode === 'move' && USE_MOCK_API) useUi.getState().flash(ids);
-        toast.success(doneTitle(), t(res === 'replace' ? 'actions.transfer.toReplaced' : 'actions.transfer.to', { destination: destName }));
-        void task;
-      });
-    try {
-      const started = await run(resolution);
-      if (started) clearSelections();
-      return !!started;
-    } catch (e) {
-      if (e instanceof ConflictError) {
-        const r = await dialogs.conflict({ conflicts: e.conflicts, destinationName: destName, mode });
+    // A background task with progress. Name clashes (found up front, or by the host when the
+    // task starts) ask for new names or replacing, as often as needed.
+    let conflicts = v.conflicts;
+    let choice: ConflictChoice | undefined;
+    for (;;) {
+      if (conflicts.length) {
+        const r = await dialogs.conflict({ conflicts, destinationName: destName, mode, suggestions: await suggestNames(conflicts, destinationId) });
         if (!r) return false;
-        try {
-          await (mode === 'move' ? fileService.moveItems(ids, destinationId, r) : fileService.copyItems(ids, destinationId, r));
-          (['main', 'dropzone'] as const).forEach((p) => useBrowser.getState().clearSelection(p));
-          toast.success(doneTitle(), t('actions.transfer.to', { destination: destName }));
-          return true;
-        } catch (e2) {
-          report(e2, failTitle());
+        choice = r;
+      }
+      const res = choice;
+      try {
+        const started = await runTask(
+          { type: mode, itemIds: ids, destinationFolderId: destinationId, resolution: res?.resolution, names: res?.resolution === 'rename' ? res.names : undefined },
+          t(mode === 'move' ? 'tasks.title.moveTo' : 'tasks.title.copyTo', { count, destination: destName }),
+          () => {
+            if (mode === 'move' && USE_MOCK_API) useUi.getState().flash(ids);
+            toast.success(doneTitle(), t(res?.resolution === 'replace' ? 'actions.transfer.toReplaced' : 'actions.transfer.to', { destination: destName }));
+          },
+        );
+        if (started) clearSelections();
+        return !!started;
+      } catch (e) {
+        if (!(e instanceof ConflictError)) {
+          report(e, failTitle());
+          return false;
         }
-      } else report(e, failTitle());
-      return false;
+        conflicts = e.conflicts;
+      }
     }
   },
 
@@ -394,15 +434,24 @@ export const fileActions = {
     }
   },
 
-  async duplicate(item: FileItem) {
-    if (!guardWrite('files.copy')) return;
-    try {
-      const c = await fileService.duplicateFile(item.id);
-      useUi.getState().flash([c.id]);
-      toast.success(t('actions.duplicate.done'), t('actions.duplicate.doneBody', { name: c.name }));
-    } catch (e) {
-      report(e, t('actions.duplicate.failed'));
+  /** Copies each item next to itself under a free name ("Report (2).pdf"); files and folders. */
+  async duplicate(items: FileItem | FileItem[]) {
+    const list = Array.isArray(items) ? items : [items];
+    if (!list.length || !guardWrite('files.copy')) return;
+    const made: FileItem[] = [];
+    const failed: string[] = [];
+    for (const item of list) {
+      try {
+        made.push(await fileService.duplicateFile(item.id));
+      } catch (e) {
+        failed.push(`${item.name}: ${errorMessage(e)}`);
+      }
     }
+    if (made.length) {
+      useUi.getState().flash(made.map((c) => c.id));
+      toast.success(t('actions.duplicate.done', { count: made.length }), made.length === 1 ? t('actions.duplicate.doneBody', { name: made[0].name }) : undefined);
+    }
+    if (failed.length) toast.error(t('actions.duplicate.failed'), failed.slice(0, 3).join('\n'));
   },
 
   async download(items: FileItem[]) {
@@ -493,8 +542,20 @@ export const fileActions = {
     void dialogs.share(item);
   },
 
-  info(item: FileItem) {
-    void dialogs.info(item);
+  /** Get info: one item's details, or totals for a selection. */
+  info(items: FileItem | FileItem[]) {
+    const list = Array.isArray(items) ? items : [items];
+    if (list.length === 1) void dialogs.info(list[0]);
+    else if (list.length) void dialogs.infoMany(list);
+  },
+
+  /** Opens the item in the host's file manager (only offered to a browser on the host itself). */
+  async reveal(item: FileItem) {
+    try {
+      await fileService.revealOnHost(item.id);
+    } catch (e) {
+      report(e, t('actions.reveal.failed'));
+    }
   },
 
   copyToClipboard(items: FileItem[], mode: 'copy' | 'cut') {

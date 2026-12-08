@@ -45,7 +45,8 @@ data class FileItemJson(
     val protected: String? = null,
 )
 
-@Serializable data class MoveConflict(val itemId: String, val name: String, val existingId: String)
+/** [self]: a copy into the item's own folder (sent only when true). */
+@Serializable data class MoveConflict(val itemId: String, val name: String, val existingId: String, val self: Boolean? = null)
 
 @Serializable
 data class MoveValidation(val ok: Boolean, val errors: List<String>, val conflicts: List<MoveConflict>, val noop: Boolean)
@@ -413,7 +414,9 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
                 continue
             }
             val target = dest.loc.child(name)
-            if (target != src.loc && io { dest.provider.stat(target.rel) } != null) {
+            if (mode == "copy" && target == src.loc) {
+                conflicts += MoveConflict(ItemIds.encode(src.loc), name, ItemIds.encode(src.loc), self = true)
+            } else if (target != src.loc && io { dest.provider.stat(target.rel) } != null) {
                 conflicts += MoveConflict(ItemIds.encode(src.loc), name, ItemIds.encode(target))
             }
         }
@@ -428,16 +431,20 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
      */
     suspend fun transfer(
         user: User, ids: List<String>, destId: String?, mode: String, resolution: String?, onReplace: suspend (Resolved) -> Unit,
-        ctl: OpControl = OpControl.NONE, onDone: suspend (Transferred) -> Unit = {},
+        ctl: OpControl = OpControl.NONE, onDone: suspend (Transferred) -> Unit = {}, names: Map<String, String> = emptyMap(),
     ): List<Transferred> {
-        val (dest, sources) = checkTransfer(user, ids, destId, mode, resolution)
+        val (dest, sources) = checkTransfer(user, ids, destId, mode, resolution, names)
+        val chosen = chosenNames(ids, sources, resolution, names)
         val out = mutableListOf<Transferred>()
-        for (src in sources) {
+        for ((i, src) in sources.withIndex()) {
             ctl.check()
-            if (mode == "move" && src.loc.parent == dest.loc) continue
-            var name = src.entry.name
+            val newName = chosen[i]
+            if (mode == "move" && src.loc.parent == dest.loc && (newName == null || newName == src.entry.name)) continue
+            var name = newName ?: src.entry.name
             val existing = io { dest.provider.stat(dest.loc.child(name).rel) }
-            if (mode == "copy" && dest.loc.child(name) == src.loc) {
+            if (newName != null) {
+                // Validated free by checkTransfer.
+            } else if (mode == "copy" && dest.loc.child(name) == src.loc) {
                 name = uniqueName(dest.provider, dest.loc, name, src.entry.isDirectory) // a copy into its own folder
             } else if (existing != null && dest.loc.child(name) != src.loc) {
                 if (resolution == "replace") {
@@ -449,7 +456,10 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
                 }
             }
             val target = dest.loc.child(name)
-            if (mode == "move") {
+            if (mode == "move" && newName != null && src.loc.parent == dest.loc) {
+                io { src.provider.rename(src.loc.rel, name) } // a move into its own folder with a new name
+                stars.moveStars(starKey(src.loc), starKey(target))
+            } else if (mode == "move") {
                 val native = src.provider === dest.provider && io { src.provider.moveWithin(src.loc.rel, dest.loc.rel, name) }
                 if (native) {
                     ctl.bytes(treeBytes(src.provider, src.loc, src.entry))
@@ -475,15 +485,52 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
      * Everything [transfer] refuses before changing anything (403/404/400 `invalid_move`/409 `conflict`);
      * returns the destination and the sources.
      */
-    fun checkTransfer(user: User, ids: List<String>, destId: String?, mode: String, resolution: String?): Pair<Resolved, List<Resolved>> {
+    fun checkTransfer(
+        user: User, ids: List<String>, destId: String?, mode: String, resolution: String?, names: Map<String, String> = emptyMap(),
+    ): Pair<Resolved, List<Resolved>> {
         val dest = resolveFolder(user, destId) ?: throw forbidden("read_only", "Items cannot be placed at the top level. Choose a volume or folder.")
         checkWriteInto(dest.provider)
         val sources = ids.map { resolve(user, it) }
         if (mode == "move") sources.forEach { checkModify(user, it) }
         val v = validate(user, ids, destId, mode)
         if (v.errors.isNotEmpty()) throw badRequest("invalid_move", v.errors.joinToString(" "))
-        if (v.conflicts.isNotEmpty() && resolution.isNullOrEmpty()) throw FileOpException(409, "conflict", "Items with the same name already exist.", v.conflicts)
+        when {
+            resolution == "rename" -> checkRenames(dest, mode, ids, sources, v.conflicts, chosenNames(ids, sources, resolution, names))
+            v.conflicts.isNotEmpty() && resolution.isNullOrEmpty() ->
+                throw FileOpException(409, "conflict", "Items with the same name already exist.", v.conflicts)
+            resolution == "replace" && v.conflicts.any { it.self == true } -> throw badRequest("invalid_move", "An item cannot replace itself.")
+        }
         return dest to sources
+    }
+
+    /** The name chosen for each source (by index) when [resolution] is "rename"; keys are item ids. */
+    private fun chosenNames(ids: List<String>, sources: List<Resolved>, resolution: String?, names: Map<String, String>): List<String?> =
+        if (resolution != "rename") sources.map { null }
+        else sources.mapIndexed { i, s -> names[ids[i]] ?: names[ItemIds.encode(s.loc)] }
+
+    /**
+     * `resolution: "rename"`: every chosen name must be valid (400 `invalid_name`) and free in [dest]; items
+     * without a chosen name must not conflict. Everything is checked before anything changes (409 lists all).
+     */
+    private fun checkRenames(dest: Resolved, mode: String, ids: List<String>, sources: List<Resolved>, conflicts: List<MoveConflict>, chosen: List<String?>) {
+        chosen.forEach { n -> if (n != null && !PathRules.isValidName(n)) throw badRequest("invalid_name", "\"$n\" is not a valid name.") }
+        chosen.forEach { n -> if (n != null && PathRules.isForbidden(dest.loc.child(n).rel)) throw forbidden("protected", "This location is not accessible.") }
+        val out = mutableListOf<MoveConflict>()
+        val taken = HashSet<String>()
+        for ((i, src) in sources.withIndex()) {
+            val id = ItemIds.encode(src.loc)
+            val n = chosen[i]
+            if (n == null) {
+                out += conflicts.filter { it.itemId == id || it.itemId == ids[i] }
+                continue
+            }
+            val target = dest.loc.child(n)
+            val sameItem = mode == "move" && src.loc.parent == dest.loc && n.equals(src.entry.name, ignoreCase = true)
+            val existing = if (sameItem) null else io { dest.provider.stat(target.rel) }
+            // Names are compared case-insensitively among the chosen ones, so two items never claim one name.
+            if (existing != null || !taken.add(n.lowercase())) out += MoveConflict(id, n, ItemIds.encode(target))
+        }
+        if (out.isNotEmpty()) throw FileOpException(409, "conflict", "Items with the same name already exist.", out)
     }
 
     /** Total size of the files in a file or folder (links and special files are not counted). */

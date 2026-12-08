@@ -231,14 +231,15 @@ func (r *taskRunner) Shutdown() {
 // ---------- HTTP ----------
 
 type taskBody struct {
-	Type                string   `json:"type"`
-	IDs                 []string `json:"ids"`
-	ItemIDs             []string `json:"itemIds"`
-	ItemID              string   `json:"itemId"`
-	DestinationFolderID *string  `json:"destinationFolderId"`
-	Resolution          string   `json:"resolution"`
-	Name                string   `json:"name"`
-	Format              string   `json:"format"`
+	Type                string            `json:"type"`
+	IDs                 []string          `json:"ids"`
+	ItemIDs             []string          `json:"itemIds"`
+	ItemID              string            `json:"itemId"`
+	DestinationFolderID *string           `json:"destinationFolderId"`
+	Resolution          string            `json:"resolution"`
+	Names               map[string]string `json:"names"`
+	Name                string            `json:"name"`
+	Format              string            `json:"format"`
 }
 
 func (a *API) startTask(w http.ResponseWriter, r *http.Request, c *reqCtx) {
@@ -377,13 +378,18 @@ func (a *API) startTransfer(w http.ResponseWriter, c *reqCtx, b taskBody) {
 		need(w, c, auth.PermTrash)
 		return
 	}
+	names, err := transferNames(c, b.Resolution, b.Names)
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	if err := fsx.CheckWriteInto(dest); err != nil {
 		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, a.runTask(c, mode, itemsName(srcs), "bytes", func(t *task) ([]string, error) {
 		t.setTotal(files.TreeSize(srcs))
-		done, err := files.TransferP(c.sb, srcs, dest, mode, b.Resolution, func(p string) error {
+		done, err := files.TransferP(c.sb, srcs, dest, mode, b.Resolution, names, func(p string) error {
 			return a.Trash.Move(context.Background(), c.user.ID, p)
 		}, t.progress())
 		typ := activity.FileMove
@@ -563,10 +569,29 @@ func (a *API) startExtract(w http.ResponseWriter, c *reqCtx, b taskBody) {
 		fail(w, err)
 		return
 	}
+	chosen := ""
+	if b.Name != "" {
+		if !fsx.ValidName(b.Name) {
+			writeErr(w, http.StatusBadRequest, "invalid_name", fmt.Sprintf("%q is not a valid name", b.Name))
+			return
+		}
+		chosen = filepath.Join(dest, b.Name)
+		if err := c.sb.Check(chosen); err != nil {
+			fail(w, err)
+			return
+		}
+		if _, err := os.Lstat(chosen); err == nil {
+			fail(w, &files.ConflictError{Conflicts: []files.Conflict{{ItemID: fsx.EncodeID(src), Name: b.Name, ExistingID: fsx.EncodeID(chosen)}}})
+			return
+		}
+	}
 	writeJSON(w, http.StatusAccepted, a.runTask(c, "extract", filepath.Base(src), "bytes", func(t *task) ([]string, error) {
-		target := filepath.Join(dest, files.ArchiveFolderName(filepath.Base(src)))
-		if _, err := os.Lstat(target); err == nil {
-			target = files.UniqueName(target)
+		target := chosen
+		if target == "" {
+			target = filepath.Join(dest, files.ArchiveFolderName(filepath.Base(src)))
+			if _, err := os.Lstat(target); err == nil {
+				target = files.UniqueName(target)
+			}
 		}
 		if err := files.Extract(src, target, t.progress(), t.setTotal); err != nil {
 			if !errors.Is(err, os.ErrExist) {

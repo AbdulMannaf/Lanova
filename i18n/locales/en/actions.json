@@ -105,7 +105,10 @@
     "copyHere": "Copy here"
   },
   "duplicate": {
-    "done": "Duplicated",
+    "done": {
+      "one": "Duplicated",
+      "other": "{{count}} items duplicated"
+    },
     "doneBody": "Created \"{{name}}\"",
     "failed": "Could not duplicate"
   },
@@ -179,5 +182,8 @@
       "other": "{{count}} paths copied"
     },
     "failed": "Could not copy the path"
+  },
+  "reveal": {
+    "failed": "Could not open the file manager"
   }
 }

@@ -266,7 +266,7 @@ export function FileBrowser(props: FileBrowserProps) {
     if (mod && key.toLowerCase() === 'c') return handled(), fileActions.copyToClipboard(sel, 'copy');
     if (mod && key.toLowerCase() === 'x') return handled(), fileActions.copyToClipboard(sel, 'cut');
     if (mod && key.toLowerCase() === 'v' && write) return handled(), fileActions.paste(folderId ?? null);
-    if (mod && key.toLowerCase() === 'd' && sel.length === 1 && sel[0].type === 'file') return handled(), fileActions.duplicate(sel[0]);
+    if (mod && key.toLowerCase() === 'd' && sel.length) return handled(), fileActions.duplicate(sel);
     if (mod && e.shiftKey && key.toLowerCase() === 'n' && write) return handled(), fileActions.createFolder(folderId ?? null, panel);
     if (key === 'Escape') {
       if (st.selectedIds.length) handled();
@@ -274,7 +274,7 @@ export function FileBrowser(props: FileBrowserProps) {
     }
     if (key === 'Delete' || (key === 'Backspace' && e.metaKey)) return handled(), e.shiftKey ? fileActions.deletePermanently(sel) : fileActions.trash(sel);
     if (key === 'F2' && sel.length === 1) return handled(), fileActions.rename(sel[0]);
-    if (key === 'Enter' && e.altKey && sel.length === 1) return handled(), fileActions.info(sel[0]);
+    if (key === 'Enter' && e.altKey && sel.length) return handled(), fileActions.info(sel);
     if (key === 'Enter' && sel.length === 1) return handled(), fileActions.openItem(sel[0], panel, list);
     // Space previews the focused item; a multi-selection stays as it is.
     const focusedItem = list.find((i) => i.id === st.focusedId) ?? (sel.length === 1 ? sel[0] : undefined);

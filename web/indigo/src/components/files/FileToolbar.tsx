@@ -14,6 +14,8 @@ import {
   ClipboardPaste,
   Copy,
   CopyCheck,
+  CopyPlus,
+  MonitorUp,
   FileArchive,
   PackageOpen,
   Download,
@@ -47,6 +49,15 @@ import { isItemLocked, protectedHint } from '../../utils/permissions';
 import { dialogs } from '../../stores/dialogStore';
 import { FileIcon } from './FileIcon';
 import { isArchive } from '../../utils/files';
+import { canRevealOnHost } from '../../utils/hostClient';
+import { copyText } from '../../utils/format';
+import { toast } from '../../stores/toastStore';
+
+/** Copies a folder's name and says so. */
+async function copyName(name: string) {
+  if (await copyText(name)) toast.success(tr('files.toolbar.nameCopied'), name);
+  else toast.error(tr('actions.copyPath.failed'));
+}
 
 const KINDS: FileKind[] = ['folder', 'image', 'video', 'audio', 'pdf', 'document', 'spreadsheet', 'presentation', 'text', 'code', 'archive', 'unknown'];
 const DATES: DateFilter[] = ['any', 'today', 'week', 'month', 'year', 'older'];
@@ -118,7 +129,18 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
     { key: 'paste', label: ui.clipboard ? t('files.toolbar.pasteMany', { count: ui.clipboard.ids.length }) : t('files.toolbar.paste'), icon: <ClipboardPaste />, shortcut: 'Ctrl+V', disabled: !ui.clipboard || !write || !canWrite(ui.clipboard.mode === 'cut' ? 'files.move' : 'files.copy'), title: lockHint, onSelect: () => fileActions.paste(folderId) },
     { key: 'dz', label: t('files.toolbar.openInDropZone'), icon: <PanelRight />, onSelect: () => fileActions.openInDropZone(folderId) },
     { key: 'copyPath', label: t('files.toolbar.copyPath'), icon: <Link2 />, disabled: !folderId, onSelect: () => fileActions.copyFolderPath(folderId) },
+    // The open folder itself (not at the top level).
+    { key: 'copyName', label: t('files.toolbar.copyFolderName'), icon: <ClipboardCopy />, hidden: !folder, onSelect: () => folder && void copyName(folder.name) },
     { key: 'dl', label: t('files.toolbar.downloadFolder'), icon: <Download />, hidden: !folder, onSelect: () => folder && fileActions.download([folder]) },
+    { key: 'sepFolder', separator: true, hidden: !folder },
+    { key: 'fstar', label: folder?.isStarred ? t('files.contextMenu.removeStar') : t('files.contextMenu.addStar'), icon: <Star />, hidden: !folder, disabled: !canWrite('files.star'), onSelect: () => folder && fileActions.toggleStar([folder]) },
+    { key: 'fshare', label: t('files.contextMenu.share'), icon: <Share2 />, hidden: !folder, disabled: !canWrite('files.download'), onSelect: () => folder && fileActions.share(folder) },
+    { key: 'fmove', label: t('files.contextMenu.moveTo'), icon: <FolderInput />, hidden: !folder, disabled: !canWrite('files.move') || !folder || isItemLocked(folder), title: folder ? protectedHint([folder]) : undefined, onSelect: () => folder && fileActions.moveTo([folder], 'move') },
+    { key: 'fcopy', label: t('files.contextMenu.copyTo'), icon: <Copy />, hidden: !folder, disabled: !canWrite('files.copy'), onSelect: () => folder && fileActions.moveTo([folder], 'copy') },
+    { key: 'fdup', label: t('files.contextMenu.duplicate'), icon: <CopyPlus />, hidden: !folder, disabled: !canWrite('files.copy'), onSelect: () => folder && fileActions.duplicate(folder) },
+    { key: 'frename', label: t('files.contextMenu.rename'), icon: <Pencil />, hidden: !folder, disabled: !canWrite('files.rename') || !folder || isItemLocked(folder), title: folder ? protectedHint([folder]) : undefined, onSelect: () => folder && fileActions.rename(folder) },
+    { key: 'freveal', label: t('files.contextMenu.showOnHost'), icon: <MonitorUp />, hidden: !folder || !canRevealOnHost(), onSelect: () => folder && fileActions.reveal(folder) },
+    { key: 'finfo', label: t('files.contextMenu.info'), icon: <Info />, hidden: !folder, onSelect: () => folder && fileActions.info(folder) },
     { key: 'dlall', label: t('files.toolbar.downloadAll'), icon: <Download />, disabled: !allItems.length, onSelect: () => fileActions.download(allItems) },
     { key: 'sep', separator: true },
     { key: 'dupes', label: t('duplicates.findHere'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(folder) },
@@ -290,9 +312,10 @@ export function SelectionBar({ items, onClear, readOnly, panel = 'main' }: { ite
       ? [
           { key: 'rename', label: t('files.selection.rename'), icon: <Pencil />, disabled: !write || !canWrite('files.rename') || isItemLocked(single), title: protectedHint([single]), onSelect: () => fileActions.rename(single) },
           { key: 'share', label: t('files.selection.share'), icon: <Share2 />, disabled: !canWrite('files.download'), onSelect: () => fileActions.share(single) },
-          { key: 'info', label: t('files.selection.info'), icon: <Info />, onSelect: () => fileActions.info(single) },
         ]
       : []),
+    { key: 'duplicate', label: t('files.contextMenu.duplicate'), icon: <CopyPlus />, disabled: !write || !canWrite('files.copy'), onSelect: () => fileActions.duplicate(items) },
+    { key: 'info', label: t('files.selection.info'), icon: <Info />, onSelect: () => fileActions.info(items) },
     // One or more folders, none of them files: a single scan over all of them (at most 20).
     ...(items.length && items.every((i) => i.type === 'folder')
       ? [{ key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(items) }]
