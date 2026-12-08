@@ -118,5 +118,6 @@
   },
   "moreActions": "More actions for {{name}}",
   "previewGroup": "Preview group",
-  "previewGroupHint": "Look at every file of this group one after another (← → or swipe)"
+  "previewGroupHint": "Look at every file of this group one after another (← → or swipe)",
+  "folderCount": "{{count}} folders"
 }

@@ -9,6 +9,7 @@ import FilesPage from '../pages/FilesPage';
 
 // Secondary pages are code-split.
 const RecentPage = lazy(() => import('../pages/RecentPage'));
+const RecentFoldersPage = lazy(() => import('../pages/RecentFoldersPage'));
 const StarredPage = lazy(() => import('../pages/StarredPage'));
 const SharedPage = lazy(() => import('../pages/SharedPage'));
 const DevicesPage = lazy(() => import('../pages/DevicesPage'));
@@ -75,6 +76,7 @@ export const router = createHashRouter([
       { path: 'files', element: <FilesPage /> },
       { path: 'volumes', element: s(<VolumesPage />) },
       { path: 'recent', element: s(<RecentPage />) },
+      { path: 'recent-folders', element: s(<RecentFoldersPage />) },
       { path: 'starred', element: s(<StarredPage />) },
       { path: 'shared', element: s(<SharedPage />) },
       { path: 'devices', element: s(<DevicesPage />) },

@@ -33,7 +33,8 @@
     "rename": "Rename",
     "cantCreate": "A folder can't be created here",
     "newFolderTitle": "New folder in {{name}}",
-    "newFolderName": "New folder"
+    "newFolderName": "New folder",
+    "recent": "Recent destinations"
   },
   "share": {
     "title": "Share \"{{name}}\"",

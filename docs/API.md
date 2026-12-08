@@ -31,7 +31,7 @@ the TypeScript models are in `web/indigo/src/types/index.ts`. Change all three t
   - A missing permission gets `403 { code: "forbidden", permission }`.
   - A path outside the user's allowed folders gets `403 { code: "outside_scope" }`. It is checked after resolving symbolic links and junctions.
 - **Media and downloads:** `GET /files/:id/content`, `/files/:id/thumbnail` and `/files/download` are authorized by the session cookie alone, because `<img>`, `<video>` and download links cannot send headers. GET requests never need the CSRF header.
-  - `/thumbnail` currently returns the original image.
+  - `/thumbnail?size=` returns a small preview (see the table below), never the original file of a large image.
   - HTML, SVG and XML content is served with `Content-Security-Policy: sandbox`, so files from disk can never run script in Lanova's origin.
 - **`429 locked`** also sends a `Retry-After` header. **`403 forbidden`** includes `permission`.
 - **Error body:** `{ message, code?, details? }`. `code` is stable, so UIs translate it; `message` is an English fallback.
@@ -82,7 +82,7 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 | POST | `/folders` | `{ name, parentId }` → `FileItem` |
 | GET | `/files/:id` | → `FileItem` |
 | GET | `/files/:id/content` | raw bytes (preview) |
-| GET | `/files/:id/thumbnail` | image |
+| GET | `/files/:id/thumbnail` | `?size=` longest edge in px (64–1024, default 320). → a JPEG preview (`files.read`), never upscaled, aspect kept; hosts may return a small original image unchanged when it already fits. Images are decoded by the host; other types (videos, PDFs, documents, audio cover art) get previews where the host has a thumbnailer (desktop: the Windows Shell thumbnail handlers, or `ffmpeg` on `PATH` for videos and cover art; Android: the system thumbnail utilities). `Cache-Control: private, max-age=300`; the desktop host also sends an `ETag` (304 on `If-None-Match`). Folders → 400; nothing to show → `404 { code: "not_found", message: "No preview for this item." }`. Works for trash ids too. |
 | PATCH | `/files/:id` | `{ name }` |
 | POST | `/files/delete` | `{ ids, permanent }` |
 | POST | `/files/validate-move` | `{ itemIds, destinationFolderId, mode: 'move'\|'copy' }` → `MoveValidation` |

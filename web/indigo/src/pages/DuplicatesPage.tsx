@@ -174,7 +174,7 @@ function Actions({ item, siblings }: { item: DuplicateItem; siblings: DuplicateI
       <IconButton size="sm" label={t('duplicates.showInFolder', { location: item.location || t('actions.home') })} onClick={() => fileActions.showInFolder(item)}>
         <FolderSymlink className="size-3.5" />
       </IconButton>
-      <IconButton size="sm" label={t('duplicates.preview', { name: item.name })} onClick={() => fileActions.preview(item, siblings)}>
+      <IconButton size="sm" label={t('duplicates.preview', { name: item.name })} onClick={() => fileActions.preview(item, siblings, 'duplicates')}>
         <Eye className="size-3.5" />
       </IconButton>
     </>
@@ -189,8 +189,8 @@ function ItemRow(p: ItemProps) {
   return (
     <li className={cn('flex items-center gap-3 px-3 py-2', checked && 'bg-danger-soft')}>
       <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="size-4 shrink-0 accent-[var(--c-accent)]" />
-      <button type="button" onClick={() => fileActions.preview(item, siblings)} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-16' : 'size-10')}>
-        <Thumbnail item={item} className="size-full" iconClass="size-5" />
+      <button type="button" onClick={() => fileActions.preview(item, siblings, 'duplicates')} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-16' : 'size-10')}>
+        <Thumbnail item={item} size={96} className="size-full" iconClass="size-5" />
       </button>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -213,7 +213,7 @@ function ItemTile(p: ItemProps) {
   return (
     <li className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border bg-surface', checked ? 'border-danger ring-1 ring-danger' : 'border-line')}>
       <div className="relative aspect-[4/3] bg-surface-2">
-        <button type="button" onClick={() => fileActions.preview(item, siblings)} aria-label={t('duplicates.preview', { name: item.name })} className="block size-full">
+        <button type="button" onClick={() => fileActions.preview(item, siblings, 'duplicates')} aria-label={t('duplicates.preview', { name: item.name })} className="block size-full">
           <Thumbnail item={item} className="size-full" iconClass="size-10" />
         </button>
         <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="absolute top-2 left-2 size-4 accent-[var(--c-accent)]" />
@@ -349,7 +349,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
             <Badge tone={g.kind === 'exact' ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
             <span className="text-[12.5px] font-medium">{t('duplicates.files', { count: g.items.length })}</span>
             <span className="mr-auto text-[12px] text-muted tabular-nums">{t('duplicates.reclaim', { size: formatBytes(g.items.slice(1).reduce((n, i) => n + i.size, 0)) })}</span>
-            <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items)} title={t('duplicates.previewGroupHint')}>
+            <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items, 'duplicates')} title={t('duplicates.previewGroupHint')}>
               {t('duplicates.previewGroup')}
             </Button>
             {g.kind === 'exact' && extras(g).length > 0 && (

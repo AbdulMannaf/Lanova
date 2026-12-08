@@ -20,6 +20,7 @@ import (
 	"lanova/desktop/internal/netinfo"
 	"lanova/desktop/internal/server"
 	"lanova/desktop/internal/sysinfo"
+	"lanova/desktop/internal/thumbs"
 	"lanova/desktop/internal/version"
 	"lanova/desktop/internal/webui"
 )
@@ -37,6 +38,8 @@ type Deps struct {
 	AppName func() string
 	// WebTheme returns the configured default web interface theme.
 	WebTheme func() string
+	// ThumbDir caches generated thumbnails ("" = no disk cache).
+	ThumbDir string
 }
 
 type API struct {
@@ -46,6 +49,7 @@ type API struct {
 	dups    *dups.Manager
 	tasks   *taskRunner
 	uploads *uploadStore
+	thumbs  *thumbs.Generator
 }
 
 // Handler is the /api handler plus lifecycle hooks for the web server.
@@ -62,9 +66,12 @@ func (h *Handler) Shutdown() {
 	h.api.events.Shutdown()
 }
 
+// thumbCacheBytes caps the thumbnail disk cache.
+const thumbCacheBytes = 512 << 20
+
 // New builds the /api handler.
 func New(d Deps) *Handler {
-	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore()}
+	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore(), thumbs: thumbs.New(d.ThumbDir, thumbCacheBytes)}
 	mux := http.NewServeMux()
 	pub := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, h) }
 	priv := func(pattern string, h func(http.ResponseWriter, *http.Request, *reqCtx)) {
@@ -109,7 +116,7 @@ func New(d Deps) *Handler {
 	priv("PUT /api/files/{id}/content", a.saveContent)
 	priv("GET /api/files/{id}/type", a.fileType)
 	priv("GET /api/files/{id}/archive", a.archiveContents)
-	priv("GET /api/files/{id}/thumbnail", a.content)
+	priv("GET /api/files/{id}/thumbnail", a.thumbnail)
 	priv("POST /api/files/{id}/duplicate", a.duplicate)
 	priv("GET /api/search", a.search)
 

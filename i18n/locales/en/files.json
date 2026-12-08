@@ -125,7 +125,10 @@
     "contentOf": "Content of {{name}}",
     "inTrash": "In Trash",
     "navigation": "Previous and next file",
-    "counter": "{{index}} / {{total}}"
+    "counter": "{{index}} / {{total}}",
+    "delete": "Delete (move to Trash)",
+    "deletePermanently": "Delete permanently",
+    "moreActions": "More actions"
   },
   "toolbar": {
     "back": "Back (Alt+←)",
@@ -289,7 +292,8 @@
     "pip": "Picture in picture",
     "fullscreen": "Full screen (F)",
     "exitFullscreen": "Exit full screen (F)",
-    "cannotPlay": "This browser can't play this video. Download it to watch it."
+    "cannotPlay": "This browser can't play this video. Download it to watch it.",
+    "cannotPlayFormat": "This browser can't play {{ext}} videos. Download the file to watch it in a video player."
   },
   "archive": {
     "show": "Show contents",
@@ -311,5 +315,12 @@
     "title": "Drop here",
     "move": "Move here",
     "copy": "Copy here"
+  },
+  "audio": {
+    "player": "Audio player: {{name}}",
+    "previous": "Previous file (P)",
+    "next": "Next file (N)",
+    "autoNext": "Play the next file automatically",
+    "cannotPlay": "This browser can't play {{ext}} audio. Download the file to listen to it."
   }
 }

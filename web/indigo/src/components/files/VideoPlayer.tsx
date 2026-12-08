@@ -163,8 +163,8 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
         />
         {waiting && !failed && <LoaderCircle className="pointer-events-none absolute size-10 animate-spin text-white/80" aria-hidden />}
         {failed && (
-          <p className="absolute flex items-center gap-2 rounded-md bg-black/70 px-3 py-2 text-[13px] text-white" role="alert">
-            <TriangleAlert className="size-4 text-amber-300" /> {t('files.video.cannotPlay')}
+          <p className="absolute mx-4 flex max-w-md items-center gap-2 rounded-md bg-black/70 px-3 py-2 text-[13px] text-white" role="alert">
+            <TriangleAlert className="size-4 shrink-0 text-amber-300" /> {t('files.video.cannotPlayFormat', { ext: (/\.([^.]+)$/.exec(name)?.[1] ?? '').toUpperCase() })}
           </p>
         )}
         {!playing && !waiting && !failed && (

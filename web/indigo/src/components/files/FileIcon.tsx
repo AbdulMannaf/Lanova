@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { File, FileArchive, FileCode, FileImage, FileMusic, FileSpreadsheet, FileText, FileType, FileVideoCamera, Folder, FolderLock, Presentation } from 'lucide-react';
+import { File, FileArchive, FileCode, FileImage, FileMusic, FileSpreadsheet, FileText, FileType, FileVideoCamera, Folder, FolderLock, Play, Presentation } from 'lucide-react';
 import type { FileItem, FileKind } from '../../types';
 import { getFileKind } from '../../utils/files';
 import { cn } from '../../utils/format';
@@ -29,13 +29,41 @@ export const FileIcon = memo(function FileIcon({ item, kind, className }: { item
   return <Icon className={cn('shrink-0', color, className ?? 'size-4')} strokeWidth={1.75} />;
 });
 
-/** Lazy thumbnail for images, icon tile otherwise. */
-export const Thumbnail = memo(function Thumbnail({ item, className, iconClass }: { item: FileItem; className?: string; iconClass?: string }) {
+/** Thumbnail URLs the host had none for: asked once per page load, then the icon is shown right away. */
+const missing = new Set<string>();
+
+/** Lazy scaled thumbnail (images, and videos, audio covers, PDFs… where the host has one), icon tile otherwise. */
+export const Thumbnail = memo(function Thumbnail({ item, className, iconClass, size }: { item: FileItem; className?: string; iconClass?: string; size?: number }) {
   const kind = getFileKind(item);
-  const url = fileService.getThumbnailUrl(item);
+  const url = fileService.getThumbnailUrl(item, size);
   const [failed, setFailed] = useState(false);
-  if (url && !failed)
-    return <img src={url} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} className={cn('object-cover', className)} />;
+  if (url && !failed && !missing.has(url)) {
+    const img = (
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onError={() => {
+          missing.add(url);
+          setFailed(true);
+        }}
+        className={cn('object-cover', className)}
+      />
+    );
+    if (kind !== 'video') return img;
+    return (
+      <div className={cn('relative', className)}>
+        {img}
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="flex size-8 items-center justify-center rounded-full bg-black/55 text-white">
+            <Play className="size-4 translate-x-px fill-current" />
+          </span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={cn('flex items-center justify-center', map[kind].bg, className)}>
       <FileIcon item={item} className={iconClass ?? 'size-8'} />

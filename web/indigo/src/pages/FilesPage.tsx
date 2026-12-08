@@ -16,6 +16,7 @@ import { Button, EmptyState, IconButton } from '../components/common/ui';
 import { useT } from '../i18n';
 import { isTreeLocked, protectedHint } from '../utils/permissions';
 import { cn } from '../utils/format';
+import { rememberFolder } from '../utils/recentFolders';
 
 function useDebounced<T>(v: T, ms = 200) {
   const [d, setD] = useState(v);
@@ -47,6 +48,11 @@ export default function FilesPage() {
   }, [location.key, folderId]);
   const contents = useFolderContents(folderId);
   const path = useFolderPath(folderId);
+  // Recently visited folders (this browser): the open folder once its path has loaded.
+  const opened = path.data?.[path.data.length - 1];
+  useEffect(() => {
+    if (folderId && opened?.id === folderId) rememberFolder('visited', opened);
+  }, [folderId, opened]);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);

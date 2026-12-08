@@ -11,7 +11,7 @@ import { sortItems } from '../utils/files';
 import { useT } from '../i18n';
 
 /** Shared layout for Recent / Starred / Shared-items style flat lists. Reuses FileBrowser. */
-export function FlatListPage({ title, description, icon, query, empty, defaultSort = 'name', keepOrder }: { title: string; description: string; icon: ReactNode; query: QueryState<FileItem[]>; empty: ReactNode; defaultSort?: SortField; keepOrder?: boolean }) {
+export function FlatListPage({ title, description, icon, query, empty, defaultSort = 'name', keepOrder, extraActions }: { title: string; description: string; icon: ReactNode; query: QueryState<FileItem[]>; empty: ReactNode; defaultSort?: SortField; keepOrder?: boolean; extraActions?: ReactNode }) {
   const { t } = useT();
   const viewMode = useUi((s) => s.viewMode);
   const setUi = useUi((s) => s.set);
@@ -32,6 +32,7 @@ export function FlatListPage({ title, description, icon, query, empty, defaultSo
         description={t('pages.flatList.description', { description, count: query.data?.length ?? 0 })}
         actions={
           <>
+            {extraActions}
             <Input icon={<Search className="size-3.5" />} placeholder={t('pages.flatList.filterPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)} className="w-56" aria-label={t('pages.flatList.filter')} />
             <div className="flex items-center rounded-md border border-line p-0.5">
               <IconButton size="sm" label={t('pages.common.gridView')} active={viewMode === 'grid'} onClick={() => setUi({ viewMode: 'grid' })} className="size-6">

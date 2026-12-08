@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { TaskType, DateFilter, FileItem, FileKind, PanelId, SortDirection, SortField, ViewMode } from '../types';
 import { useSettings } from './settingsStore';
 
+export type PreviewSource = 'duplicates' | 'trash';
+
 export interface Transfer {
   id: string;
   /** 'scan' = duplicate scan on the host: total is 100 and loaded a percentage. */
@@ -64,7 +66,8 @@ interface UiStore {
   dateFilter: DateFilter;
   search: string;
   globalSearch: boolean;
-  preview: { item: FileItem; siblings: FileItem[] } | null;
+  /** source: the page the preview was opened from, for actions only offered there (Duplicate files, Trash). */
+  preview: { item: FileItem; siblings: FileItem[]; source?: PreviewSource } | null;
   /** Text/code file open in the editor (components/files/code/FileEditor). */
   editor: { item: FileItem } | null;
   clipboard: { mode: 'copy' | 'cut'; ids: string[]; names: string[] } | null;

@@ -290,9 +290,12 @@ export function SelectionBar({ items, onClear, readOnly, panel = 'main' }: { ite
       ? [
           { key: 'rename', label: t('files.selection.rename'), icon: <Pencil />, disabled: !write || !canWrite('files.rename') || isItemLocked(single), title: protectedHint([single]), onSelect: () => fileActions.rename(single) },
           { key: 'share', label: t('files.selection.share'), icon: <Share2 />, disabled: !canWrite('files.download'), onSelect: () => fileActions.share(single) },
-          ...(single.type === 'folder' ? [{ key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(single) }] : []),
           { key: 'info', label: t('files.selection.info'), icon: <Info />, onSelect: () => fileActions.info(single) },
         ]
+      : []),
+    // One or more folders, none of them files: a single scan over all of them (at most 20).
+    ...(items.length && items.every((i) => i.type === 'folder')
+      ? [{ key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(items) }]
       : []),
     { key: 'trash', label: t('files.selection.delete'), icon: <Trash />, danger: true, disabled: !write || !canWrite('files.trash') || locked, title: hint, onSelect: () => fileActions.trash(items) },
     { key: 'perm', label: t('files.selection.deletePermanently'), icon: <X />, danger: true, disabled: !write || !canWrite('files.deletePermanent') || locked, title: hint, onSelect: () => fileActions.deletePermanently(items) },

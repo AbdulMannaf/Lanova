@@ -6,7 +6,7 @@ import { useSettings } from '../stores/settingsStore';
 import { toast } from '../stores/toastStore';
 import { startScan } from '../stores/duplicateStore';
 import { clearSelections, runTask } from '../stores/taskStore';
-import { setTransferAbort, useUi } from '../stores/uiStore';
+import { setTransferAbort, useUi, type PreviewSource } from '../stores/uiStore';
 import type { FileItem, PanelId, UploadDescriptor } from '../types';
 import type { UploadProgress } from '../services/types';
 import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
@@ -169,10 +169,12 @@ export const fileActions = {
   },
 
   /** Asks for the kind of duplicates and starts a background scan (null = every location). */
-  async findDuplicates(folder: { id: string; name: string } | null) {
+  async findDuplicates(folder: { id: string; name: string } | { id: string; name: string }[] | null) {
     if (!guardWrite('files.read')) return;
-    const mode = await dialogs.findDuplicates(folder?.name ?? t('duplicates.allLocations'));
-    if (mode) await startScan(folder ? [folder.id] : null, mode);
+    const folders = folder === null ? [] : Array.isArray(folder) ? folder.slice(0, 20) : [folder];
+    const name = !folders.length ? t('duplicates.allLocations') : folders.length === 1 ? folders[0].name : t('duplicates.folderCount', { count: folders.length });
+    const mode = await dialogs.findDuplicates(name);
+    if (mode) await startScan(folders.length ? folders.map((f) => f.id) : null, mode);
   },
 
   /** Same for a folder of which only the id is at hand. */
@@ -192,9 +194,9 @@ export const fileActions = {
     }
   },
 
-  preview(item: FileItem, siblings: FileItem[] = []) {
+  preview(item: FileItem, siblings: FileItem[] = [], source?: PreviewSource) {
     const files = siblings.filter((s) => s.type === 'file');
-    useUi.getState().set({ preview: { item, siblings: files.length ? files : [item] } });
+    useUi.getState().set({ preview: { item, siblings: files.length ? files : [item], source } });
   },
 
   async createFolder(parentId: string | null, panel: PanelId = 'main') {
@@ -252,11 +254,12 @@ export const fileActions = {
     }
   },
 
-  async trash(items: FileItem[]) {
-    if (!items.length || !guardWrite('files.trash')) return;
+  /** Resolves true once the task has started (false when cancelled or refused). */
+  async trash(items: FileItem[]): Promise<boolean> {
+    if (!items.length || !guardWrite('files.trash')) return false;
     if (useSettings.getState().settings.confirmBeforeTrash) {
       const ok = await dialogs.confirm({ title: t('actions.trash.confirmTitle'), message: t('actions.trash.confirmMessage', itemParams(items)), confirmLabel: t('actions.trash.confirmButton'), danger: true });
-      if (!ok) return;
+      if (!ok) return false;
     }
     // A background task: the selection clears at once and work goes on while it runs.
     const started = await runTask({ type: 'trash', ids: items.map((i) => i.id) }, label(items), () =>
@@ -266,10 +269,12 @@ export const fileActions = {
       }),
     );
     if (started) clearSelections();
+    return !!started;
   },
 
-  async deletePermanently(items: FileItem[]) {
-    if (!items.length || !guardWrite('files.deletePermanent')) return;
+  /** Resolves true once the task has started (false when cancelled or refused). */
+  async deletePermanently(items: FileItem[]): Promise<boolean> {
+    if (!items.length || !guardWrite('files.deletePermanent')) return false;
     const folders = items.filter((i) => i.type === 'folder').length;
     const messageKey = folders > 1 ? 'actions.deletePermanently.messageWithFolders' : folders ? 'actions.deletePermanently.messageWithFolder' : 'actions.deletePermanently.message';
     const ok = await dialogs.confirm({
@@ -279,9 +284,10 @@ export const fileActions = {
       danger: true,
       detail: items.length > 1 ? items.slice(0, 8).map((i) => i.name).concat(items.length > 8 ? [t('actions.deletePermanently.more', { count: items.length - 8 })] : []) : undefined,
     });
-    if (!ok) return;
+    if (!ok) return false;
     const started = await runTask({ type: 'delete', ids: items.map((i) => i.id) }, label(items), () => toast.success(t('actions.deletePermanently.done'), label(items)));
     if (started) clearSelections();
+    return !!started;
   },
 
   /**

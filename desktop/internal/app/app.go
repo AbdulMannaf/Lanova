@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -121,6 +122,7 @@ func Open(ctx context.Context, opt Options) (*App, error) {
 		},
 		AppName:  func() string { return strings.TrimSpace(a.Config.Get().UI.AppName) },
 		WebTheme: func() string { return a.Config.Get().UI.WebTheme },
+		ThumbDir: filepath.Join(paths.CacheDir, "thumbs"),
 	})
 	a.Server = server.New(apiHandler)
 	a.Server.OnStop(apiHandler.Shutdown)

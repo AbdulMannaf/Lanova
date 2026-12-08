@@ -29,7 +29,7 @@ export default function TrashPage() {
   const canPurge = canWrite('files.deletePermanent');
   const [folder, setFolder] = useState<FileItem | null>(null);
   /** Folders open read-only in a dialog; files in the preview. */
-  const look = (i: FileItem) => (i.type === 'folder' ? setFolder(i) : fileActions.preview(i, items.filter((x) => x.type === 'file')));
+  const look = (i: FileItem) => (i.type === 'folder' ? setFolder(i) : fileActions.preview(i, items.filter((x) => x.type === 'file'), 'trash'));
   const toggle = (id: string) => setSel((s) => {
     const n = new Set(s);
     n.has(id) ? n.delete(id) : n.add(id);

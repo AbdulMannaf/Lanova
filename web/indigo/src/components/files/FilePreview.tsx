@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FilePen, FolderTree, Info, Maximize, Minus, Plus, RotateCw, Share2, Star, TriangleAlert, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Ellipsis, ExternalLink, FilePen, FolderTree, Info, Maximize, Minus, Plus, RotateCw, Share2, Star, Trash2, TriangleAlert, X } from 'lucide-react';
+import { DropdownMenu } from '../common/Menu';
+import { buildItemMenu } from './FileContextMenu';
 import { useSettings } from '../../stores/settingsStore';
 import { toast } from '../../stores/toastStore';
 import { errorMessage } from '../../services/errors';
@@ -22,6 +24,7 @@ import { renderMarkdown } from '../../utils/highlight';
 const PdfViewer = lazy(() => import('./pdf/PdfViewer'));
 const TextPreview = lazy(() => import('./code/TextPreview'));
 const VideoPlayer = lazy(() => import('./VideoPlayer'));
+const AudioPlayer = lazy(() => import('./AudioPlayer'));
 
 /**
  * Shown when the content's type does not match the extension (GET /files/{id}/type), unless
@@ -167,7 +170,7 @@ function Pages({ pages, kind, name }: { pages: string[]; kind: string; name: str
   );
 }
 
-function Body({ item, data }: { item: FileItem; data: FilePreviewData }) {
+function Body({ item, data, nav }: { item: FileItem; data: FilePreviewData; nav?: { prev: () => void; next: () => void } }) {
   const { t } = useT();
   const ext = item.extension ?? '';
   switch (data.kind) {
@@ -185,16 +188,9 @@ function Body({ item, data }: { item: FileItem; data: FilePreviewData }) {
       );
     case 'audio':
       return (
-        <div className="flex h-full items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/5 p-6 text-center text-white">
-            <div className="mx-auto mb-4 flex size-28 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-pink-600 shadow-xl">
-              <FileIcon kind="audio" className="size-12 !text-white" />
-            </div>
-            <p className="truncate font-medium">{item.name}</p>
-            <p className="mb-4 text-[12px] text-white/60">{formatBytes(item.size)} · {ext.toUpperCase()}</p>
-            <audio key={data.url} src={data.url} controls autoPlay className="w-full" />
-          </div>
-        </div>
+        <Suspense fallback={<div className="h-full text-white/70"><LoadingState /></div>}>
+          <AudioPlayer key={data.url} src={data.url ?? ''} item={item} onPrev={nav?.prev} onNext={nav?.next} />
+        </Suspense>
       );
     case 'pdf':
       if (data.url && !data.simulated) return <PdfBody item={item} url={data.url} />;
@@ -287,9 +283,12 @@ export function FilePreview() {
   const { t } = useT();
   const preview = useUi((s) => s.preview)!;
   const set = useUi((s) => s.set);
-  const { item: initial, siblings } = preview;
+  const { item: initial, siblings: allSiblings, source } = preview;
   const [current, setCurrent] = useState(initial);
   useEffect(() => setCurrent(initial), [initial]);
+  // Files deleted from the preview leave the Previous/Next list.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const siblings = useMemo(() => allSiblings.filter((s) => !removed.has(s.id)), [allSiblings, removed]);
   const live = useServiceQuery(() => (current.isTrashed ? Promise.resolve(current) : fileService.getFileById(current.id)), [current.id], ['files']).data ?? current;
   const supported = canPreview(current);
   const data = useServiceQuery(() => (supported ? fileService.getPreview(current.id) : Promise.resolve(null)), [current.id]);
@@ -353,6 +352,22 @@ export function FilePreview() {
     return () => window.removeEventListener('keydown', onKey);
   }, [close, go]);
 
+  /** After a delete: show the next file of the list, or close when it was the last one. */
+  const dropCurrent = () => {
+    const rest = navigable.filter((s) => s.id !== current.id);
+    setRemoved((r) => new Set(r).add(current.id));
+    if (!rest.length) return close();
+    setCurrent(rest[Math.min(Math.max(idx, 0), rest.length - 1)]);
+  };
+  const removeToTrash = async () => {
+    if (await fileActions.trash([live])) dropCurrent();
+  };
+  const removeForever = async () => {
+    if (await fileActions.deletePermanently([current])) dropCurrent();
+  };
+  // The file's full menu, minus the entries that would open this same preview again.
+  const menuItems = useMemo(() => buildItemMenu({ item: live, selection: [live], panel: 'main', siblings: navigable }).filter((m) => m.key !== 'open' && m.key !== 'preview'), [live, navigable]);
+
   const kind = getFileKind(current);
   const loadingLabel = kind === 'video' ? t('files.preview.generatingClip') : t('files.preview.loading');
 
@@ -401,6 +416,28 @@ export function FilePreview() {
           <Download className="size-4" />
         </IconButton>
         )}
+        {source === 'duplicates' && !trashed && (
+          <IconButton label={t('files.preview.delete')} disabled={!canWrite('files.trash')} onClick={() => void removeToTrash()} className="text-white/70 hover:bg-red-500/20 hover:text-red-300">
+            <Trash2 className="size-4" />
+          </IconButton>
+        )}
+        {source === 'trash' && trashed && (
+          <IconButton label={t('files.preview.deletePermanently')} disabled={!canWrite('files.deletePermanent')} onClick={() => void removeForever()} className="text-white/70 hover:bg-red-500/20 hover:text-red-300">
+            <Trash2 className="size-4" />
+          </IconButton>
+        )}
+        {!trashed && (
+          <DropdownMenu
+            align="right"
+            minWidth={220}
+            items={menuItems}
+            trigger={({ onClick, open }) => (
+              <IconButton label={t('files.preview.moreActions')} active={open} onClick={onClick} className="text-white/70 hover:bg-white/10 hover:text-white">
+                <Ellipsis className="size-4" />
+              </IconButton>
+            )}
+          />
+        )}
         {navigable.length > 1 && idx !== -1 && (
           <div className="flex items-center max-sm:ml-auto" role="group" aria-label={t('files.preview.navigation')}>
             <IconButton label={t('files.preview.prevFile')} onClick={() => go(-1)} className="text-white/70 hover:bg-white/10 hover:text-white">
@@ -430,7 +467,7 @@ export function FilePreview() {
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
         }}
       >
-        {!supported ? <Unsupported item={current} /> : data.error ? <ErrorState message={data.error} onRetry={data.refetch} /> : data.loading || !data.data ? <div className="h-full text-white/70"><LoadingState label={loadingLabel} /></div> : <Body item={current} data={data.data} />}
+        {!supported ? <Unsupported item={current} /> : data.error ? <ErrorState message={data.error} onRetry={data.refetch} /> : data.loading || !data.data ? <div className="h-full text-white/70"><LoadingState label={loadingLabel} /></div> : <Body item={current} data={data.data} nav={navigable.length > 1 && idx !== -1 ? { prev: () => go(-1), next: () => go(1) } : undefined} />}
         {navigable.length > 1 && (
           <>
             <button aria-label={t('files.preview.prevFile')} onClick={() => go(-1)} className="absolute top-1/2 left-3 flex size-10 max-sm:hidden -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white/80 backdrop-blur transition hover:bg-black/70 hover:text-white">

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useUi } from '../../stores/uiStore';
 import { useLocation } from 'react-router-dom';
-import { ChevronRight, Copy, CopyPlus, FolderPlus, Pencil, FileWarning, Folder, FolderLock, House, Info, Link2, Replace, TriangleExclamationPoint } from 'lucide-react';
+import { ChevronRight, Copy, CopyPlus, FolderPlus, Pencil, FileWarning, Folder, FolderLock, History, House, Info, Link2, Replace, TriangleExclamationPoint } from 'lucide-react';
 import { useDialogs, type DialogRequest } from '../../stores/dialogStore';
 import { Modal } from '../common/Modal';
 import { Badge, Button, Input, Kbd, Select, LoadingState } from '../common/ui';
@@ -13,6 +13,7 @@ import { formatBytes, splitName, typeLabel, validateName } from '../../utils/fil
 import { can } from '../../stores/authStore';
 import { dialogs } from '../../stores/dialogStore';
 import { copyText, cn, formatDate } from '../../utils/format';
+import { loadFolderHistory, rememberFolder } from '../../utils/recentFolders';
 import { toast } from '../../stores/toastStore';
 import { ServiceError, errorMessage } from '../../services/errors';
 import { useT } from '../../i18n';
@@ -244,7 +245,14 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
   // only the folder itself and the open path need checking.
   const insideExcluded = path.some((p) => r.excludeIds.includes(p.id));
   const excluded = (id: string) => insideExcluded || r.excludeIds.includes(id);
-  const sel = selected === null ? null : children.find((f) => f.id === selected) ?? path.find((f) => f.id === selected) ?? null;
+  // Folders chosen in earlier pickers (this browser), newest first.
+  const recentQ = useServiceQuery(() => loadFolderHistory('destinations', 8), []);
+  const recent = (recentQ.data ?? []).filter((f) => !r.excludeIds.includes(f.id));
+  const sel = selected === null ? null : children.find((f) => f.id === selected) ?? path.find((f) => f.id === selected) ?? recent.find((f) => f.id === selected) ?? null;
+  const pick = () => {
+    if (selected !== null && sel) rememberFolder('destinations', sel);
+    r.resolve(selected);
+  };
   const selReadOnly = !!sel?.readOnly;
   const open = (f: FileItem) => (setCurrent(f.id), setSelected(f.id));
   const pickDisabled = selReadOnly || !!sel?.protected || (selected !== null && excluded(selected));
@@ -281,7 +289,7 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
     <Modal
       title={r.title}
       onClose={() => r.resolve(undefined)}
-      onSubmit={() => r.resolve(selected)}
+      onSubmit={pick}
       submitDisabled={pickDisabled}
       size="md"
       footer={
@@ -307,6 +315,29 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
           </span>
         ))}
       </div>
+      {recent.length > 0 && (
+        <div className="mb-2" role="group" aria-label={t('dialogs.folderPicker.recent')}>
+          <p className="mb-1 flex items-center gap-1 text-[11.5px] font-medium text-faint">
+            <History className="size-3.5" /> {t('dialogs.folderPicker.recent')}
+          </p>
+          <div className="flex gap-1 overflow-x-auto pb-1">
+            {recent.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                title={f.location ? `${f.location} › ${f.name}` : f.name}
+                disabled={f.readOnly}
+                onClick={() => setSelected(f.id)}
+                onDoubleClick={() => open(f)}
+                className={cn('flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[12.5px] disabled:opacity-40', selected === f.id ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:bg-hover')}
+              >
+                <Folder className="size-3.5 shrink-0 text-sky-500" />
+                <span className="truncate">{f.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="h-72 overflow-auto rounded-lg border border-line bg-surface p-1">
         {list.initialLoading ? (
           <LoadingState />

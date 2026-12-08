@@ -33,7 +33,8 @@
     "rename": "नाम बदलें",
     "cantCreate": "यहाँ फ़ोल्डर नहीं बनाया जा सकता",
     "newFolderTitle": "{{name}} में नया फ़ोल्डर",
-    "newFolderName": "नया फ़ोल्डर"
+    "newFolderName": "नया फ़ोल्डर",
+    "recent": "हाल के गंतव्य"
   },
   "share": {
     "title": "\"{{name}}\" साझा करें",

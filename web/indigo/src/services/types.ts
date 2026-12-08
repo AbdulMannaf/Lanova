@@ -106,8 +106,11 @@ export interface FileService {
   getFileType(id: string): Promise<FileTypeInfo>;
   /** Replaces a text file's content. baseModified = the modifiedAt the editor loaded (409 "modified" if it changed); null overwrites. */
   saveFileContent(id: string, text: string, baseModified: string | null): Promise<FileItem>;
-  /** Synchronous URL for thumbnails (lazy-loaded by <img>). */
-  getThumbnailUrl(item: FileItem): string | undefined;
+  /**
+   * Synchronous URL of a scaled thumbnail (lazy-loaded by <img>), size = longest edge in pixels.
+   * Undefined for kinds that never have one; the host may still answer 404 when it has none.
+   */
+  getThumbnailUrl(item: FileItem, size?: number): string | undefined;
 }
 
 /** Background file tasks on the host with progress (docs/API.md "Background tasks"). */

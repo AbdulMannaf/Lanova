@@ -177,10 +177,14 @@ class FileStorageProvider(override val info: VolumeInfo, root: File) : StoragePr
     override fun thumbnail(rel: String, sizePx: Int): Bitmap? = runCatching {
         val f = resolve(rel)
         val mime = mimeOf(f.name) ?: return null
+        val box = Size(sizePx, sizePx)
         when {
-            Build.VERSION.SDK_INT >= 29 && mime.startsWith("image/") -> ThumbnailUtils.createImageThumbnail(f, Size(sizePx, sizePx), null)
-            Build.VERSION.SDK_INT >= 29 && mime.startsWith("video/") -> ThumbnailUtils.createVideoThumbnail(f, Size(sizePx, sizePx), null)
+            Build.VERSION.SDK_INT >= 29 && mime.startsWith("image/") -> ThumbnailUtils.createImageThumbnail(f, box, null)
+            Build.VERSION.SDK_INT >= 29 && mime.startsWith("video/") -> ThumbnailUtils.createVideoThumbnail(f, box, null)
+            Build.VERSION.SDK_INT >= 29 && mime.startsWith("audio/") -> ThumbnailUtils.createAudioThumbnail(f, box, null)
             mime.startsWith("image/") -> decodeSampled(f, sizePx)
+            mime.startsWith("video/") || mime.startsWith("audio/") -> MediaThumbs.frameOrCover(f.path, sizePx)
+            mime == "application/pdf" -> MediaThumbs.pdfFirstPage(f, sizePx)
             else -> null
         }
     }.getOrNull()

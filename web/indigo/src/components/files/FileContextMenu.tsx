@@ -84,7 +84,7 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 'extract', label: t('files.contextMenu.extract'), icon: <PackageOpen />, hidden: multi || item.type !== 'file' || !isArchive(item), disabled: !write || !canWrite('files.extract'), onSelect: () => fileActions.extract(item) },
     { key: 'compress', label: multi ? t('files.contextMenu.compressMany', { count: sel.length }) : t('files.contextMenu.compress'), icon: <FileArchive />, disabled: !write || !canWrite('files.archive'), onSelect: () => fileActions.compress(sel) },
     { key: 's3', separator: true },
-    { key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, hidden: !isFolder, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(item) },
+    { key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(sel) },
     { key: 'info', label: t('files.contextMenu.info'), icon: <Info />, shortcut: 'Alt+Enter', hidden: multi, onSelect: () => fileActions.info(item) },
     { key: 'preview', label: t('files.contextMenu.preview'), icon: <Eye />, shortcut: 'Space', hidden: multi || !isPreviewable(item), onSelect: () => fileActions.preview(item, siblings) },
     { key: 's4', separator: true },

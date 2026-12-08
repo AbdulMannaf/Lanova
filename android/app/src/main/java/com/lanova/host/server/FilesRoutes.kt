@@ -92,6 +92,9 @@ internal fun parseRange(header: String?, size: Long): Pair<Long, Long>? {
     }
 }
 
+/** Largest image sent as its own thumbnail when it cannot be decoded and scaled. */
+private const val THUMB_FALLBACK_MAX = 256L * 1024
+
 private fun JsonObject.ids(key: String): List<String> = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 private fun JsonObject.bool(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
@@ -440,11 +443,15 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             val size = request.queryParameters["size"]?.toIntOrNull()?.coerceIn(64, 1024) ?: 320
             val bmp = withContext(Dispatchers.IO) { r.provider.thumbnail(r.loc.rel, size) }
             if (bmp == null) {
-                // Like the desktop host: images fall back to the original file.
-                if (FileKinds.mime(r.entry.name, r.entry.mimeType).startsWith("image/")) return@files serveFile(r, attachment = false)
+                // Small images the decoder could not read fall back to the original file; large ones never do,
+                // so a folder of photos never sends full-size images to the browser.
+                if (r.entry.size <= THUMB_FALLBACK_MAX && FileKinds.mime(r.entry.name, r.entry.mimeType).startsWith("image/")) {
+                    return@files serveFile(r, attachment = false)
+                }
                 return@files respondError(HttpStatusCode.NotFound, "No preview for this item.", "not_found")
             }
-            val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+            val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+            bmp.recycle()
             response.header(HttpHeaders.CacheControl, "private, max-age=300")
             response.header("Content-Security-Policy", CSP)
             respondBytes(bytes, ContentType.Image.JPEG)

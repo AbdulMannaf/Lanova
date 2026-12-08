@@ -33,6 +33,8 @@ import { t } from '../../i18n';
 
 /** Ids are opaque (ADR-11): never parse them, but escape them for the URL path. */
 const enc = (v: string) => encodeURIComponent(v);
+/** Kinds the hosts may have thumbnails for (images everywhere; the rest depends on the host's OS). */
+const THUMB_KINDS = new Set(['image', 'video', 'audio', 'pdf', 'document', 'presentation', 'spreadsheet']);
 const id = (v: string | null) => (v ? enc(v) : 'root');
 /** Kinds the browser can show natively from the content URL. */
 const NATIVE_PREVIEW = new Set(['image', 'video', 'audio', 'pdf', 'text', 'code']);
@@ -317,8 +319,11 @@ export class ApiFileService implements FileService {
   contentUrl(fileId: string) {
     return this.http.url(`/files/${enc(fileId)}/content`);
   }
-  getThumbnailUrl(item: FileItem) {
-    return getFileKind(item) === 'image' ? this.http.url(`/files/${enc(item.id)}/thumbnail`) : undefined;
+  getThumbnailUrl(item: FileItem, size = 320) {
+    if (item.type === 'folder' || !THUMB_KINDS.has(getFileKind(item))) return undefined;
+    // The modification time in the URL makes a changed file load a new thumbnail despite caching.
+    const v = item.modifiedAt ? `&v=${encodeURIComponent(item.modifiedAt)}` : '';
+    return this.http.url(`/files/${enc(item.id)}/thumbnail?size=${size}${v}`);
   }
 }
 

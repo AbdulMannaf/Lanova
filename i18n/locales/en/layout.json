@@ -10,7 +10,8 @@
     "trash": "Trash",
     "activity": "Recent activity",
     "more": "More",
-    "duplicates": "Duplicate Files"
+    "duplicates": "Duplicate Files",
+    "recentFolders": "Recent Folders"
   },
   "sidebar": {
     "recentTasks": "Recent tasks",

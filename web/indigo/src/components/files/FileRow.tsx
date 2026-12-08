@@ -57,7 +57,7 @@ export const FileRow = memo(function FileRow({ item, panel, selected, focused, f
         >
           <Check className="size-3" strokeWidth={3} />
         </button>
-        {!isFolder && getFileKind(item) === 'image' && !compact ? <Thumbnail item={item} className="size-6 shrink-0 rounded" iconClass="size-4" /> : <FileIcon item={item} className={compact ? 'size-4' : 'size-[18px]'} />}
+        {!isFolder && getFileKind(item) === 'image' && !compact ? <Thumbnail item={item} size={64} className="size-6 shrink-0 rounded" iconClass="size-4" /> : <FileIcon item={item} className={compact ? 'size-4' : 'size-[18px]'} />}
         <span className={cn('truncate', compact ? 'text-[12.5px]' : 'text-[13px]')}>{item.name}</span>
         {item.isStarred && <Star className="size-3 shrink-0 fill-amber-400 text-amber-400" />}
         {item.isShared && <Share2 className="size-3 shrink-0 text-muted" />}

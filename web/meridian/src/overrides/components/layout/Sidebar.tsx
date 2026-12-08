@@ -9,7 +9,7 @@
  * Destinations, the trash count, recent tasks and the storage summary match the Indigo sidebar.
  */
 import { NavLink, useLocation } from 'react-router-dom';
-import { Activity, Clock, CopyCheck, Files, Gauge, HardDrive, ListTodo, Menu as MenuIcon, MoreHorizontal, Share2, Star, Trash, X, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, CopyCheck, Files, FolderClock, Gauge, HardDrive, ListTodo, Menu as MenuIcon, MoreHorizontal, Share2, Star, Trash, X, type LucideIcon } from 'lucide-react';
 import { useStorageInfo, useAppName } from '@indigo/hooks/useAppData';
 import { useUi } from '@indigo/stores/uiStore';
 import { useBrowser } from '@indigo/stores/browserStore';
@@ -35,6 +35,7 @@ const NAV: Dest[] = [
   { to: '/files', labelKey: 'layout.nav.allFiles', icon: Files },
   { to: '/volumes', labelKey: 'layout.nav.volumes', icon: HardDrive },
   { to: '/recent', labelKey: 'layout.nav.recent', icon: Clock },
+  { to: '/recent-folders', labelKey: 'layout.nav.recentFolders', icon: FolderClock },
   { to: '/activity', labelKey: 'layout.nav.activity', icon: Activity },
   { to: '/starred', labelKey: 'layout.nav.starred', icon: Star },
   { to: '/shared', labelKey: 'layout.nav.shared', icon: Share2 },

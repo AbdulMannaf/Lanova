@@ -101,7 +101,7 @@ function FolderPreview({ item }: { item: FileItem }) {
         {ids.map((id, i) => (
           <img
             key={id}
-            src={fileService.getThumbnailUrl({ id, name: 'x.jpg', type: 'file', extension: 'jpg' } as FileItem)}
+            src={fileService.getThumbnailUrl({ id, name: 'x.jpg', type: 'file', extension: 'jpg' } as FileItem, 64)}
             alt=""
             loading="lazy"
             draggable={false}
