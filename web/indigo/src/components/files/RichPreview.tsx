@@ -1,3 +1,4 @@
+/// <reference path="./utif.d.ts" />
 /**
  * Browser-side previews for everyday formats the browser cannot show by itself: Word documents
  * (docx-preview), spreadsheets (read-excel-file for .xlsx, a small parser for .csv/.tsv) and TIFF
