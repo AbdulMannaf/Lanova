@@ -71,7 +71,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { icon?: ReactNode }>(function Input({ className, icon, ...rest }, ref) {
   return (
     <div className={cn('relative flex items-center', className)}>
-      {icon && <span className="pointer-events-none absolute left-2.5 text-faint">{icon}</span>}
+      {icon && <span className="pointer-events-none absolute left-2.5 flex items-center text-faint">{icon}</span>}
       <input
         ref={ref}
         className={cn(
@@ -193,15 +193,16 @@ export function Kbd({ children }: { children: ReactNode }) {
 
 export function PageHeader({ title, description, icon, actions }: { title: string; description?: ReactNode; icon?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 md:px-6">
-      <div className="flex min-w-0 items-center gap-3">
-        {icon && <div className="flex size-9 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">{icon}</div>}
+    // Actions stay beside the title on phones too (the title and description shrink and wrap).
+    <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-4 md:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {icon && <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">{icon}</div>}
         <div className="min-w-0">
           <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
           {description && <p className="text-[13px] text-muted">{description}</p>}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   );
 }

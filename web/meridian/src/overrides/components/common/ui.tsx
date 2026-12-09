@@ -73,7 +73,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { icon?: ReactNode }>(function Input({ className, icon, ...rest }, ref) {
   return (
     <div className={cn('relative flex items-center', className)}>
-      {icon && <span className="pointer-events-none absolute left-3.5 text-faint">{icon}</span>}
+      {icon && <span className="pointer-events-none absolute left-3.5 flex items-center text-faint">{icon}</span>}
       <input
         ref={ref}
         className={cn(

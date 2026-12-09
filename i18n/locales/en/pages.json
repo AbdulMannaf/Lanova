@@ -88,13 +88,25 @@
   "recent": {
     "title": "Recent Files",
     "description": "Files you opened or changed most recently",
-    "empty": "No recent files"
+    "empty": "No recent files",
+    "clear": "Clear list",
+    "clearHint": "Hides these files from this list in this browser. Files you open again appear again."
   },
   "starred": {
     "title": "Starred",
     "description": "Files and folders you marked for quick access",
     "emptyTitle": "Nothing starred yet",
-    "emptyDescription": "Right-click any file or folder and choose “Add to Starred”."
+    "emptyDescription": "Right-click any file or folder and choose “Add to Starred”.",
+    "clear": "Clear list",
+    "clearTitle": "Remove all stars?",
+    "clearMessage": {
+      "one": "The star is removed from {{count}} item. The item itself is not changed.",
+      "other": "Stars are removed from {{count}} items. The items themselves are not changed."
+    },
+    "cleared": {
+      "one": "Star removed from {{count}} item",
+      "other": "Stars removed from {{count}} items"
+    }
   },
   "flatList": {
     "description": {

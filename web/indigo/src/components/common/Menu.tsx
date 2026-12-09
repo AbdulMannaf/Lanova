@@ -51,7 +51,9 @@ export function Menu({ items, x, y, onClose, alignRight, minWidth = 210, header 
     let left = alignRight ? x - r.width : x;
     let top = y;
     if (left + r.width > window.innerWidth - 8) left = window.innerWidth - r.width - 8;
-    if (top + r.height > window.innerHeight - 8) top = Math.max(8, y - r.height);
+    // Below the pointer if it fits, else above it, else as low as fits; a menu taller than the
+    // window scrolls (max-height below), so every item stays reachable.
+    if (top + r.height > window.innerHeight - 8) top = y - r.height >= 8 ? y - r.height : window.innerHeight - r.height - 8;
     setPos({ left: Math.max(8, left), top: Math.max(8, top), ready: true });
   }, [x, y, alignRight]);
 
@@ -73,6 +75,13 @@ export function Menu({ items, x, y, onClose, alignRight, minWidth = 210, header 
 
   // Index of visible[i] among the rendered buttons (separators are not buttons).
   const actionableIndex = (i: number) => visible.slice(0, i).filter((v) => !v.separator).length;
+
+  // Arrow keys in a menu taller than the window: keep the active item in view.
+  useEffect(() => {
+    if (active < 0) return;
+    ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[actionableIndex(active)]?.scrollIntoView({ block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   const onKey = (e: React.KeyboardEvent) => {
     e.stopPropagation();
@@ -110,7 +119,7 @@ export function Menu({ items, x, y, onClose, alignRight, minWidth = 210, header 
       onKeyDown={onKey}
       onContextMenu={(e) => e.preventDefault()}
       className={cn('fixed z-[85] rounded-lg border border-line bg-elevated p-1 shadow-xl shadow-black/20 outline-none animate-pop', !pos.ready && 'invisible')}
-      style={{ left: pos.left, top: pos.top, minWidth: `min(${minWidth ?? 0}px, calc(100vw - 16px))`, maxWidth: 'calc(100vw - 16px)' }}
+      style={{ left: pos.left, top: pos.top, minWidth: `min(${minWidth ?? 0}px, calc(100vw - 16px))`, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto', overscrollBehavior: 'contain' }}
     >
       {header}
       {visible.map((it, i) =>

@@ -52,6 +52,7 @@ import { isArchive } from '../../utils/files';
 import { canRevealOnHost } from '../../utils/hostClient';
 import { copyText } from '../../utils/format';
 import { toast } from '../../stores/toastStore';
+import { PathInfo } from '../common/PathInfo';
 
 /** Copies a folder's name and says so. */
 async function copyName(name: string) {
@@ -150,9 +151,16 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
 
   return (
     <div className="flex flex-col gap-3 border-b border-line px-3 pt-3 pb-3 md:px-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="mr-auto flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-[17px] font-semibold tracking-tight">{title}</h1>
+      {/* Phones: the buttons stay on the right; a long name is cut short (the info button shows it
+          whole) and the counts go below it. */}
+      <div className="flex items-start gap-x-3 gap-y-2 sm:items-center">
+        <div className="mr-auto flex min-w-0 flex-1 flex-col gap-x-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className="truncate text-[17px] font-semibold tracking-tight" title={title}>{title}</h1>
+            <span className="sm:hidden">
+              <PathInfo path={title} heading={t('files.toolbar.folderName')} label={t('files.toolbar.showFolderName')} copyLabel={t('files.toolbar.copyFolderName')} />
+            </span>
+          </div>
           <span className="shrink-0 text-[12.5px] text-muted">
             {t('files.toolbar.counts', { folders: t('files.toolbar.folders', { count: count.folders }), files: t('files.toolbar.files', { count: count.files }) })}
             {count.shown !== count.files + count.folders && <span className="text-faint"> · {t('files.toolbar.shown', { count: count.shown })}</span>}
@@ -163,7 +171,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <DropdownMenu
             align="right"
             trigger={({ onClick }) => (
@@ -229,7 +237,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
               title={t('files.toolbar.toggleScope')}
               className={cn('flex h-6 items-center gap-1 rounded px-1.5 text-[11.5px] font-medium transition-colors', ui.globalSearch ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover')}
             >
-              <Globe className="size-3" /> {ui.globalSearch ? t('files.toolbar.scopeAll') : t('files.toolbar.scopeFolder')}
+              <Globe className="size-3 -translate-y-px" /> {ui.globalSearch ? t('files.toolbar.scopeAll') : t('files.toolbar.scopeFolder')}
             </button>
           </div>
         </div>

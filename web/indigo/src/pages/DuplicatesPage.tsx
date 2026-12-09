@@ -75,7 +75,7 @@ function NewScan() {
           </li>
         ))}
         <li>
-          <Button size="sm" variant="outline" icon={<FolderPlus className="size-3.5" />} disabled={folders.length >= MAX_FOLDERS} onClick={() => void add()}>
+          <Button size="sm" variant="outline" icon={<FolderPlus className="size-3.5" />} disabled={folders.length >= MAX_FOLDERS} onClick={() => void add()} className="h-8">
             {t('duplicates.new.add')}
           </Button>
         </li>

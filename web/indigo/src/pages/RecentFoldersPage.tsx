@@ -18,8 +18,7 @@ export default function RecentFoldersPage() {
       keepOrder
       extraActions={
         <Button
-          size="sm"
-          variant="ghost"
+          variant="outline"
           icon={<Trash2 className="size-3.5" />}
           disabled={!q.data?.length}
           onClick={() => {

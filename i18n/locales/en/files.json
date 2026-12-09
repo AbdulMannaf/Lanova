@@ -133,7 +133,15 @@
     "counter": "{{index}} / {{total}}",
     "delete": "Delete (move to Trash)",
     "deletePermanently": "Delete permanently",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "why": {
+      "tooLarge": "This file is too large to preview on this device. Download it to open it in another app.",
+      "format": "This browser cannot play this format. Download it to open it in another app.",
+      "failed": "This file could not be shown in the browser. Download it to open it in another app."
+    },
+    "sheets": "Sheets",
+    "sheet": "Sheet {{index}}",
+    "firstRows": "First {{count}} rows shown"
   },
   "toolbar": {
     "back": "Back (Alt+←)",
@@ -189,7 +197,9 @@
     "expand": "Show actions",
     "copyPath": "Copy folder path",
     "copyFolderName": "Copy folder name",
-    "nameCopied": "Name copied"
+    "nameCopied": "Name copied",
+    "folderName": "Folder name",
+    "showFolderName": "Show the full folder name"
   },
   "filterKinds": {
     "folder": "Folders",
@@ -280,7 +290,9 @@
     "skip": "Not now",
     "dontShow": "Don't show again for this file",
     "renamed": "File renamed",
-    "renameFailed": "Couldn't rename the file"
+    "renameFailed": "Couldn't rename the file",
+    "previewAs": "Preview as {{ext}}",
+    "previewOriginal": "Preview as named"
   },
   "video": {
     "player": "Video player: {{name}}",

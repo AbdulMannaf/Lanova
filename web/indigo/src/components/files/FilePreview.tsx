@@ -12,26 +12,30 @@ import { useUi } from '../../stores/uiStore';
 import { fileService, USE_MOCK_API } from '../../services';
 import { useServiceQuery } from '../../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../../hooks/fileActions';
-import { Badge, Button, IconButton, LoadingState, ErrorState } from '../common/ui';
+import { Badge, Button, IconButton, LoadingState } from '../common/ui';
 import { FileIcon } from './FileIcon';
 import { ArchiveContents, isListableArchive } from './ArchiveContents';
 import type { FileItem, FilePreviewData, FileTypeInfo } from '../../types';
-import { formatBytes, getFileKind, isPreviewable, kindLabel, splitName, typeLabel } from '../../utils/files';
+import { formatBytes, getFileKind, kindLabel, splitName, typeLabel } from '../../utils/files';
 import { cn, formatDate } from '../../utils/format';
 import { useT } from '../../i18n';
 import { renderMarkdown } from '../../utils/highlight';
 import { heicBitmap, isHeicName } from '../../utils/heic';
+import { previewPlan, type PreviewPlan } from '../../utils/previewSupport';
 
 const PdfViewer = lazy(() => import('./pdf/PdfViewer'));
 const TextPreview = lazy(() => import('./code/TextPreview'));
 const VideoPlayer = lazy(() => import('./VideoPlayer'));
 const AudioPlayer = lazy(() => import('./AudioPlayer'));
+const RichPreview = lazy(() => import('./RichPreview'));
+
+type AsType = { extension: string; mimeType: string };
 
 /**
  * Shown when the content's type does not match the extension (GET /files/{id}/type), unless
  * turned off in Settings or ignored for this file. Renaming is offered, never forced.
  */
-function MismatchBanner({ item, info, onRenamed }: { item: FileItem; info: FileTypeInfo; onRenamed: () => void }) {
+function MismatchBanner({ item, info, onRenamed, asType, onPreviewAs }: { item: FileItem; info: FileTypeInfo; onRenamed: () => void; asType: AsType | null; onPreviewAs: (as: AsType | null) => void }) {
   const { t } = useT();
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +43,9 @@ function MismatchBanner({ item, info, onRenamed }: { item: FileItem; info: FileT
   if (!enabled || hidden || info.extensionMatches || !info.detectedExtension || isMismatchIgnored(item.id)) return null;
   const [base] = splitName(item.name);
   const suggested = `${base}.${info.detectedExtension}`;
+  const as = { extension: info.detectedExtension, mimeType: info.mimeType };
+  // Offered only when the content can actually be previewed as its detected type.
+  const canPreviewAs = previewPlan(item, USE_MOCK_API, as).mode !== 'none';
   const rename = async () => {
     setBusy(true);
     try {
@@ -61,6 +68,11 @@ function MismatchBanner({ item, info, onRenamed }: { item: FileItem; info: FileT
         <Button size="sm" variant="primary" loading={busy} disabled={!canWrite('files.rename')} onClick={() => void rename()}>
           {t('files.mismatch.rename', { name: suggested })}
         </Button>
+        {canPreviewAs && (
+          <Button size="sm" variant="outline" className="border-white/20 text-white hover:bg-white/10" aria-pressed={!!asType} onClick={() => onPreviewAs(asType ? null : as)}>
+            {asType ? t('files.mismatch.previewOriginal') : t('files.mismatch.previewAs', { ext: info.detectedExtension.toUpperCase() })}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" className="text-white/80 hover:bg-white/10 hover:text-white" onClick={() => setHidden(true)}>
           {t('files.mismatch.skip')}
         </Button>
@@ -278,11 +290,8 @@ function Body({ item, data, nav }: { item: FileItem; data: FilePreviewData; nav?
   }
 }
 
-/** Kinds a browser can show from the raw content URL. Others (spreadsheets, documents…) get file info + download with the real API. */
-const NATIVE_PREVIEW = new Set(['image', 'video', 'audio', 'pdf', 'text', 'code']);
-const canPreview = (item: FileItem) => isPreviewable(item) && (USE_MOCK_API || NATIVE_PREVIEW.has(getFileKind(item)));
 
-function Unsupported({ item }: { item: FileItem }) {
+function Unsupported({ item, reason = 'type' }: { item: FileItem; reason?: Exclude<PreviewPlan, { mode: 'service' | 'rich' }>['reason'] | 'failed' }) {
   const { t } = useT();
   // Archives can show their files and folders without being extracted (not from Trash).
   const listable = isListableArchive(item) && !item.isTrashed;
@@ -296,7 +305,7 @@ function Unsupported({ item }: { item: FileItem }) {
         <p className="font-medium break-words">{item.name}</p>
         <p className="mt-1 text-[12.5px] text-muted">{typeLabel(item)} · {formatBytes(item.size)}</p>
         <p className="mt-1 text-[12px] text-faint">{t('files.preview.modified', { date: formatDate(item.modifiedAt, true) })}</p>
-        <p className="mt-4 text-[12.5px] text-muted">{t('files.preview.unsupported')}</p>
+        <p className="mt-4 text-[12.5px] text-muted">{reason === 'type' ? t('files.preview.unsupported') : t(`files.preview.why.${reason}`)}</p>
         <Button variant="primary" className="mt-4" icon={<Download className="size-3.5" />} onClick={() => fileActions.download([item])}>
           {USE_MOCK_API ? t('files.preview.downloadSimulated') : t('common.actions.download')}
         </Button>
@@ -330,8 +339,17 @@ export function FilePreview() {
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const siblings = useMemo(() => allSiblings.filter((s) => !removed.has(s.id)), [allSiblings, removed]);
   const live = useServiceQuery(() => (current.isTrashed ? Promise.resolve(current) : fileService.getFileById(current.id)), [current.id], ['files']).data ?? current;
-  const supported = canPreview(current);
-  const data = useServiceQuery(() => (supported ? fileService.getPreview(current.id) : Promise.resolve(null)), [current.id]);
+  // Content previewed as its detected type (it does not match the extension), without renaming.
+  const [asType, setAsType] = useState<AsType | null>(null);
+  useEffect(() => setAsType(null), [current.id]);
+  const contentUrl = fileService.getContentUrl(current);
+  // Checked before loading: this browser and device can show it, or the "no preview" card appears.
+  const plan = previewPlan(current, USE_MOCK_API, asType ?? undefined, !!contentUrl);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [current.id, asType]);
+  const onFail = useCallback(() => setFailed(true), []);
+  const viewItem = asType ? { ...current, extension: asType.extension, mimeType: asType.mimeType } : current;
+  const data = useServiceQuery(() => (plan.mode === 'service' ? fileService.getPreview(current.id, asType ? plan.kind : undefined) : Promise.resolve(null)), [current.id, plan.mode, asType?.extension]);
   // Trashed files are only looked at: no type check, editing, starring or sharing.
   const trashed = !!current.isTrashed;
   const typeInfo = useServiceQuery(() => (trashed ? Promise.resolve(undefined) : fileService.getFileType(current.id)), [current.id, trashed]).data;
@@ -494,7 +512,7 @@ export function FilePreview() {
           <X className="size-4" />
         </IconButton>
       </header>
-      {typeInfo && <MismatchBanner key={current.id} item={live} info={typeInfo} onRenamed={close} />}
+      {typeInfo && <MismatchBanner key={current.id} item={live} info={typeInfo} onRenamed={close} asType={asType} onPreviewAs={setAsType} />}
       <div
         className="relative min-h-0 flex-1"
         onTouchStart={(e) => (swipe.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null)}
@@ -507,7 +525,19 @@ export function FilePreview() {
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
         }}
       >
-        {!supported ? <Unsupported item={current} /> : data.error ? <ErrorState message={data.error} onRetry={data.refetch} /> : data.loading || !data.data ? <div className="h-full text-white/70"><LoadingState label={loadingLabel} /></div> : <Body item={current} data={data.data} nav={navigable.length > 1 && idx !== -1 ? { prev: () => go(-1), next: () => go(1) } : undefined} />}
+        {plan.mode === 'none' ? (
+          <Unsupported item={current} reason={plan.reason} />
+        ) : failed || data.error ? (
+          <Unsupported item={current} reason="failed" />
+        ) : plan.mode === 'rich' ? (
+          <Suspense fallback={<div className="h-full text-white/70"><LoadingState label={loadingLabel} /></div>}>
+            <RichPreview key={`${current.id}:${asType?.extension ?? ''}`} format={plan.format} url={contentUrl!} image={(src) => <ImageViewer url={src} name={current.name} />} onError={onFail} />
+          </Suspense>
+        ) : data.loading || !data.data ? (
+          <div className="h-full text-white/70"><LoadingState label={loadingLabel} /></div>
+        ) : (
+          <Body item={viewItem} data={data.data} nav={navigable.length > 1 && idx !== -1 ? { prev: () => go(-1), next: () => go(1) } : undefined} />
+        )}
         {navigable.length > 1 && (
           <>
             <button aria-label={t('files.preview.prevFile')} onClick={() => go(-1)} className="absolute top-1/2 left-3 flex size-10 max-sm:hidden -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white/80 backdrop-blur transition hover:bg-black/70 hover:text-white">

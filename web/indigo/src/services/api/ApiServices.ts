@@ -1,4 +1,5 @@
 import type {
+  FileKind,
   FileTypeInfo,
   DuplicateGroup,
   HostTask,
@@ -290,9 +291,9 @@ export class ApiFileService implements FileService {
     window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
     return 'saved' as const;
   }
-  async getPreview(fileId: string): Promise<FilePreviewData> {
+  async getPreview(fileId: string, as?: FileKind): Promise<FilePreviewData> {
     const item = await this.getFileById(fileId);
-    const kind = getFileKind(item);
+    const kind = as ?? getFileKind(item);
     const url = this.contentUrl(fileId);
     if (!NATIVE_PREVIEW.has(kind)) throw new ServiceError('NOT_IMPLEMENTED', 'No browser preview for this file type');
     if (kind === 'text' || kind === 'code') {

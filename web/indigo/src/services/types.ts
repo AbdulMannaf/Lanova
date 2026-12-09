@@ -1,4 +1,5 @@
 import type {
+  FileKind,
   Activity,
   ArchiveListing,
   FolderSummary,
@@ -98,7 +99,8 @@ export interface FileService {
    * (resolves `'browser'`). Mock mode only records the download.
    */
   recordDownload(ids: string[], opts?: TransferOptions & { expectedBytes?: number }): Promise<'saved' | 'browser' | void>;
-  getPreview(id: string): Promise<FilePreviewData>;
+  /** `as`: preview the content as this kind (its type does not match the extension). */
+  getPreview(id: string, as?: FileKind): Promise<FilePreviewData>;
   /** Counts files, folders and total size inside a folder (slow on big trees; only on request). */
   getFolderSummary(id: string): Promise<FolderSummary>;
   /** Absolute paths on the host, in its own format (C:\… on Windows, /… elsewhere), in the order of `ids`. */

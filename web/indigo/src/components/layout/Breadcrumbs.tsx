@@ -92,10 +92,10 @@ export function Breadcrumbs({ path, onNavigate, rootLabel, compact }: Props) {
 
   return (
     <nav ref={navRef} aria-label={t('layout.breadcrumbs.label')} className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
-      <Crumb id={null} chainIds={[]} label={home} current={path.length === 0} onClick={() => onNavigate(null)} compact={compact} icon={<House className="size-3.5 shrink-0" />} iconOnly={collapsed} />
+      <Crumb id={null} chainIds={[]} label={home} current={path.length === 0} onClick={() => onNavigate(null)} compact={compact} icon={<House className="size-3.5 shrink-0 -translate-y-px" />} iconOnly={collapsed} />
       {collapsed && (
         <>
-          <ChevronRight className="size-3.5 shrink-0 text-faint" />
+          <ChevronRight className="size-3.5 shrink-0 -translate-y-px text-faint" />
           <DropdownMenu
             minWidth={220}
             header={<p className="px-2 pt-1 pb-1.5 text-[11px] font-medium tracking-wide text-faint uppercase">{t('layout.breadcrumbs.fullPath')}</p>}
@@ -113,7 +113,7 @@ export function Breadcrumbs({ path, onNavigate, rootLabel, compact }: Props) {
       )}
       {shown.map((p, i) => (
         <Fragment key={p.id}>
-          <ChevronRight className="size-3.5 shrink-0 text-faint" />
+          <ChevronRight className="size-3.5 shrink-0 -translate-y-px text-faint" />
           <Crumb id={p.id} chainIds={chains[i + offset]} label={p.name} current={i === shown.length - 1} onClick={() => onNavigate(p.id)} compact={compact} />
         </Fragment>
       ))}

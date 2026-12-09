@@ -10,7 +10,7 @@ import { useT } from '../../i18n';
  * tooltip, and a click or tap (touch screens have no hover) opens a small panel with the full
  * path, wrapped, and a copy button. Escape, a click elsewhere or scrolling closes it.
  */
-export function PathInfo({ path, label }: { path: string; label?: string }) {
+export function PathInfo({ path, label, heading, copyLabel }: { path: string; label?: string; heading?: string; copyLabel?: string }) {
   const { t } = useT();
   const btn = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number; up: boolean } | null>(null);
@@ -62,12 +62,12 @@ export function PathInfo({ path, label }: { path: string; label?: string }) {
           <div
             data-path-info
             role="dialog"
-            aria-label={t('ui.pathInfo.title')}
+            aria-label={heading ?? t('ui.pathInfo.title')}
             onClick={(e) => e.stopPropagation()}
             className="fixed z-[90] w-[320px] max-w-[calc(100vw-16px)] rounded-lg border border-line bg-surface p-2.5 text-[12.5px] text-fg shadow-xl"
             style={{ left: pos.x, top: pos.up ? undefined : pos.y, bottom: pos.up ? window.innerHeight - pos.y : undefined }}
           >
-            <p className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">{t('ui.pathInfo.title')}</p>
+            <p className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">{heading ?? t('ui.pathInfo.title')}</p>
             <p className="font-mono text-[12px] break-all select-text">{path}</p>
             <button
               type="button"
@@ -77,7 +77,7 @@ export function PathInfo({ path, label }: { path: string; label?: string }) {
               }}
               className="mt-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-accent hover:bg-accent-soft"
             >
-              <Copy className="size-3.5" /> {t('ui.pathInfo.copy')}
+              <Copy className="size-3.5" /> {copyLabel ?? t('ui.pathInfo.copy')}
             </button>
           </div>,
           document.body,

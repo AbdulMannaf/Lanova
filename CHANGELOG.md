@@ -6,6 +6,10 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Previews for Word documents (.docx, via `docx-preview`), spreadsheets (.xlsx via `read-excel-file`, .csv/.tsv with sheet tabs and a 2,000-row cap) and TIFF images (`utif`, drawn losslessly), all rendered in the browser and loaded only when needed.
+- The preview checks first whether this browser and device can show a file (type, media support, size limits that are lower on small or low-memory devices) and otherwise shows the "no preview" card with Download instead of an error, also when loading fails.
+- When a file's content does not match its extension, the preview can show it as the detected type without renaming it.
+- Clear list on Recent Files (hides the current entries in this browser) and Starred (removes all stars after confirmation).
 - HEIC thumbnails: the desktop host makes them with ffmpeg (7.1+) when installed; where a host cannot, the browser decodes visible HEIC files itself. The HEIC preview now draws the decoded image directly instead of converting it to JPEG.
 - HEIC/HEIF photos open in the preview in every browser: decoded in the browser with `heic-to` (WebAssembly, loaded only for HEIC files). Both hosts allow `'wasm-unsafe-eval'` in `script-src` for it.
 - Root `build.ps1` / `build.sh` build several platforms in one run (Windows, Linux via WSL, Android), building the web interface, icons and desktop GUI frontend once and reusing them. The platform scripts gain `-SkipIcons` / `--skip-icons`, Android `-SkipWeb` / `--skip-web`, and the Linux desktop script `--arm64`.
@@ -64,6 +68,10 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[desktop][android]** While the built-in administrator still has its default password, the host app shows the first sign-in credentials; the login page says where to find them.
 
 ### Fixed
+- Long context menus open above the pointer or scroll inside the window, so every entry is reachable.
+- Recent Files, Recent Folders and Starred follow the Trash layout: actions beside the title, the filter across the row and the view toggle on the right.
+- Phones: page header actions stay beside the title (Overview, list pages); All Files keeps Upload, New folder and More actions on the right of long folder names, shows the counts below the name and adds a button that shows the full name.
+- Icon alignment in search fields, the search scope button and the breadcrumb; the Add folder or drive button in New scan matches the height of the chosen locations.
 - **[frontend]** Task badges show the operation (Move, Copy, Trash, Delete, Empty Trash, Extract, Compress) instead of the raw key `layout.tasks.kind.task`, and network drives on the Volumes page show "Network" instead of a raw key.
 - **[desktop][android]** A rejected upload chunk is read to the end before the error is sent, so the browser gets the error instead of waiting forever.
 - **[android]** Uploading large files (several hundred MB) no longer crashes the host: the single-request upload buffered file parts in memory. It now refuses bodies over 64 MB with a clear message, and large files use chunked uploads that stream to disk.
