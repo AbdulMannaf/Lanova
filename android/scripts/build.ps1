@@ -6,11 +6,12 @@
   3. Builds APK + AAB for both flavors (play, full).
   4. Copies the output to dist/android/<version>/.
 
-  Usage:  android\scripts\build.ps1 [-Debug]
+  Usage:  android\scripts\build.ps1 [-Debug] [-SkipWeb] [-SkipIcons]
+  -SkipWeb / -SkipIcons reuse web/<theme>/dist and the generated icons (the root build.ps1 builds them once).
   Requires JDK 17+, the Android SDK (ANDROID_HOME or android\local.properties) and Node.js.
   Release builds are signed only when android\keystore.properties exists (see keystore.properties.example).
 #>
-param([switch]$Debug)
+param([switch]$Debug, [switch]$SkipWeb, [switch]$SkipIcons)
 $ErrorActionPreference = 'Stop'
 
 $android = Split-Path -Parent $PSScriptRoot
@@ -27,6 +28,7 @@ function Invoke-Step([string]$name, [scriptblock]$block) {
 $themes = @('indigo') + @(Get-ChildItem (Join-Path $root 'web') -Directory |
   Where-Object { $_.Name -ne 'indigo' -and (Test-Path (Join-Path $_.FullName 'package.json')) } |
   Sort-Object Name | ForEach-Object { $_.Name })
+if ($SkipWeb) { $themes = @() }
 foreach ($t in $themes) {
   Push-Location (Join-Path $root "web\$t")
   try {
@@ -35,11 +37,13 @@ foreach ($t in $themes) {
   } finally { Pop-Location }
 }
 
+if (-not $SkipIcons) {
 Push-Location (Join-Path $root 'branding')
 try {
   if (-not (Test-Path node_modules)) { Invoke-Step 'npm ci (branding)' { npm ci } }
   Invoke-Step 'Generate icons' { node generate.mjs }
 } finally { Pop-Location }
+}
 
 Push-Location $android
 try {

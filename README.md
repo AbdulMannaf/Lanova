@@ -41,6 +41,25 @@ The overall design is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Linux only: `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev` | the desktop GUI build (the headless build needs none of them) |
 | JDK 17+ and Android SDK (platform 35, build-tools 35.0.0) | the Android host |
 
+### All platforms at once
+
+The web interface is the same on every host, so the root build scripts build it (with the icons and the
+desktop GUI frontend) once and reuse the output for every target:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1                               # Windows, Linux (via WSL) and Android
+powershell -ExecutionPolicy Bypass -File build.ps1 -Targets windows,android -SkipTests
+```
+
+```bash
+./build.sh                                  # on Linux: Linux and Android
+./build.sh --targets linux --linux-headless-only
+```
+
+Other options: `-SkipShared` / `--skip-shared` reuses the last shared build, `-AndroidDebug`, `-NoArm64`, and
+`-WslDistro` (default `Ubuntu`). On Windows the Linux target builds in WSL on a copy in `~/lanova-build` and
+sources `~/.lanova-build-env` first if it exists (for example to put Go and Wails on `PATH`).
+
 ### Desktop host (Windows and Linux)
 
 ```powershell

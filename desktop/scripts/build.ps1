@@ -16,11 +16,15 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File desktop\scripts\build.ps1
   powershell -ExecutionPolicy Bypass -File desktop\scripts\build.ps1 -Version 1.0.1 -SkipTests
+
+  -SkipFrontend and -SkipIcons reuse web/<theme>/dist, desktop/gui/dist and the generated icons
+  as they are (the root build.ps1 builds them once for every platform).
 #>
 param(
   [string]$Version = "",
   [switch]$SkipTests,
-  [switch]$SkipFrontend
+  [switch]$SkipFrontend,
+  [switch]$SkipIcons
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,9 +51,11 @@ $ldflags = "-s -w -X lanova/desktop/internal/version.Version=$Version -X lanova/
 $Themes = @(Get-ChildItem (Join-Path $Root "web") -Directory | Where-Object { Test-Path (Join-Path $_.FullName "package.json") } |
   Sort-Object @{ Expression = { $_.Name -ne "indigo" } }, Name | ForEach-Object Name)
 
-Step "Generating icons from branding/icon.svg"
-Push-Location (Join-Path $Root "branding")
-try { Exec { npm ci --no-audit --no-fund }; Exec { node generate.mjs } } finally { Pop-Location }
+if (-not $SkipIcons) {
+  Step "Generating icons from branding/icon.svg"
+  Push-Location (Join-Path $Root "branding")
+  try { Exec { npm ci --no-audit --no-fund }; Exec { node generate.mjs } } finally { Pop-Location }
+}
 
 if (-not $SkipFrontend) {
   # Every web/<theme>/ with a package.json, indigo (the default) first.

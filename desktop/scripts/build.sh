@@ -16,20 +16,25 @@
 #
 #   (with --webkit 4.0: libwebkit2gtk-4.0-dev instead of libwebkit2gtk-4.1-dev)
 #
-# Usage: desktop/scripts/build.sh [--version X.Y.Z] [--skip-tests] [--skip-frontend] [--headless-only]
-#                                 [--webkit 4.0|4.1]
+# Usage: desktop/scripts/build.sh [--version X.Y.Z] [--skip-tests] [--skip-frontend] [--skip-icons]
+#                                 [--headless-only] [--webkit 4.0|4.1] [--arm64]
+#   --skip-frontend / --skip-icons reuse web/<theme>/dist, desktop/gui/dist and the generated icons
+#   as they are (the root build.sh / build.ps1 builds them once for every platform).
+#   --arm64 also cross-compiles lanova-headless-arm64.
 set -euo pipefail
 
 DESKTOP="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(dirname "$DESKTOP")"
 VERSION="$(tr -d '[:space:]' < "$DESKTOP/VERSION")"
-SKIP_TESTS=0 SKIP_FRONTEND=0 HEADLESS_ONLY=0 WEBKIT=4.1
+SKIP_TESTS=0 SKIP_FRONTEND=0 SKIP_ICONS=0 HEADLESS_ONLY=0 WEBKIT=4.1 ARM64=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="$2"; shift ;;
     --skip-tests) SKIP_TESTS=1 ;;
     --skip-frontend) SKIP_FRONTEND=1 ;;
+    --skip-icons) SKIP_ICONS=1 ;;
     --headless-only) HEADLESS_ONLY=1 ;;
+    --arm64) ARM64=1 ;;
     --webkit) WEBKIT="$2"; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -44,7 +49,7 @@ OUT="$ROOT/dist/linux/$VERSION"
 export PATH="$PATH:$HOME/go/bin:/usr/local/go/bin"
 
 step() { printf '\n\033[36m==> %s\033[0m\n' "$*"; }
-for t in go npm; do command -v "$t" >/dev/null || { echo "$t not found; see desktop/README.md" >&2; exit 1; }; done
+for t in go; do command -v "$t" >/dev/null || { echo "$t not found; see desktop/README.md" >&2; exit 1; }; done
 if [ "$HEADLESS_ONLY" = 0 ]; then
   command -v wails >/dev/null || { echo "wails not found (go install github.com/wailsapp/wails/v2/cmd/wails@latest)" >&2; exit 1; }
   pkg-config --exists "webkit2gtk-$WEBKIT" || { echo "WebKitGTK $WEBKIT headers missing (libwebkit2gtk-$WEBKIT-dev); use --headless-only to skip the GUI" >&2; exit 1; }
@@ -57,8 +62,10 @@ LDFLAGS="-s -w -X lanova/desktop/internal/version.Version=$VERSION -X lanova/des
 # Web interface themes: every web/<theme>/ that has a package.json, indigo (the default) first.
 THEMES="indigo $( (for d in "$ROOT"/web/*/; do n="$(basename "$d")"; [ -f "$d/package.json" ] && [ "$n" != indigo ] && echo "$n"; done; true) | sort | tr '\n' ' ')"
 
-step "Generating icons from branding/icon.svg"
-(cd "$ROOT/branding" && npm ci --no-audit --no-fund && node generate.mjs)
+if [ "$SKIP_ICONS" = 0 ]; then
+  step "Generating icons from branding/icon.svg"
+  (cd "$ROOT/branding" && npm ci --no-audit --no-fund && node generate.mjs)
+fi
 
 if [ "$SKIP_FRONTEND" = 0 ]; then
   for theme in $THEMES; do
@@ -98,6 +105,10 @@ fi
 
 step "Building headless binary (static)"
 CGO_ENABLED=0 go build -tags headless -trimpath -ldflags "$LDFLAGS" -o "$OUT/lanova-headless" .
+if [ "$ARM64" = 1 ]; then
+  step "Building headless binary (arm64, static)"
+  CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags headless -trimpath -ldflags "$LDFLAGS" -o "$OUT/lanova-headless-arm64" .
+fi
 
 step "Writing checksums"
 (cd "$OUT" && sha256sum lanova* > SHA256SUMS.txt)
