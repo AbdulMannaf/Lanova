@@ -37,7 +37,7 @@ dest="$root/dist/android/$version"
 mkdir -p "$dest"
 # Replace this version's previous output of the same build type only.
 kind=release; [ "$debug" = 1 ] && kind=debug
-rm -f "$dest"/lanova-android-"$version"-*"$kind"*
+rm -f "$dest"/lanova-android-"$version"-*"$kind"*.apk "$dest"/lanova-android-"$version"-*"$kind"*.aab
 for f in $outputs; do
   name="$(basename "$f" | sed "s/^app-/lanova-android-$version-/")"
   [ "${local_signed:-0}" = 1 ] && name="$(echo "$name" | sed 's/-release\./-release-localsigned./')"
