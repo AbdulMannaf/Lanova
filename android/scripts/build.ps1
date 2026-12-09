@@ -62,7 +62,7 @@ $dest = Join-Path $root "dist\android\$version"
 New-Item -ItemType Directory -Force $dest | Out-Null
 # Replace this version's previous output of the same build type only.
 $kind = if ($Debug) { 'debug' } else { 'release' }
-Get-ChildItem $dest -Filter "lanova-android-$version-*$kind*" -ErrorAction SilentlyContinue | Remove-Item -Force
+Get-ChildItem $dest -File -Filter "lanova-android-$version-*$kind*" -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".apk", ".aab" } | Remove-Item -Force
 foreach ($f in $outputs) {
   # app-play-release.apk -> lanova-android-1.0.0-play-release.apk
   $name = $f.Name -replace '^app-', "lanova-android-$version-"
