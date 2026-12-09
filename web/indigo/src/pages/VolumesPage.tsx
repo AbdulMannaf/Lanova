@@ -17,6 +17,7 @@ export default function VolumesPage() {
   return (
     <div className="pb-8">
       <PageHeader
+        stackActions
         icon={<HardDrive className="size-4" />}
         title={t('pages.volumes.title')}
         description={server ? t('pages.volumes.description', { host: server.hostName, platform: server.platformLabel }) : undefined}

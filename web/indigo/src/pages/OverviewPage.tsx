@@ -69,6 +69,7 @@ export default function OverviewPage() {
   return (
     <div className="pb-8">
       <PageHeader
+        stackActions
         icon={<Gauge className="size-4" />}
         title={t('pages.overview.title')}
         description={
