@@ -565,17 +565,35 @@ function Copyable({ text, copy, label }: { text: React.ReactNode; copy: string; 
   );
 }
 
+/**
+ * The folder part of a host path: C:\Users\me\a.txt → C:\Users\me, C:\a.txt → C:\, /home/a → /home,
+ * /a → /. Null for a drive or filesystem root itself (it is in no folder).
+ */
+function parentHostPath(p: string): string | null {
+  const trimmed = p.length > 1 && /[\\/]$/.test(p) && !/^[A-Za-z]:[\\/]$/.test(p) ? p.slice(0, -1) : p;
+  const i = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
+  if (i < 0 || i === trimmed.length - 1) return null;
+  const head = trimmed.slice(0, i);
+  if (head === '') return trimmed[0]; // "/a" → "/"
+  if (/^[A-Za-z]:$/.test(head)) return head + trimmed[i]; // "C:\a" → "C:\"
+  return head;
+}
+
 function InfoDialog({ r }: { r: R<'info'> }) {
   const { t } = useT();
   const q = useServiceQuery(() => fileService.getFileById(r.item.id), [r.item.id], ['files']);
   const it = q.data ?? r.item;
   // The real path on the host, in its own format (Trash items have none).
   const hostPath = useServiceQuery(() => (it.isTrashed ? Promise.resolve(null) : fileService.getHostPaths([it.id]).then((p) => p[0] ?? null)), [it.id, it.isTrashed]).data;
+  // Location = the folder the item is in, as a real host path (C:\Users\me\Downloads, /home/me/…),
+  // not the display location with the volume's name. Trash items and drives keep the display one.
+  const folderPath = hostPath ? parentHostPath(hostPath) : null;
+  const location = folderPath ?? it.location;
   const rows: [string, React.ReactNode][] = [
     [t('dialogs.info.name'), <Copyable text={it.name} copy={it.name} label={t('dialogs.info.copyName')} />],
     [t('dialogs.info.type'), typeLabel(it)],
     [t('dialogs.info.size'), it.type === 'folder' ? <FolderTotals key={it.id} item={it} /> : t('dialogs.info.sizeBytes', { size: formatBytes(it.size), bytes: it.size.toLocaleString() })],
-    [t('dialogs.info.location'), it.location ? <Copyable text={it.location} copy={it.location} label={t('dialogs.info.copyLocation')} /> : '—'],
+    [t('dialogs.info.location'), location ? <Copyable text={folderPath ? <span className="font-mono text-[12px]">{location}</span> : location} copy={location} label={t('dialogs.info.copyLocation')} /> : '—'],
     ...(hostPath ? ([[t('dialogs.info.path'), <Copyable text={<span className="font-mono text-[12px]">{hostPath}</span>} copy={hostPath} label={t('dialogs.info.copyPath')} />]] as [string, React.ReactNode][]) : []),
     [t('dialogs.info.mimeType'), it.mimeType ?? (it.type === 'folder' ? 'inode/directory' : '—')],
     [t('dialogs.info.created'), formatDate(it.createdAt, true)],
