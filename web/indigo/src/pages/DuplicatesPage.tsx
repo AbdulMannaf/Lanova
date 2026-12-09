@@ -188,9 +188,9 @@ function ItemRow(p: ItemProps) {
   const { t } = useT();
   const { item, visual, checked, onToggle, siblings } = p;
   return (
-    <li className={cn('flex items-center gap-3 px-3 py-2', checked && 'bg-danger-soft')}>
+    <li className={cn('flex items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3', checked && 'bg-danger-soft')}>
       <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="size-4 shrink-0 accent-[var(--c-accent)]" />
-      <button type="button" onClick={() => fileActions.preview(item, siblings, 'duplicates')} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-16' : 'size-10')}>
+      <button type="button" onClick={() => fileActions.preview(item, siblings, 'duplicates')} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-12 sm:size-16' : 'size-10')}>
         <Thumbnail item={item} size={96} className="size-full" iconClass="size-5" />
       </button>
       <div className="min-w-0 flex-1">
@@ -206,7 +206,10 @@ function ItemRow(p: ItemProps) {
           {sizeLine(item)} · {formatDate(item.modifiedAt, true)}
         </p>
       </div>
-      <Actions item={item} siblings={siblings} />
+      {/* Stacked on narrow screens so the name and location keep their width. */}
+      <div className="flex shrink-0 flex-col sm:flex-row sm:items-center">
+        <Actions item={item} siblings={siblings} />
+      </div>
     </li>
   );
 }
@@ -267,6 +270,20 @@ function GroupCheckbox({ group, sel, setSel }: { group: DuplicateGroup; sel: Set
   );
 }
 
+/**
+ * Length of the leading folders every path shares (up to and excluding the separator before the
+ * part that differs), so a list can show "…/Photos/2024" instead of repeating the same start.
+ * Each path keeps at least its last folder. 0 when there is nothing worth cutting.
+ */
+function commonFolderPrefix(paths: string[]): number {
+  if (paths.length < 2) return 0;
+  const parts = paths.map((p) => p.split(/(?=[\\/])/));
+  let n = 0;
+  while (parts.every((p) => n < p.length - 1 && p[n] === parts[0][n])) n++;
+  const len = parts[0].slice(0, n).join('').length;
+  return len > 1 ? len : 0;
+}
+
 function Results({ scan }: { scan: DuplicateScan }) {
   const { t } = useT();
   // Re-checked by the host after every change, so deleted files leave the list.
@@ -274,6 +291,15 @@ function Results({ scan }: { scan: DuplicateScan }) {
   const groups = useMemo(() => q.data?.groups ?? [], [q.data]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [byFolderOpen, setByFolderOpen] = useState(false);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const byFolderRef = useRef<HTMLDivElement>(null);
+  // Bring the folder list into view when it opens, below the sticky toolbar rather than under it.
+  useEffect(() => {
+    const el = byFolderRef.current;
+    if (!byFolderOpen || !el) return;
+    el.style.scrollMarginTop = `${(toolbarRef.current?.offsetHeight ?? 0) + 8}px`;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [byFolderOpen]);
   const [limit, setLimit] = useState(PAGE);
   const visual = scan.mode === 'visual';
   const [view, setView] = useState<'list' | 'grid'>(() => (localStorage.getItem(VIEW_KEY) as 'list' | 'grid' | null) ?? (visual ? 'grid' : 'list'));
@@ -307,7 +333,9 @@ function Results({ scan }: { scan: DuplicateScan }) {
         e.ids.push(i.id);
         m.set(key, e);
       }
-    return [...m.values()].sort((a, b) => b.ids.length - a.ids.length || a.location.localeCompare(b.location));
+    const list = [...m.values()].sort((a, b) => b.ids.length - a.ids.length || a.location.localeCompare(b.location));
+    const cut = commonFolderPrefix(list.map((f) => f.location));
+    return list.map((f) => ({ ...f, short: cut ? `…${f.location.slice(cut)}` : f.location }));
   })();
   const folderState = (ids: string[]) => (ids.every((id) => sel.has(id)) ? 'all' : ids.some((id) => sel.has(id)) ? 'some' : 'none');
   const toggleFolder = (ids: string[]) => {
@@ -346,8 +374,8 @@ function Results({ scan }: { scan: DuplicateScan }) {
           <Images className="mt-0.5 size-3.5 shrink-0 text-accent" /> {t('duplicates.visualNote')}
         </p>
       )}
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 shadow-sm" role="toolbar" aria-label={t('duplicates.actions')}>
-        <span className="mr-auto text-[13px] font-medium">{selected.length ? t('duplicates.selected', { count: selected.length, size: formatBytes(free) }) : t('duplicates.reviewHint')}</span>
+      <div ref={toolbarRef} className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 shadow-sm" role="toolbar" aria-label={t('duplicates.actions')}>
+        <span className="mr-auto basis-full text-[13px] font-medium sm:basis-auto">{selected.length ? t('duplicates.selected', { count: selected.length, size: formatBytes(free) }) : t('duplicates.reviewHint')}</span>
         {exact.length > 0 && (
           <Button size="sm" icon={<CheckCheck className="size-3.5" />} onClick={() => setSel(new Set([...sel, ...exact.flatMap(extras)]))}>
             {t('duplicates.selectExtras')}
@@ -376,6 +404,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
         </Button>
       </div>
       {byFolderOpen && byFolder.length > 1 && (
+        <div ref={byFolderRef}>
         <Card className="p-3">
           <div className="mb-2 flex items-center gap-2">
             <p className="mr-auto text-[13px] font-medium">{t('duplicates.byFolder.title')}</p>
@@ -399,7 +428,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
                       onChange={() => toggleFolder(f.ids)}
                       className="size-4 shrink-0 accent-[var(--c-accent)]"
                     />
-                    <span className="min-w-0 flex-1 truncate" title={f.location}>{f.location}</span>
+                    <span className="min-w-0 flex-1 truncate" title={f.location}>{f.short}</span>
                     <PathInfo path={f.location} />
                     <span className="shrink-0 text-[12px] text-muted tabular-nums">{t('duplicates.byFolder.count', { count: f.ids.length })}</span>
                   </label>
@@ -408,10 +437,11 @@ function Results({ scan }: { scan: DuplicateScan }) {
             })}
           </ul>
         </Card>
+        </div>
       )}
       {groups.slice(0, limit).map((g) => (
         <Card key={g.id} className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface-2 px-2 py-2 sm:px-3">
             <GroupCheckbox group={g} sel={sel} setSel={setSel} />
             <Badge tone={g.kind === 'exact' ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
             <span className="text-[12.5px] font-medium">{t('duplicates.files', { count: g.items.length })}</span>

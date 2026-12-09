@@ -575,7 +575,7 @@ function InfoDialog({ r }: { r: R<'info'> }) {
     [t('dialogs.info.name'), <Copyable text={it.name} copy={it.name} label={t('dialogs.info.copyName')} />],
     [t('dialogs.info.type'), typeLabel(it)],
     [t('dialogs.info.size'), it.type === 'folder' ? <FolderTotals key={it.id} item={it} /> : t('dialogs.info.sizeBytes', { size: formatBytes(it.size), bytes: it.size.toLocaleString() })],
-    [t('dialogs.info.location'), it.location ?? '—'],
+    [t('dialogs.info.location'), it.location ? <Copyable text={it.location} copy={it.location} label={t('dialogs.info.copyLocation')} /> : '—'],
     ...(hostPath ? ([[t('dialogs.info.path'), <Copyable text={<span className="font-mono text-[12px]">{hostPath}</span>} copy={hostPath} label={t('dialogs.info.copyPath')} />]] as [string, React.ReactNode][]) : []),
     [t('dialogs.info.mimeType'), it.mimeType ?? (it.type === 'folder' ? 'inode/directory' : '—')],
     [t('dialogs.info.created'), formatDate(it.createdAt, true)],

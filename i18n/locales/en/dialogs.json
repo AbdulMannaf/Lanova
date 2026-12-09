@@ -113,6 +113,7 @@
     "name": "Name",
     "path": "Path",
     "copyName": "Copy name",
+    "copyLocation": "Copy location",
     "copyPath": "Copy path",
     "copied": "Copied"
   },

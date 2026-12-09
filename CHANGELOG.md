@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Root `build.ps1` / `build.sh` build several platforms in one run (Windows, Linux via WSL, Android), building the web interface, icons and desktop GUI frontend once and reusing them. The platform scripts gain `-SkipIcons` / `--skip-icons`, Android `-SkipWeb` / `--skip-web`, and the Linux desktop script `--arm64`.
 - Name conflicts when pasting, copying, moving or extracting open a dialog with an editable suggested name (or Replace) instead of failing; copying into the same folder suggests "Name (2)". API: `rename` resolution with `names`, self-conflicts, extract `name` (both hosts).
 - Duplicate and Get info for multiple selections; Get info totals with Calculate for folders, and copy buttons for name and path.
 - Current folder More actions: Get info, Copy to, Move to, Copy folder name, Add to Starred and more.
@@ -41,6 +42,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- Duplicates: the listing fits small screens; Select by folder scrolls its list into view below the sticky toolbar and shortens the start all folders share (the full path stays in the info button). Get info has a copy button for Location.
 - The Recent page is titled "Recent Files".
 - **[frontend]** "This folder changed on the host" is shown only for changes made elsewhere (other devices or software on the host). Changes from this browser's own uploads, tasks and file actions, including the host's delayed echo of them, refresh the folder silently.
 - **[frontend]** The preview header on phones shows the file icon and full name on their own row, with the buttons below.
