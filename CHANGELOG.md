@@ -44,7 +44,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
-- Get info shows Location as the real folder path on the host (C:\Users\me\Downloads), without the volume name.
+- Get info, Duplicates and Trash show locations as the real folder path on the host (C:\Users\me\Downloads), without the volume name; Trash keeps the old form when the original folder is gone.
 - Duplicating files and folders runs as a background copy task, so it shows progress in the task list (one task per folder for multi-selections).
 - Duplicates: the listing fits small screens; Select by folder scrolls its list into view below the sticky toolbar and shortens the start all folders share (the full path stays in the info button). Get info has a copy button for Location.
 - The Recent page is titled "Recent Files".

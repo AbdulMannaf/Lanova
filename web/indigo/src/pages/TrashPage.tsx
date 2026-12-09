@@ -13,11 +13,15 @@ import { FileIcon, Thumbnail } from '../components/files/FileIcon';
 import { formatBytes, isPreviewable } from '../utils/files';
 import { cn, copyText, formatDate, relativeTime } from '../utils/format';
 import { useT } from '../i18n';
+import { useWithHostLocations } from '../hooks/useHostPaths';
+
+const NONE: FileItem[] = [];
 
 export default function TrashPage() {
   const { t } = useT();
   const q = useServiceQuery(() => fileService.getTrashFiles(), [], ['files']);
-  const all = q.data ?? [];
+  // Original locations as real host paths where the folder still exists, else the display location.
+  const all = useWithHostLocations(q.data ?? NONE);
   const [query, setQuery] = useState('');
   const viewMode = useUi((s) => s.viewMode);
   const setUi = useUi((s) => s.set);

@@ -11,6 +11,7 @@ import { useUi } from '../stores/uiStore';
 import { Badge, Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, Progress } from '../components/common/ui';
 import { Thumbnail } from '../components/files/FileIcon';
 import { PathInfo } from '../components/common/PathInfo';
+import { useWithHostLocations } from '../hooks/useHostPaths';
 import { DropdownMenu } from '../components/common/Menu';
 import { buildItemMenu } from '../components/files/FileContextMenu';
 import { isItemLocked } from '../utils/permissions';
@@ -288,7 +289,13 @@ function Results({ scan }: { scan: DuplicateScan }) {
   const { t } = useT();
   // Re-checked by the host after every change, so deleted files leave the list.
   const q = useServiceQuery(() => duplicateService.getScan(scan.id), [scan.id, scan.status], ['files']);
-  const groups = useMemo(() => q.data?.groups ?? [], [q.data]);
+  const rawGroups = useMemo(() => q.data?.groups ?? [], [q.data]);
+  // Locations as real host paths (C:\Users\me\Photos) rather than with the volume's name.
+  const located = useWithHostLocations(useMemo(() => rawGroups.flatMap((g) => g.items), [rawGroups]));
+  const groups = useMemo(() => {
+    const byId = new Map(located.map((i) => [i.id, i]));
+    return rawGroups.map((g) => ({ ...g, items: g.items.map((i) => byId.get(i.id) ?? i) }));
+  }, [rawGroups, located]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [byFolderOpen, setByFolderOpen] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
