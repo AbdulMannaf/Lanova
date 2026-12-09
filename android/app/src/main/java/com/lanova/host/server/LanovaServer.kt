@@ -66,7 +66,8 @@ private val FILE_CONTENT = Regex("^/api/files/(download|[^/]+/(content|thumbnail
 
 internal val CSP = listOf(
     "default-src 'self'",
-    "script-src 'self'",
+    // 'wasm-unsafe-eval' lets WebAssembly compile (the HEIC decoder); JavaScript eval stays blocked.
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",

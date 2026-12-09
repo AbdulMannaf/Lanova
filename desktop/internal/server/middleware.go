@@ -71,7 +71,8 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy", strings.Join([]string{
 			"default-src 'self'",
-			"script-src 'self'",
+			// 'wasm-unsafe-eval' lets WebAssembly compile (the HEIC decoder); JavaScript eval stays blocked.
+			"script-src 'self' 'wasm-unsafe-eval'",
 			"style-src 'self' 'unsafe-inline'",
 			"img-src 'self' data: blob:",
 			"media-src 'self' data: blob:",

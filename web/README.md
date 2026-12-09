@@ -33,3 +33,11 @@ Every folder here is a **theme**: a complete web interface (React + TypeScript +
 - The server decides per page load: a change applies when a browser loads or reloads the page, with no restart. The web Settings page offers "Reload now", disabled while transfers run. Open pages, uploads and downloads are not interrupted; a file missing from the active theme (for example a lazy chunk of a page opened before the switch) is served from the other packaged themes.
 - Fallback: an unknown or unpackaged theme falls back to `aurora`, then `indigo`.
 - Light / Dark / System stays a per-browser preference, supported by every theme.
+
+## HEIC photos
+
+Only Safari shows HEIC/HEIF images itself. Elsewhere the preview decodes them in the browser with
+[`heic-to`](https://github.com/hoppergee/heic-to) (libheif compiled to WebAssembly, LGPL-3.0). It is a
+separate chunk of about 3 MB, loaded only when a HEIC file is opened, and can be replaced by rebuilding
+with another version of the package. WebAssembly needs `'wasm-unsafe-eval'` in the hosts'
+`script-src` (JavaScript `eval` stays blocked).

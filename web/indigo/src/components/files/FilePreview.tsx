@@ -20,6 +20,7 @@ import { formatBytes, getFileKind, isPreviewable, kindLabel, splitName, typeLabe
 import { cn, formatDate } from '../../utils/format';
 import { useT } from '../../i18n';
 import { renderMarkdown } from '../../utils/highlight';
+import { heicToObjectUrl, isHeicName } from '../../utils/heic';
 
 const PdfViewer = lazy(() => import('./pdf/PdfViewer'));
 const TextPreview = lazy(() => import('./code/TextPreview'));
@@ -96,10 +97,26 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
   const { t } = useT();
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
+  // HEIC: shown as is where the browser can (Safari), otherwise decoded here into a JPEG.
+  const [src, setSrc] = useState(url);
+  const [state, setState] = useState<'ok' | 'converting' | 'failed'>('ok');
   useEffect(() => {
     setZoom(1);
     setRot(0);
+    setSrc(url);
+    setState('ok');
   }, [url]);
+  const onImgError = () => {
+    if (!isHeicName(name) || src !== url) return setState('failed');
+    setState('converting');
+    heicToObjectUrl(url).then(
+      (u) => {
+        setSrc(u);
+        setState('ok');
+      },
+      () => setState('failed'),
+    );
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(6, z * 1.25));
@@ -119,7 +136,17 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
           setZoom((z) => Math.max(0.2, Math.min(6, z * (e.deltaY < 0 ? 1.1 : 0.9))));
         }}
       >
-        <img src={url} alt={name} draggable={false} className="max-h-full max-w-full rounded shadow-2xl transition-transform duration-150" style={{ transform: `scale(${zoom}) rotate(${rot}deg)` }} />
+        {state === 'converting' ? (
+          <div className="text-white/70">
+            <LoadingState label={t('files.preview.convertingHeic')} />
+          </div>
+        ) : state === 'failed' ? (
+          <p className="flex items-center gap-2 text-white/70">
+            <TriangleAlert className="size-4 shrink-0 text-warning" /> {t(isHeicName(name) ? 'files.preview.heicFailed' : 'files.preview.imageFailed')}
+          </p>
+        ) : (
+          <img key={src} src={src} alt={name} draggable={false} onError={onImgError} className="max-h-full max-w-full rounded shadow-2xl transition-transform duration-150" style={{ transform: `scale(${zoom}) rotate(${rot}deg)` }} />
+        )}
       </div>
       <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-white/10 bg-black/70 p-1 text-white shadow-lg backdrop-blur">
         <IconButton label={t('files.preview.zoomOut')} onClick={() => setZoom((z) => Math.max(0.2, z / 1.25))} className="text-white/80 hover:bg-white/10 hover:text-white">
