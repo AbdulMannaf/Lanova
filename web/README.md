@@ -39,5 +39,8 @@ Every folder here is a **theme**: a complete web interface (React + TypeScript +
 Only Safari shows HEIC/HEIF images itself. Elsewhere the preview decodes them in the browser with
 [`heic-to`](https://github.com/hoppergee/heic-to) (libheif compiled to WebAssembly, LGPL-3.0). It is a
 separate chunk of about 3 MB, loaded only when a HEIC file is opened, and can be replaced by rebuilding
-with another version of the package. WebAssembly needs `'wasm-unsafe-eval'` in the hosts'
+with another version of the package. The preview draws the decoded pixels on a canvas (no JPEG step).
+Thumbnails come from the host where it can make them (Android 9+, desktop with ffmpeg 7.1+ or the
+Windows HEIF Image Extensions); otherwise the browser decodes visible ones itself, two at a time, up to
+40 MB per file. WebAssembly needs `'wasm-unsafe-eval'` in the hosts'
 `script-src` (JavaScript `eval` stays blocked).

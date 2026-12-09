@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- HEIC thumbnails: the desktop host makes them with ffmpeg (7.1+) when installed; where a host cannot, the browser decodes visible HEIC files itself. The HEIC preview now draws the decoded image directly instead of converting it to JPEG.
 - HEIC/HEIF photos open in the preview in every browser: decoded in the browser with `heic-to` (WebAssembly, loaded only for HEIC files). Both hosts allow `'wasm-unsafe-eval'` in `script-src` for it.
 - Root `build.ps1` / `build.sh` build several platforms in one run (Windows, Linux via WSL, Android), building the web interface, icons and desktop GUI frontend once and reusing them. The platform scripts gain `-SkipIcons` / `--skip-icons`, Android `-SkipWeb` / `--skip-web`, and the Linux desktop script `--arm64`.
 - Name conflicts when pasting, copying, moving or extracting open a dialog with an editable suggested name (or Replace) instead of failing; copying into the same folder suggests "Name (2)". API: `rename` resolution with `names`, self-conflicts, extract `name` (both hosts).

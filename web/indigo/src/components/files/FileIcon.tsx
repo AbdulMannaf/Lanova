@@ -1,9 +1,10 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { File, FileArchive, FileCode, FileImage, FileMusic, FileSpreadsheet, FileText, FileType, FileVideoCamera, Folder, FolderLock, Play, Presentation } from 'lucide-react';
 import type { FileItem, FileKind } from '../../types';
 import { getFileKind } from '../../utils/files';
 import { cn } from '../../utils/format';
 import { fileService } from '../../services';
+import { heicThumbnail, isHeicName } from '../../utils/heic';
 
 const map: Record<FileKind, { Icon: typeof File; color: string; bg: string }> = {
   folder: { Icon: Folder, color: 'text-sky-500 dark:text-sky-400', bg: 'bg-sky-500/10' },
@@ -37,6 +38,19 @@ export const Thumbnail = memo(function Thumbnail({ item, className, iconClass, s
   const kind = getFileKind(item);
   const url = fileService.getThumbnailUrl(item, size);
   const [failed, setFailed] = useState(false);
+  // HEIC the host could not make a thumbnail of: decoded in the browser (once visible, two at a time).
+  const heic = isHeicName(item.name) && (failed || (!!url && missing.has(url)));
+  const [decoded, setDecoded] = useState<string | null>(null);
+  useEffect(() => {
+    const src = heic ? fileService.getContentUrl(item) : undefined;
+    if (!src) return;
+    let alive = true;
+    heicThumbnail(src, size ?? 320, item.size ?? 0).then((u) => alive && setDecoded(u), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [heic, item, size]);
+  if (decoded) return <img src={decoded} alt="" draggable={false} className={cn('object-cover', className)} />;
   if (url && !failed && !missing.has(url)) {
     const img = (
       <img

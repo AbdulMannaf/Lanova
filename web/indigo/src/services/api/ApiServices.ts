@@ -326,6 +326,9 @@ export class ApiFileService implements FileService {
   contentUrl(fileId: string) {
     return this.http.url(`/files/${enc(fileId)}/content`);
   }
+  getContentUrl(item: FileItem) {
+    return item.type === 'folder' ? undefined : this.contentUrl(item.id);
+  }
   getThumbnailUrl(item: FileItem, size = 320) {
     if (item.type === 'folder' || !THUMB_KINDS.has(getFileKind(item))) return undefined;
     // The modification time in the URL makes a changed file load a new thumbnail despite caching.

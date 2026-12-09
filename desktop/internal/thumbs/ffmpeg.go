@@ -23,6 +23,10 @@ var audioExts = map[string]bool{
 	".mp3": true, ".flac": true, ".m4a": true, ".ogg": true, ".opus": true, ".aac": true, ".wma": true, ".wav": true,
 }
 
+// HEIC/HEIF photos: Go has no decoder, and the Windows Shell only has one with the HEIF
+// Image Extensions installed; ffmpeg 7.1 and later decode them, tiled iPhone photos included.
+var heifExts = map[string]bool{".heic": true, ".heif": true}
+
 var (
 	ffmpegOnce sync.Once
 	ffmpegPath string
@@ -41,10 +45,14 @@ func ffmpegBin() string {
 // ffmpegThumbnail grabs a video frame (or an audio file's cover art) when ffmpeg is installed.
 func ffmpegThumbnail(ctx context.Context, path, ext string, edge int) (image.Image, error) {
 	bin := ffmpegBin()
-	if bin == "" || (!videoExts[ext] && !audioExts[ext]) {
+	if bin == "" || (!videoExts[ext] && !audioExts[ext] && !heifExts[ext]) {
 		return nil, ErrNoPreview
 	}
 	scale := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease", edge, edge)
+	if heifExts[ext] {
+		// No -map: ffmpeg's default picks the whole picture of a tiled image, not one tile.
+		return runFFmpeg(ctx, bin, "-i", path, "-frames:v", "1", "-vf", scale)
+	}
 	if audioExts[ext] {
 		return runFFmpeg(ctx, bin, "-i", path, "-map", "0:v:0", "-frames:v", "1", "-vf", scale)
 	}

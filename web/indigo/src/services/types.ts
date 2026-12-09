@@ -116,6 +116,8 @@ export interface FileService {
    * Undefined for kinds that never have one; the host may still answer 404 when it has none.
    */
   getThumbnailUrl(item: FileItem, size?: number): string | undefined;
+  /** Synchronous URL of the file's content (same origin), e.g. to decode HEIC in the browser. */
+  getContentUrl(item: FileItem): string | undefined;
 }
 
 /** Background file tasks on the host with progress (docs/API.md "Background tasks"). */

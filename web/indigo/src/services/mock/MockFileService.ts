@@ -595,8 +595,17 @@ export class MockFileService implements FileService {
   }
 
   private blobUrls = new Map<string, string>();
+  getContentUrl(item: FileItem) {
+    const blob = db.blobs.get(item.id);
+    if (!blob) return undefined;
+    let u = this.blobUrls.get(item.id);
+    if (!u) this.blobUrls.set(item.id, (u = URL.createObjectURL(blob)));
+    return u;
+  }
   getThumbnailUrl(item: FileItem) {
     if (getFileKind(item) !== 'image') return undefined;
+    // Demo mode: uploaded HEIC photos have no thumbnail, like a host without a HEIC decoder.
+    if (/\.(heic|heif)$/i.test(item.name)) return `./__no-thumbnail/${item.id}`;
     const blob = db.blobs.get(item.id);
     if (blob) {
       let u = this.blobUrls.get(item.id);

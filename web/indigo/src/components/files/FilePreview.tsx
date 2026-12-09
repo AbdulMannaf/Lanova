@@ -20,7 +20,7 @@ import { formatBytes, getFileKind, isPreviewable, kindLabel, splitName, typeLabe
 import { cn, formatDate } from '../../utils/format';
 import { useT } from '../../i18n';
 import { renderMarkdown } from '../../utils/highlight';
-import { heicToObjectUrl, isHeicName } from '../../utils/heic';
+import { heicBitmap, isHeicName } from '../../utils/heic';
 
 const PdfViewer = lazy(() => import('./pdf/PdfViewer'));
 const TextPreview = lazy(() => import('./code/TextPreview'));
@@ -98,25 +98,36 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
   // HEIC: shown as is where the browser can (Safari), otherwise decoded here into a JPEG.
-  const [src, setSrc] = useState(url);
+  // HEIC: shown as is where the browser can (Safari), otherwise decoded here and drawn on a canvas
+  // pixel for pixel (no JPEG step).
+  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
   const [state, setState] = useState<'ok' | 'converting' | 'failed'>('ok');
+  const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     setZoom(1);
     setRot(0);
-    setSrc(url);
+    setBitmap(null);
     setState('ok');
   }, [url]);
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c || !bitmap) return;
+    c.width = bitmap.width;
+    c.height = bitmap.height;
+    c.getContext('2d')?.drawImage(bitmap, 0, 0);
+  }, [bitmap]);
   const onImgError = () => {
-    if (!isHeicName(name) || src !== url) return setState('failed');
+    if (!isHeicName(name)) return setState('failed');
     setState('converting');
-    heicToObjectUrl(url).then(
-      (u) => {
-        setSrc(u);
+    heicBitmap(url).then(
+      (b) => {
+        setBitmap(b);
         setState('ok');
       },
       () => setState('failed'),
     );
   };
+  const look = { className: 'max-h-full max-w-full rounded shadow-2xl transition-transform duration-150', style: { transform: `scale(${zoom}) rotate(${rot}deg)` } };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(6, z * 1.25));
@@ -144,8 +155,10 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
           <p className="flex items-center gap-2 text-white/70">
             <TriangleAlert className="size-4 shrink-0 text-warning" /> {t(isHeicName(name) ? 'files.preview.heicFailed' : 'files.preview.imageFailed')}
           </p>
+        ) : bitmap ? (
+          <canvas ref={canvas} role="img" aria-label={name} {...look} />
         ) : (
-          <img key={src} src={src} alt={name} draggable={false} onError={onImgError} className="max-h-full max-w-full rounded shadow-2xl transition-transform duration-150" style={{ transform: `scale(${zoom}) rotate(${rot}deg)` }} />
+          <img key={url} src={url} alt={name} draggable={false} onError={onImgError} {...look} />
         )}
       </div>
       <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-white/10 bg-black/70 p-1 text-white shadow-lg backdrop-blur">

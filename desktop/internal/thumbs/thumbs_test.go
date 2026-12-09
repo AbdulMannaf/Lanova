@@ -202,3 +202,21 @@ func TestSample(t *testing.T) {
 	w, h := dims(t, res)
 	t.Logf("thumbnail %dx%d, %d bytes", w, h, len(res.Data))
 }
+
+// HEIC goes through ffmpeg (Go has no decoder); skipped where ffmpeg is not installed.
+func TestHEIC(t *testing.T) {
+	if ffmpegBin() == "" {
+		t.Skip("ffmpeg not installed")
+	}
+	res, err := get(t, New("", 0), filepath.Join("testdata", "sample.heic"), 256)
+	if err != nil {
+		t.Fatalf("heic: %v", err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(res.Data))
+	if err != nil {
+		t.Fatalf("not a JPEG: %v", err)
+	}
+	if b := img.Bounds(); b.Dx() != 256 || b.Dy() != 171 {
+		t.Fatalf("want 256x171, got %v", b)
+	}
+}
