@@ -12,6 +12,7 @@
   "title": {
     "move": "Moving {{name}}",
     "copy": "Copying {{name}}",
+    "duplicate": "Duplicating {{name}}",
     "moveTo": {
       "one": "Moving {{count}} item to {{destination}}",
       "other": "Moving {{count}} items to {{destination}}"

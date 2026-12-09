@@ -438,20 +438,34 @@ export const fileActions = {
   async duplicate(items: FileItem | FileItem[]) {
     const list = Array.isArray(items) ? items : [items];
     if (!list.length || !guardWrite('files.copy')) return;
-    const made: FileItem[] = [];
-    const failed: string[] = [];
-    for (const item of list) {
-      try {
-        made.push(await fileService.duplicateFile(item.id));
-      } catch (e) {
-        failed.push(`${item.name}: ${errorMessage(e)}`);
+    // A copy into the item's own folder under a free name, run as a background task so it shows
+    // progress in the task list (large files and folders take a while). One task per folder.
+    const byParent = new Map<string | null, FileItem[]>();
+    for (const item of list) byParent.set(item.parentId, [...(byParent.get(item.parentId) ?? []), item]);
+    for (const [parentId, items] of byParent) {
+      const self: MoveConflict[] = items.map((i) => ({ itemId: i.id, name: i.name, existingId: i.id, self: true }));
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const names = await suggestNames(self, parentId);
+        try {
+          const started = await runTask(
+            { type: 'copy', itemIds: items.map((i) => i.id), destinationFolderId: parentId, resolution: 'rename', names },
+            t('tasks.title.duplicate', { name: label(items) }),
+            (task) => {
+              const made = Object.values(names);
+              toast.success(t('actions.duplicate.done', { count: task.resultIds.length || made.length }), made.length === 1 ? t('actions.duplicate.doneBody', { name: made[0] }) : undefined);
+            },
+          );
+          if (started) clearSelections();
+          break;
+        } catch (e) {
+          // Another change took a suggested name in the meantime: suggest again.
+          if (!(e instanceof ConflictError) || attempt === 2) {
+            report(e, t('actions.duplicate.failed'));
+            break;
+          }
+        }
       }
     }
-    if (made.length) {
-      useUi.getState().flash(made.map((c) => c.id));
-      toast.success(t('actions.duplicate.done', { count: made.length }), made.length === 1 ? t('actions.duplicate.doneBody', { name: made[0].name }) : undefined);
-    }
-    if (failed.length) toast.error(t('actions.duplicate.failed'), failed.slice(0, 3).join('\n'));
   },
 
   async download(items: FileItem[]) {

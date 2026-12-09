@@ -12,6 +12,7 @@
   "title": {
     "move": "{{name}} ले जाया जा रहा है",
     "copy": "{{name}} कॉपी हो रहा है",
+    "duplicate": "{{name}} की प्रतिलिपि बन रही है",
     "moveTo": {
       "one": "{{count}} आइटम {{destination}} में ले जाया जा रहा है",
       "other": "{{count}} आइटम {{destination}} में ले जाए जा रहे हैं"
