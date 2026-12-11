@@ -52,6 +52,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- Reloading or closing the page while an upload or download is in progress now asks first: those transfers run in the page and stop on leaving. Host tasks and scans keep running and reappear after a reload.
 - Navigation: Duplicate Files and Empty Files & Folders are grouped under a collapsible "Clean up" item (opens on a tool page, remembered per browser); the Meridian rail shows one Clean up entry.
 - Duplicate Files on phones: select extra copies and select by folder fold away behind a "Selection & view options" button; the group filter (All groups / Selected groups) stays visible next to the List/Grid switch.
 - Get info, Duplicates and Trash show locations as the real folder path on the host (C:\Users\me\Downloads), without the volume name; Trash keeps the old form when the original folder is gone.

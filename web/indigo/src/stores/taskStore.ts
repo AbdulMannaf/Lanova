@@ -150,3 +150,14 @@ setClearHandler((removed) => {
     taskService.deleteTask(x.taskId).catch(() => {});
   }
 });
+
+/**
+ * Uploads and downloads run in this page, so a reload or closing the tab stops them (host tasks and
+ * scans keep running and come back). The browser asks before leaving while one is in progress;
+ * browsers show their own wording for this prompt.
+ */
+window.addEventListener('beforeunload', (e) => {
+  if (!useUi.getState().transfers.some((x) => (x.kind === 'upload' || x.kind === 'download') && x.status === 'running')) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
