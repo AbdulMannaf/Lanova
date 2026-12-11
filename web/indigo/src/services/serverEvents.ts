@@ -107,6 +107,8 @@ export function startServerEvents() {
   es.addEventListener('shutdown', () => setConnected(false));
   es.addEventListener('storage', onStorage);
   es.addEventListener('files', onFiles);
+  // A host shutdown was scheduled, started counting down or was cancelled: refresh ServerInfo.
+  es.addEventListener('hostShutdown', () => emitChange('settings'));
   es.onopen = up;
   es.onerror = () => setConnected(false);
 }

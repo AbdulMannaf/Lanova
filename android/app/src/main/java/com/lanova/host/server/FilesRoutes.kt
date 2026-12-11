@@ -416,6 +416,20 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             respondModel(HttpStatusCode.OK, TypeInfo.serializer(), t)
         }
     }
+    // Shortcuts and symbolic links (docs/API.md "Shortcuts and links"); nothing is opened on the host.
+    authed(auth, "/files/{id}/link-target", HttpMethod.Get) { c ->
+        if (!need(c, Perm.BROWSE)) return@authed
+        files {
+            val t = withContext(Dispatchers.IO) { svc.linkTarget(c.user, parameters["id"]!!) }
+            // `target` and `url` are always sent, null included; the FileItem keeps the usual omitted fields.
+            val body = JsonObject(mapOf(
+                "kind" to JsonPrimitive(t.kind),
+                "target" to (t.target?.let { ApiJson.encodeToJsonElement(FileItemJson.serializer(), it) } ?: kotlinx.serialization.json.JsonNull),
+                "url" to (t.url?.let(::JsonPrimitive) ?: kotlinx.serialization.json.JsonNull),
+            ))
+            respondJson(HttpStatusCode.OK, body.toString())
+        }
+    }
     // Text editor save: the raw body replaces the file (max 5 MiB); optional optimistic check on modifiedAt.
     authed(auth, "/files/{id}/content", HttpMethod.Put) { c ->
         if (!need(c, Perm.UPLOAD)) return@authed

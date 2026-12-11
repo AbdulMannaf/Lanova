@@ -16,6 +16,10 @@
     "visual": {
       "name": "Visually similar images",
       "description": "Pictures that look alike even with another format, size or compression. Takes longer, and matches need a look."
+    },
+    "empty": {
+      "name": "Empty files and folders",
+      "description": "Zero-byte files and folders with no files inside, to clean them up."
     }
   },
   "dialog": {
@@ -25,7 +29,8 @@
   },
   "task": {
     "exact": "Duplicates in {{name}}",
-    "visual": "Similar images in {{name}}"
+    "visual": "Similar images in {{name}}",
+    "empty": "Empty items in {{name}}"
   },
   "state": {
     "queued": "Waiting for another scan",
@@ -41,7 +46,12 @@
     },
     "none": "No duplicates found",
     "cancelled": "Cancelled",
-    "error": "The scan failed"
+    "error": "The scan failed",
+    "emptyDone": {
+      "one": "{{count}} empty item",
+      "other": "{{count}} empty items"
+    },
+    "emptyNone": "Nothing empty found"
   },
   "started": "Scanning {{name}}",
   "startedHint": "You can keep working; progress is in the task list.",
@@ -54,7 +64,9 @@
   "review": "Review",
   "kind": {
     "exact": "Exact duplicates",
-    "visual": "Visually similar"
+    "visual": "Visually similar",
+    "emptyFile": "Empty files",
+    "emptyFolder": "Empty folders"
   },
   "files": {
     "one": "{{count}} file",
@@ -90,11 +102,12 @@
   "noneTitle": "No duplicates",
   "noneHint": {
     "exact": "Every file in this location is unique.",
-    "visual": "No similar pictures were found in this location."
+    "visual": "No similar pictures were found in this location.",
+    "empty": "No empty files or folders were found here."
   },
   "allHandled": "The duplicates found by this scan are gone or have changed.",
   "emptyTitle": "No scans yet",
-  "emptyHint": "Right-click a folder or drive and choose \"Find duplicates\", or scan all locations.",
+  "emptyHint": "Review the list, then move what you no longer need to the Trash. Folders are only listed when no file is inside them.",
   "gone": "This scan no longer exists.",
   "runningHint": "You can leave this page; the scan continues on the host.",
   "andMore": {
@@ -114,7 +127,10 @@
     "startMany": {
       "one": "Scan {{count}} location",
       "other": "Scan {{count}} locations"
-    }
+    },
+    "emptyFiles": "Files",
+    "emptyFolders": "Folders",
+    "emptyWhat": "Look for"
   },
   "moreActions": "More actions for {{name}}",
   "previewGroup": "Preview group",
@@ -135,5 +151,9 @@
     "all": "All groups",
     "selected": "With selection",
     "none": "No group has a selected file."
+  },
+  "folders": {
+    "one": "{{count}} folder",
+    "other": "{{count}} folders"
   }
 }

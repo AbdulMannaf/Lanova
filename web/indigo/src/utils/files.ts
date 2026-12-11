@@ -55,6 +55,9 @@ export const isEditable = (item: FileItem) =>
 /** Archives the hosts can extract (docs/API.md "Archives"). */
 export const isArchive = (item: Pick<FileItem, 'name'>) => /\.(zip|tar|tgz|tar\.gz|gz)$/i.test(item.name);
 
+/** Shortcut files that open what they point to (docs/API.md "Shortcuts and links"). */
+export const isShortcut = (item: Pick<FileItem, 'type' | 'name'>) => item.type === 'file' && /\.(lnk|url|desktop)$/i.test(item.name);
+
 export const isPreviewable = (item: FileItem) => item.type === 'file' && PREVIEWABLE.includes(getFileKind(item));
 
 export function formatBytes(bytes: number, decimals = 1): string {

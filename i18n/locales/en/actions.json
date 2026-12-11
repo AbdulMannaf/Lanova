@@ -185,5 +185,11 @@
   },
   "reveal": {
     "failed": "Could not open the file manager"
+  },
+  "shortcut": {
+    "webTitle": "Open website?",
+    "webMessage": "This shortcut points to {{url}}. It opens in a new tab.",
+    "webOpen": "Open website",
+    "failed": "Could not open the shortcut"
   }
 }

@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { openScan } from '../../stores/duplicateStore';
-import { ArrowDownToLine, ArrowUpFromLine, Copy, CopyCheck, FileArchive, FolderInput, PackageOpen, Trash2, ListTodo, Pause, Play, Trash, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Copy, CopyCheck, FileArchive, FolderInput, PackageOpen, Trash2, ListTodo, Pause, Play, Trash, X, Power } from 'lucide-react';
 import { useUi, type Transfer } from '../../stores/uiStore';
 import { Modal } from '../common/Modal';
 import { Badge, Button, EmptyState, IconButton, Progress } from '../common/ui';
 import { formatBytes } from '../../utils/files';
-import { cn } from '../../utils/format';
+import { cn, formatDate } from '../../utils/format';
+import { useServerInfo } from '../../hooks/useAppData';
+import { cancelShutdown, scheduleShutdown, useShutdown } from '../../stores/shutdownStore';
+import { dialogs } from '../../stores/dialogStore';
 import { t as tr0, useT } from '../../i18n';
 
 type Filter = 'all' | 'active' | 'done';
@@ -63,6 +66,47 @@ export function ReviewScan({ t }: { t: Transfer }) {
     <Button size="sm" variant="ghost" onClick={() => (set({ tasksOpen: false }), openScan(t.scanId!))}>
       {tr('duplicates.review')}
     </Button>
+  );
+}
+
+/** Admins (when the host allows it): shut the host down once every pending task is done. */
+function ShutdownControl() {
+  const { t: tr } = useT();
+  const info = useServerInfo().data?.shutdown;
+  const waitingLocal = useShutdown((s) => s.waitingLocal);
+  if (!info || (!info.available && !info.pending)) return null;
+  const pending = info.pending;
+  const busy = waitingLocal || !!pending;
+  return (
+    <div className={cn('mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px]', busy ? 'border-warning/40 bg-[color-mix(in_srgb,var(--c-warning)_8%,transparent)]' : 'border-line')}>
+      <Power className={cn('size-4 shrink-0', busy ? 'text-warning' : 'text-muted')} />
+      <p className="min-w-0 flex-1">
+        {pending?.startsAt
+          ? tr('layout.shutdown.countdown', { time: formatDate(pending.startsAt, true) })
+          : pending
+            ? tr('layout.shutdown.waitingHost', { name: pending.requestedBy })
+            : waitingLocal
+              ? tr('layout.shutdown.waitingLocal')
+              : tr('layout.shutdown.hint')}
+      </p>
+      {busy ? (
+        <Button size="sm" variant="outline" icon={<X className="size-3.5" />} onClick={() => void cancelShutdown(!!pending)}>
+          {tr('layout.shutdown.cancel')}
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          icon={<Power className="size-3.5" />}
+          className="text-danger"
+          onClick={async () => {
+            if (await dialogs.confirm({ title: tr0('layout.shutdown.confirmTitle'), message: tr0('layout.shutdown.confirmMessage'), confirmLabel: tr0('layout.shutdown.schedule'), danger: true })) scheduleShutdown();
+          }}
+        >
+          {tr('layout.shutdown.schedule')}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -125,6 +169,7 @@ export function TaskListPanel() {
         </div>
       }
     >
+      <ShutdownControl />
       <div className="-mx-1 mb-3 flex flex-wrap items-center gap-2">
         <div className="flex rounded-md border border-line p-0.5" role="tablist" aria-label={tr('layout.tasks.filterLabel')}>
           {(['all', 'active', 'done'] as const).map((f) => (

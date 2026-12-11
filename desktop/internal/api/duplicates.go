@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 
 	"lanova/desktop/internal/auth"
 	"lanova/desktop/internal/dups"
@@ -47,10 +48,33 @@ func (a *API) startDuplicateScan(w http.ResponseWriter, r *http.Request, c *reqC
 		FolderID  string
 		FolderIDs []string
 		Mode      string
+		Empty     *[]string
 	}
-	if err := decode(r, &body); err != nil || (body.Mode != "exact" && body.Mode != "visual") {
+	if err := decode(r, &body); err != nil || (body.Mode != "exact" && body.Mode != "visual" && body.Mode != "empty") {
 		writeErr(w, http.StatusBadRequest, "invalid", "Invalid request.")
 		return
+	}
+	var empty []string
+	if body.Mode == "empty" {
+		empty = []string{"files", "folders"}
+		if body.Empty != nil {
+			if len(*body.Empty) == 0 {
+				writeErr(w, http.StatusBadRequest, "invalid", "Choose empty files, empty folders or both.")
+				return
+			}
+			empty = nil
+			for _, k := range []string{"files", "folders"} {
+				if slices.Contains(*body.Empty, k) {
+					empty = append(empty, k)
+				}
+			}
+			for _, k := range *body.Empty {
+				if k != "files" && k != "folders" {
+					writeErr(w, http.StatusBadRequest, "invalid", "Choose empty files, empty folders or both.")
+					return
+				}
+			}
+		}
 	}
 	if len(body.FolderIDs) == 0 && body.FolderID != "" {
 		body.FolderIDs = []string{body.FolderID} // older clients
@@ -81,7 +105,7 @@ func (a *API) startDuplicateScan(w http.ResponseWriter, r *http.Request, c *reqC
 		}
 		ids, names, paths = append(ids, it.ID), append(names, it.Name), append(paths, dir)
 	}
-	writeJSON(w, http.StatusAccepted, a.dups.Start(c.user.ID, ids, names, body.Mode, c.sb, dups.Roots(paths)))
+	writeJSON(w, http.StatusAccepted, a.dups.Start(c.user.ID, ids, names, body.Mode, empty, c.sb, dups.Roots(paths)))
 }
 
 func (a *API) duplicateScans(w http.ResponseWriter, r *http.Request, c *reqCtx) {
@@ -108,6 +132,12 @@ func (a *API) duplicateScan(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	}
 	out := []duplicateGroup{}
 	for _, g := range groups {
+		if g.Kind != "" {
+			if dg, ok := emptyGroup(c, g, stars); ok {
+				out = append(out, dg)
+			}
+			continue
+		}
 		// Only what still exists unchanged and the user may still see.
 		var keep []dups.Entry
 		infos := map[string]os.FileInfo{}
@@ -139,6 +169,27 @@ func (a *API) duplicateScan(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 		out = append(out, dg)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"scan": scan, "groups": out})
+}
+
+// emptyGroup keeps the items of an empty scan that still exist, are still
+// empty and the user may still see.
+func emptyGroup(c *reqCtx, g dups.Group, stars map[string]bool) (duplicateGroup, bool) {
+	dg := duplicateGroup{ID: g.ID, Kind: g.Kind, Items: []duplicateItem{}}
+	for _, e := range g.Items {
+		info, err := os.Lstat(e.Path)
+		if err != nil || c.sb.Check(e.Path) != nil {
+			continue
+		}
+		if e.Dir {
+			if !info.IsDir() || !dups.StillEmpty(e.Path) {
+				continue
+			}
+		} else if !info.Mode().IsRegular() || info.Size() != 0 {
+			continue
+		}
+		dg.Items = append(dg.Items, duplicateItem{Item: files.NewItem(c.sb, e.Path, info, stars), Similarity: 100})
+	}
+	return dg, len(dg.Items) > 0
 }
 
 func (a *API) controlDuplicateScan(w http.ResponseWriter, r *http.Request, c *reqCtx) {

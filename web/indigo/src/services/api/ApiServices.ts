@@ -5,6 +5,9 @@ import type {
   HostTask,
   TaskRequest,
   DuplicateMode,
+  EmptyKind,
+  LinkTarget,
+  ShutdownState,
   DuplicateScan,
   AccessLevel,
   Activity,
@@ -148,6 +151,9 @@ export class ApiFileService implements FileService {
   }
   revealOnHost(id: string) {
     return this.http.post<void>(`/files/${enc(id)}/reveal`);
+  }
+  getLinkTarget(id: string) {
+    return this.http.get<LinkTarget>(`/files/${enc(id)}/link-target`);
   }
   setStarred(ids: string[], starred: boolean) {
     return this.mutate(this.http.post<void>('/files/star', { ids, starred }));
@@ -360,8 +366,8 @@ export class ApiTaskService implements TaskService {
 
 export class ApiDuplicateService implements DuplicateService {
   constructor(private http: HttpClient) {}
-  startScan(folderIds: string[] | null, mode: DuplicateMode) {
-    return this.http.post<DuplicateScan>('/duplicates/scans', { folderIds: folderIds?.length ? folderIds : ['root'], mode });
+  startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[]) {
+    return this.http.post<DuplicateScan>('/duplicates/scans', { folderIds: folderIds?.length ? folderIds : ['root'], mode, ...(mode === 'empty' ? { empty: empty?.length ? empty : ['files', 'folders'] } : {}) });
   }
   getScans() {
     return this.http.get<DuplicateScan[]>('/duplicates/scans');
@@ -410,6 +416,15 @@ export class ApiStorageService implements StorageService {
   }
   getServerInfo() {
     return this.http.get<ServerInfo>('/server');
+  }
+  getShutdown() {
+    return this.http.get<ShutdownState | null>('/host/shutdown');
+  }
+  scheduleShutdown(afterTasks: boolean) {
+    return this.http.post<ShutdownState>('/host/shutdown', { afterTasks });
+  }
+  cancelShutdown() {
+    return this.http.del<void>('/host/shutdown');
   }
 }
 

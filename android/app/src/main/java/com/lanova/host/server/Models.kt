@@ -20,6 +20,13 @@ data class ServerInfo(
     val currentUser: CurrentUserJson? = null,
     val client: ClientInfo? = null,
     val webThemes: WebThemesInfo? = null,
+    /** ServerInfo.shutdown: Android cannot power off without root, so always unavailable with nothing pending. */
+    val shutdown: kotlinx.serialization.json.JsonObject = SHUTDOWN_UNAVAILABLE,
+)
+
+/** `{ available: false, pending: null }` (docs/API.md "Shutting down the host"); JsonNull is sent even without explicitNulls. */
+val SHUTDOWN_UNAVAILABLE = kotlinx.serialization.json.JsonObject(
+    mapOf("available" to kotlinx.serialization.json.JsonPrimitive(false), "pending" to kotlinx.serialization.json.JsonNull),
 )
 
 /** ServerInfo.webThemes: bundled theme ids (host default first, then alphabetical) and the host default. */

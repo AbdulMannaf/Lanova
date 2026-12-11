@@ -61,7 +61,12 @@
     "insufficient_storage": "There isn't enough free space on the host for these files.",
     "insufficientStorageSizes": "Not enough free space on the host: {{required}} needed, {{available}} available.",
     "too_large": "The file is larger than the host allows for uploads.",
-    "upload_failed": "The file could not be stored on the host."
+    "upload_failed": "The file could not be stored on the host.",
+    "outside": "The target is outside your locations, or you cannot open it.",
+    "target_missing": "The item this shortcut points to no longer exists.",
+    "not_link": "This file is not a shortcut that Lanova can open.",
+    "unsupported": "This kind of link cannot be opened here.",
+    "already_scheduled": "A shutdown is already scheduled."
   },
   "edit": {
     "readOnly": "You can only view this file.",

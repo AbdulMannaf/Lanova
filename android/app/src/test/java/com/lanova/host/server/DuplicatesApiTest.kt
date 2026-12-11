@@ -209,7 +209,7 @@ class DuplicatesApiTest {
         assertTrue(s.str("finishedAt").endsWith("Z"))
         assertEquals(
             setOf(
-                "id", "folderIds", "folderNames", "folderId", "folderName", "mode", "status", "phase", "processed", "total", "filesFound", "skipped", "groupCount",
+                "id", "folderIds", "folderNames", "folderId", "folderName", "mode", "empty", "status", "phase", "processed", "total", "filesFound", "skipped", "groupCount",
                 "duplicateCount", "reclaimableBytes", "truncated", "startedAt", "finishedAt", "error",
             ),
             s.keys,
@@ -221,6 +221,50 @@ class DuplicatesApiTest {
         // Nothing was changed.
         assertEquals("hello", File(root, "s1.txt").readText())
         assertEquals(12, root.walk().count { it.isFile })
+    }
+
+    @Test fun emptyFilesAndFolders() = run { c ->
+        put("a/z.txt", ""); put("a/B.txt", ""); put("a/full.txt", "x"); put(".hidden0", "")
+        File(root, "top/nested/deeper").mkdirs() // only "top" is listed
+        File(root, "a/solo").mkdirs()
+        File(root, "withDot/sub").mkdirs(); put("withDot/sub/.keep", "x") // hidden content: not empty
+        File(root, "withTrash/.lanova-trash").mkdirs()
+        File(root, "chosen/inner").mkdirs()
+
+        val r = c.await(c.start("empty"))
+        val s = scan(r)
+        assertEquals(listOf("files", "folders"), s["empty"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("listing", s.str("phase"))
+        assertEquals(0, s.num("reclaimableBytes"))
+        val g = groups(r)
+        assertEquals(listOf("emptyFile", "emptyFolder"), g.map { it.str("kind") })
+        assertEquals(listOf("B.txt", "z.txt"), names(g[0]))
+        assertEquals(listOf("chosen", "top", "solo"), names(g[1])) // "chosen" only holds an empty folder
+        assertEquals(2, s.num("groupCount"))
+        assertEquals(5, s.num("duplicateCount"))
+        val item = items(g[1])[0]
+        assertEquals(100, item.num("similarity").toInt())
+        assertEquals(JsonNull, item["exactSet"])
+
+        // A chosen folder is never listed itself; only folders asked for.
+        val only = c.post("", """{"folderIds":["${id("chosen")}"],"mode":"empty","empty":["folders"]}""")
+        assertEquals(202, only.status.value)
+        val o = c.await(obj(only).str("id"))
+        assertEquals(listOf(listOf("inner")), groups(o).map(::names))
+
+        // Re-check: items that are gone or no longer empty are left out.
+        put("top/nested/deeper/now.txt", "x")
+        File(root, "a/B.txt").writeText("x")
+        val again = groups(c.result(scan(r).str("id")))
+        assertEquals(listOf(listOf("z.txt"), listOf("chosen", "solo")), again.map(::names))
+    }
+
+    @Test fun emptyScansOfOtherModesAndBadKinds() = run { c ->
+        assertEquals(JsonNull, obj(c.post("", """{"folderId":"root","mode":"exact"}"""))["empty"])
+        for (bad in listOf("[]", "[\"links\"]", "\"files\"", "[1]")) {
+            assertEquals(400, c.post("", """{"folderId":"root","mode":"empty","empty":$bad}""").status.value)
+        }
+        assertEquals(JsonNull, obj(c.post("", """{"folderId":"root","mode":"exact","empty":["files"]}"""))["empty"])
     }
 
     @Test fun badRequestsAndMissingPermission() = run { c ->

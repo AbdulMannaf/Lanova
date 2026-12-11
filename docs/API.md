@@ -50,6 +50,8 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 - A browser chooses its own theme with the cookie `lanova_theme=<id>` (`Path=/`, `SameSite=Strict`, not HttpOnly; the web interface's Settings page sets it). The server serves that theme for page loads when it is packaged, otherwise the default. Page responses carry `Vary: Cookie`. Removing the cookie follows the host default again.
 - Changing either takes effect on the next page load; the API itself is identical for every theme.
 
+**`ServerInfo.shutdown`**: see [Shutting down the host](#shutting-down-the-host-desktop-host).
+
 **`ServerInfo.client`** tells the UI whether the browser runs on the host itself: `{ ip: string, isHost: boolean, canReveal?: boolean }`.
 - `canReveal` is `true` when `isHost` is true and the host can open its file manager (Windows; Linux with a desktop session). **`POST /files/:id/reveal`** (`files.browse`) shows the item in the host's file manager → 204; 403 `not_host` for other browsers, 400 `unsupported` (always on Android).
 - The server computes it from the TCP peer address of the request, never from headers the client could forge.
@@ -137,6 +139,17 @@ The web UI sends the files of one selection one after another, each in its own r
 
 Sessions live in memory. They expire after 1 hour without activity, and are removed when the host stops; staged data never appears in folder listings. Finished sessions are kept for 10 minutes so a client can read the result.
 
+## Shortcuts and links (desktop and Android hosts)
+
+**`GET /files/{id}/link-target`** (`files.browse`) resolves a shortcut so the web UI can open what it points to. Nothing is opened on the host.
+- Kinds: `symlink` (a symbolic link, junction or Windows directory link), `lnk` (Windows shell link; the local target path from its LinkInfo or relative-path data), `url` (an `[InternetShortcut]` file, `URL=`), `desktop` (a freedesktop `.desktop` file with `Type=Link`, `URL=`). `.lnk`, `.url` and `.desktop` are parsed on every host, whatever its OS. A `.desktop` file of another type is not a shortcut.
+- 200 `{ kind, target: FileItem | null, url: string | null }`:
+  - A `file:` URL or a path becomes `target`, the item at that path. `~` and environment variables are not expanded; relative targets are resolved against the shortcut's folder.
+  - An `http:` or `https:` URL (kinds `url` and `desktop`) is returned as `url` with `target` `null`; the web UI asks before opening it in a new tab. Other schemes are `unsupported`.
+- The target is checked exactly like any other path of the request: it must be inside the user's locations (after following every link on the way), not in a protected tree, and readable. Otherwise 403 `{ code: "outside" }`, without revealing whether or where it exists.
+- 404 `{ code: "not_link" }` when the item is not a shortcut (or cannot be parsed), 404 `{ code: "target_missing" }` when the target is inside the user's locations but does not exist, 400 `{ code: "unsupported" }` for other URL schemes. Shortcut files larger than 1 MiB are `not_link`.
+- Android: `symlink` only where the storage exposes links (All-files access); SAF storage has none.
+
 ## File type and editing (desktop and Android hosts)
 
 **`GET /files/{id}/type`** (`files.browse`) returns `FileTypeInfo` `{ mimeType, detectedExtension, extensionMatches, editable, text }`.
@@ -152,25 +165,43 @@ Sessions live in memory. They expire after 1 hour without activity, and are remo
 - Desktop hosts write to a temporary file and rename it over the original. Android does the same on normal folders and rewrites in place on SAF storage.
 - Returns the updated `FileItem` and records activity `edit`, which cannot be undone.
 
-## Duplicate scans (desktop and Android hosts)
+## Shutting down the host (desktop host)
 
-Background jobs that find duplicate files below a folder or volume. They never change files: deleting uses `POST /files/delete` after the user reviewed the result. All routes need `files.read`, and each user sees only their own scans.
+An admin can have the host device shut down once its pending work is done. It is off unless the host operator enables "Allow shutting down this device from the browser" in the host app's Settings (desktop: `allowRemoteShutdown`, default `false`).
+
+**`ServerInfo.shutdown`** `{ available: boolean, pending: ShutdownState | null }`. `available` is `true` when the setting is on, the user's role is `admin`, and the host can power off (Windows; Linux with `systemctl` or `shutdown`). Android hosts always send `available: false` (no permission to power off without root).
 
 | Route | Result |
 |---|---|
-| `POST /duplicates/scans` `{ folderIds: string[], mode: "exact" \| "visual" }` | `202 DuplicateScan`. 1 to 20 folders or drives; `["root"]` = every location of the user. Folders inside another chosen folder are scanned once. The older `{ folderId }` (one id) is still accepted. |
+| `GET /host/shutdown` | `ShutdownState \| null` |
+| `POST /host/shutdown` `{ afterTasks: boolean }` | `202 ShutdownState`. 403 `forbidden` unless `available` for this user, 409 `already_scheduled`. |
+| `DELETE /host/shutdown` | `204`; cancels a pending shutdown (also the operating system's countdown when it has started). 404 when none is pending. Any admin may cancel. |
+
+- **`ShutdownState`** `{ afterTasks, requestedBy, requestedAt, startsAt }`. `startsAt` is `null` while waiting for tasks, then the time the power-off begins.
+- With `afterTasks`, the host waits until no background task (`/tasks`) and no duplicate scan of any user is queued, running or paused, and no chunked upload has received data for 2 minutes. Then, and immediately without `afterTasks`, it starts a 60-second countdown (`startsAt` = now + 60 s): Windows `shutdown /s /t 60`, Linux `shutdown -h +1` (or `systemctl poweroff` after 60 s). Connected browsers get a `hostShutdown` server event (`ShutdownState | null`) at each state change (the existing `shutdown` event still means the server is stopping).
+- The web UI waits for its own uploads and downloads to finish before it sends the request.
+- The request and its cancellation are recorded in the host's log and activity (`shutdown`).
+
+## Duplicate scans (desktop and Android hosts)
+
+Background jobs that find duplicate files, or empty files and folders, below a folder or volume. They never change files: deleting uses `POST /files/delete` after the user reviewed the result. All routes need `files.read`, and each user sees only their own scans.
+
+| Route | Result |
+|---|---|
+| `POST /duplicates/scans` `{ folderIds: string[], mode: "exact" \| "visual" \| "empty", empty?: ("files" \| "folders")[] }` | `202 DuplicateScan`. `empty` applies to mode `empty` only (default both; 400 when empty or unknown) and is ignored for other modes. 1 to 20 folders or drives; `["root"]` = every location of the user. Folders inside another chosen folder are scanned once. The older `{ folderId }` (one id) is still accepted. |
 | `GET /duplicates/scans` | `DuplicateScan[]`, newest first |
 | `GET /duplicates/scans/{id}` | `{ scan: DuplicateScan, groups: DuplicateGroup[] }`; `groups` is empty until `done` |
 | `POST /duplicates/scans/{id}/{pause\|resume\|cancel}` | `200 DuplicateScan`; 409 `invalid_state` when the action does not apply |
 | `DELETE /duplicates/scans/{id}` | `204`; cancels it first when active |
 
-- **`DuplicateScan`** `{ id, folderIds, folderNames, folderId, folderName, mode, status, phase, processed, total, filesFound, skipped, groupCount, duplicateCount, reclaimableBytes, truncated, startedAt, finishedAt, error }`
+- **`DuplicateScan`** `{ id, folderIds, folderNames, folderId, folderName, mode, empty, status, phase, processed, total, filesFound, skipped, groupCount, duplicateCount, reclaimableBytes, truncated, startedAt, finishedAt, error }`
   - `folderIds` / `folderNames`: the scanned folders as requested (`["root"]` / `[""]` for every location). `folderId` and `folderName` repeat the first one, for older clients.
   - `status`: `queued`, `running`, `paused`, `done`, `cancelled` or `error`. At most 2 scans run at a time; others are `queued`. A paused scan gives its slot back and is `queued` again after `resume` until one is free.
   - `phase`: `listing` (`total` is 0: unknown), `hashing`, `comparing`. `processed` / `total` count files of the current phase.
   - `skipped`: files and folders that could not be read or decoded. `truncated`: a limit below was reached.
+  - `empty`: what an `empty` scan looks for (`["files"]`, `["folders"]` or both); `null` for other modes.
   - `finishedAt` and `error` are `null` when they do not apply.
-- **`DuplicateGroup`** `{ id, kind: "exact" | "visual", items: DuplicateItem[] }`. Items are sorted best first (visual: most pixels, then largest; exact: oldest modification time).
+- **`DuplicateGroup`** `{ id, kind: "exact" | "visual" | "emptyFile" | "emptyFolder", items: DuplicateItem[] }`. Items are sorted best first (visual: most pixels, then largest; exact: oldest modification time).
 - **`DuplicateItem`** = `FileItem` plus `similarity` (0-100 compared with the first item), `width`, `height` (`null` for exact scans) and `exactSet` (a number shared by byte-identical items of the group, `null` when the item has no identical twin).
   - `kind` is `exact` only when every item of the group is byte-identical.
 - **Listing:** recursive, inside the user's locations. Links and junctions, Lanova's trash, hidden or dot entries, protected trees and empty files are skipped. Two hard links to one file count once.
@@ -183,6 +214,11 @@ Background jobs that find duplicate files below a folder or volume. They never c
   - Every member of a group matches its first item directly (no chains of "similar to similar").
 - **Limits:** 500 000 listed files, 20 000 images, 2 000 groups (most reclaimable space first). Scans live in memory: they are lost when the host app closes, finished ones are dropped after 24 h or when a user has more than 10.
 - `GET /duplicates/scans/{id}` re-checks every item against the user's current locations and the disk: items that are gone or changed since the scan (size or modification time) are left out, and so are groups with fewer than 2 items. When the first item of a visual group is gone, the rest is compared with the new first item.
+- **`empty`:** finds empty files (size 0) and empty folders, to clean them up. Results: at most one group of kind `emptyFile` and one of kind `emptyFolder` (only those asked for), each with 1 or more items sorted by location, then name. Items have `similarity` 100, `width` / `height` / `exactSet` `null`.
+  - A folder is empty when nothing below it is a file, link or junction (hidden and dot entries count as content); only the topmost empty folder of a branch is listed. The chosen folders and the locations themselves are never listed.
+  - Lanova's trash, links, junctions and protected trees are not entered; hidden and dot files are not listed as empty files.
+  - `phase` is always `listing`; `filesFound` counts listed files and folders, `groupCount` the groups, `duplicateCount` the items found, `reclaimableBytes` is 0. Limit: 10 000 items per kind (`truncated`).
+  - `GET /duplicates/scans/{id}` keeps only items that still exist and are still empty; a group stays while it has at least 1 item.
 - Progress is polled (about once a second while a scan is active).
 
 ## Background tasks (desktop and Android hosts)

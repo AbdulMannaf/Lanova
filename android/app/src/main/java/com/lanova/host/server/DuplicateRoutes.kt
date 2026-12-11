@@ -40,7 +40,18 @@ fun Route.duplicateRoutes(auth: AuthService, h: HostServices) {
         if (!need(c, Perm.READ)) return@authed
         val b = runCatching { ApiJson.parseToJsonElement(receiveText()).jsonObject }.getOrNull()
         val mode = (b?.get("mode") as? JsonPrimitive)?.contentOrNull
-        if (mode != DuplicateScans.EXACT && mode != DuplicateScans.VISUAL) {
+        if (mode != DuplicateScans.EXACT && mode != DuplicateScans.VISUAL && mode != DuplicateScans.EMPTY) {
+            return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
+        }
+        // { empty: ["files" | "folders"] }, only for mode "empty" (default both).
+        val empty: List<String>? = when (val e = b["empty"]) {
+            null, JsonNull -> null
+            is JsonArray -> e.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: "" }
+            else -> listOf("")
+        }
+        if (empty != null && (empty.isEmpty() ||
+                empty.any { it != DuplicateScans.EMPTY_FILES && it != DuplicateScans.EMPTY_FOLDERS })
+        ) {
             return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
         }
         // { folderIds: [...] } (1-20), or the older { folderId }.
@@ -66,7 +77,7 @@ fun Route.duplicateRoutes(auth: AuthService, h: HostServices) {
                         roots += dir.loc
                     }
                 }
-                dups.start(c.user.id, ids, names, mode, roots)
+                dups.start(c.user.id, ids, names, mode, roots, empty)
             }
             respondScan(HttpStatusCode.Accepted, scan)
         }
@@ -92,7 +103,7 @@ fun Route.duplicateRoutes(auth: AuthService, h: HostServices) {
                         )
                         JsonObject(item + extra)
                     }
-                    JsonObject(mapOf("id" to JsonPrimitive(g.id), "kind" to JsonPrimitive(if (g.exact) "exact" else "visual"), "items" to JsonArray(items)))
+                    JsonObject(mapOf("id" to JsonPrimitive(g.id), "kind" to JsonPrimitive(g.kind), "items" to JsonArray(items)))
                 }
                 JsonObject(mapOf("scan" to ScanJson.encodeToJsonElement(DuplicateScanJson.serializer(), scan), "groups" to JsonArray(out))).toString()
             }

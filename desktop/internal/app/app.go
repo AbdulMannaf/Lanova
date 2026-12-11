@@ -120,9 +120,10 @@ func Open(ctx context.Context, opt Options) (*App, error) {
 		MaxUploadBytes: func() int64 {
 			return int64(a.Config.Get().Transfers.MaxUploadSizeGB) << 30
 		},
-		AppName:  func() string { return strings.TrimSpace(a.Config.Get().UI.AppName) },
-		WebTheme: func() string { return a.Config.Get().UI.WebTheme },
-		ThumbDir: filepath.Join(paths.CacheDir, "thumbs"),
+		AppName:             func() string { return strings.TrimSpace(a.Config.Get().UI.AppName) },
+		WebTheme:            func() string { return a.Config.Get().UI.WebTheme },
+		ThumbDir:            filepath.Join(paths.CacheDir, "thumbs"),
+		AllowRemoteShutdown: func() bool { return a.Config.Get().Server.AllowRemoteShutdown },
 	})
 	a.Server = server.New(apiHandler)
 	a.Server.OnStop(apiHandler.Shutdown)

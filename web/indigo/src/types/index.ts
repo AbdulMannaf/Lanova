@@ -144,6 +144,8 @@ export interface ServerInfo {
   client?: ServerClient;
   /** Packaged web interface themes; absent on older servers. */
   webThemes?: WebThemes;
+  /** Shutting the host down from the browser; absent on older hosts. */
+  shutdown?: { available: boolean; pending: ShutdownState | null };
 }
 
 export interface WebThemes {
@@ -314,7 +316,9 @@ export interface HostTask {
 }
 
 // ---------- Duplicate scans (docs/API.md) ----------
-export type DuplicateMode = 'exact' | 'visual';
+export type DuplicateMode = 'exact' | 'visual' | 'empty';
+/** What an `empty` scan looks for. */
+export type EmptyKind = 'files' | 'folders';
 
 export interface DuplicateScan {
   id: string;
@@ -326,6 +330,8 @@ export interface DuplicateScan {
   folderId: string;
   folderName: string;
   mode: DuplicateMode;
+  /** Mode `empty` only: empty files, folders or both; null otherwise. */
+  empty?: EmptyKind[] | null;
   status: 'queued' | 'running' | 'paused' | 'done' | 'cancelled' | 'error';
   phase: 'listing' | 'hashing' | 'comparing';
   processed: number;
@@ -352,8 +358,26 @@ export interface DuplicateItem extends FileItem {
 
 export interface DuplicateGroup {
   id: string;
-  kind: 'exact' | 'visual';
+  kind: 'exact' | 'visual' | 'emptyFile' | 'emptyFolder';
   items: DuplicateItem[];
+}
+
+/** GET /files/{id}/link-target: what a shortcut points to (docs/API.md "Shortcuts and links"). */
+export interface LinkTarget {
+  kind: 'symlink' | 'lnk' | 'url' | 'desktop';
+  /** The item at the target path; null for web links. */
+  target: FileItem | null;
+  /** http(s) address of a web link; null otherwise. */
+  url: string | null;
+}
+
+/** A pending shutdown of the host (docs/API.md "Shutting down the host"). */
+export interface ShutdownState {
+  afterTasks: boolean;
+  requestedBy: string;
+  requestedAt: string;
+  /** null while waiting for tasks; then when the power-off begins. */
+  startsAt: string | null;
 }
 
 /** GET /files/{id}/type: the type detected from the file's content (docs/API.md). */

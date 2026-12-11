@@ -154,3 +154,61 @@ func TestTrashedFileContent(t *testing.T) {
 		t.Fatalf("other user: %d", res.Code)
 	}
 }
+
+func TestEmptyScanAPI(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	for _, body := range []map[string]any{
+		{"folderId": "root", "mode": "empty", "empty": []string{}},
+		{"folderId": "root", "mode": "empty", "empty": []string{"files", "nope"}},
+	} {
+		if res := c.do("POST", "/api/duplicates/scans", body); res.Code != 400 {
+			t.Fatalf("%v: %d", body, res.Code)
+		}
+	}
+	if res := c.do("POST", "/api/duplicates/scans", map[string]any{"folderId": "root", "mode": "exact"}); !strings.Contains(res.Body.String(), `"empty":null`) {
+		t.Fatalf("exact scan empty field: %s", res.Body.String())
+	}
+	dir := filepath.Join(e.root, "vacant")
+	os.MkdirAll(filepath.Join(dir, "sub"), 0o755)
+	res := c.do("POST", "/api/duplicates/scans", map[string]any{"folderId": "root", "mode": "empty"})
+	if res.Code != 202 || !strings.Contains(res.Body.String(), `"empty":["files","folders"]`) {
+		t.Fatalf("start: %d %s", res.Code, res.Body.String())
+	}
+	var started struct{ ID string }
+	json.Unmarshal(res.Body.Bytes(), &started)
+	type result struct {
+		Scan   struct{ Status string }
+		Groups []struct {
+			Kind  string
+			Items []struct{ Name string }
+		}
+	}
+	get := func() (r result) {
+		w := c.do("GET", "/api/duplicates/scans/"+started.ID, nil)
+		json.Unmarshal(w.Body.Bytes(), &r)
+		return r
+	}
+	r := get()
+	for i := 0; i < 300 && r.Scan.Status != "done"; i++ {
+		time.Sleep(10 * time.Millisecond)
+		r = get()
+	}
+	found := false
+	for _, g := range r.Groups {
+		for _, it := range g.Items {
+			found = found || (g.Kind == "emptyFolder" && it.Name == "vacant")
+		}
+	}
+	if !found {
+		t.Fatalf("vacant not found: %+v", r)
+	}
+	os.WriteFile(filepath.Join(dir, "sub", "f.txt"), []byte("x"), 0o644)
+	for _, g := range get().Groups {
+		for _, it := range g.Items {
+			if it.Name == "vacant" {
+				t.Fatal("folder with a file still listed")
+			}
+		}
+	}
+}

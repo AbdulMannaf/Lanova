@@ -45,6 +45,8 @@ data class DuplicateScanJson(
     val folderId: String,
     val folderName: String,
     val mode: String,
+    /** What an `empty` scan looks for ("files", "folders"); null for other modes. */
+    val empty: List<String>?,
     val status: String,
     val phase: String,
     val processed: Int,
@@ -71,11 +73,12 @@ data class DuplicateLimits(val files: Int = 500_000, val images: Int = 20_000, v
 /** One file of a result group. [print] is null for exact scans; [exactSet] 0 = no identical twin. */
 class DuplicateEntry(val loc: Location, val size: Long, val modifiedAt: Long, val print: Fingerprint?, val exactSet: Int)
 
-class DuplicateGroupEntry(val id: String, val items: List<DuplicateEntry>)
+/** [kind] is set for `empty` scans ("emptyFile" / "emptyFolder"); null for exact and visual groups. */
+class DuplicateGroupEntry(val id: String, val items: List<DuplicateEntry>, val kind: String? = null)
 
 /** A result item that still exists unchanged. */
 class LiveDuplicate(val resolved: Resolved, val similarity: Int, val width: Int?, val height: Int?, val exactSet: Int?)
-class LiveDuplicateGroup(val id: String, val exact: Boolean, val items: List<LiveDuplicate>)
+class LiveDuplicateGroup(val id: String, val exact: Boolean, val items: List<LiveDuplicate>, val kind: String = if (exact) "exact" else "visual")
 
 /**
  * Background duplicate scans (docs/API.md "Duplicate scans"), in memory only. They read through
@@ -91,6 +94,13 @@ class DuplicateScans(
     companion object {
         const val EXACT = "exact"
         const val VISUAL = "visual"
+        const val EMPTY = "empty"
+        const val EMPTY_FILES = "files"
+        const val EMPTY_FOLDERS = "folders"
+        const val KIND_EMPTY_FILE = "emptyFile"
+        const val KIND_EMPTY_FOLDER = "emptyFolder"
+        /** Most items per kind an `empty` scan reports. */
+        const val MAX_EMPTY = 10_000
         /** Most folders one scan accepts. */
         const val MAX_FOLDERS = 20
 
@@ -162,7 +172,10 @@ class DuplicateScans(
         @Synchronized fun finish(result: List<DuplicateGroupEntry>, cut: Boolean): Boolean {
             if (info.status != "running") return false
             groups = result
-            info = info.copy(
+            info = if (mode == EMPTY) info.copy(
+                truncated = info.truncated || cut, groupCount = result.size, duplicateCount = result.sumOf { it.items.size },
+                reclaimableBytes = 0,
+            ) else info.copy(
                 truncated = info.truncated || cut, groupCount = result.size, duplicateCount = result.sumOf { it.items.size - 1 },
                 reclaimableBytes = result.sumOf { g -> reclaimable(g.items) },
             )
@@ -262,13 +275,18 @@ class DuplicateScans(
      * Queues a scan of [roots] (already authorized locations) for the requested [folderIds] / [folderNames].
      * Roots inside another root (or repeated) are dropped, so every folder is listed once.
      */
-    fun start(userId: Long, folderIds: List<String>, folderNames: List<String>, mode: String, roots: List<Location>): DuplicateScanJson {
+    fun start(
+        userId: Long, folderIds: List<String>, folderNames: List<String>, mode: String, roots: List<Location>,
+        empty: List<String>? = null,
+    ): DuplicateScanJson {
         require(folderIds.isNotEmpty() && folderIds.size == folderNames.size)
+        val wanted = if (mode != EMPTY) null else (empty ?: listOf(EMPTY_FILES, EMPTY_FOLDERS)).distinct()
+        require(wanted == null || (wanted.isNotEmpty() && wanted.all { it == EMPTY_FILES || it == EMPTY_FOLDERS }))
         val s = Scan(
             userId,
             DuplicateScanJson(
                 id = hex(ByteArray(12).also(rng::nextBytes)), folderIds = folderIds, folderNames = folderNames,
-                folderId = folderIds[0], folderName = folderNames[0], mode = mode, status = "queued",
+                folderId = folderIds[0], folderName = folderNames[0], mode = mode, empty = wanted, status = "queued",
                 phase = "listing", processed = 0, total = 0, filesFound = 0, skipped = 0, groupCount = 0, duplicateCount = 0,
                 reclaimableBytes = 0, truncated = false, startedAt = FilesService.iso(clock()), finishedAt = null, error = null,
             ),
@@ -334,6 +352,14 @@ class DuplicateScans(
         val (info, groups) = find(user.id, id).result()
         val disk = DiskCheck()
         return info to groups.mapNotNull { g ->
+            if (g.kind != null) {
+                // Empty items: kept while they still exist and are still empty.
+                val live = g.items.mapNotNull { e ->
+                    if (PathRules.isForbidden(e.loc.rel) || !Scopes.allows(user.allAccess, user.scopePaths, e.loc)) null
+                    else disk.stillEmpty(e, g.kind == KIND_EMPTY_FOLDER)?.let { LiveDuplicate(it, 100, null, null, null) }
+                }
+                return@mapNotNull if (live.isEmpty()) null else LiveDuplicateGroup(g.id, false, live, g.kind)
+            }
             val live = g.items.mapNotNull { e ->
                 if (PathRules.isForbidden(e.loc.rel) || !Scopes.allows(user.allAccess, user.scopePaths, e.loc)) null
                 else disk.unchanged(e)?.let { e to it }
@@ -361,6 +387,26 @@ class DuplicateScans(
             return if (now.isDirectory || now.size != e.size || now.modifiedAt != e.modifiedAt) null else Resolved(p, e.loc, now)
         }
 
+        /** The item when it is still an empty file ([folder] false) or a folder with nothing but empty folders below it. */
+        fun stillEmpty(e: DuplicateEntry, folder: Boolean): Resolved? {
+            val p = storage.provider(e.loc.volumeId)?.takeIf { it.info.available } ?: return null
+            if (e.loc.rel.isEmpty()) return null
+            val now = runCatching { if (p.info.method == AccessMethod.FILE) p.scanStat(e.loc.rel) else lookup(p, e.loc) }.getOrNull() ?: return null
+            val ok = if (folder) now.isDirectory && runCatching { emptyBelow(p, e.loc.rel, now.ref) }.getOrDefault(false)
+            else !now.isDirectory && now.size == 0L
+            return if (ok) Resolved(p, e.loc, now) else null
+        }
+
+        private fun emptyBelow(p: StorageProvider, rel: String, ref: String?): Boolean {
+            val kids = p.scanList(rel, ref)
+            if (p.scanCount(rel, ref) != kids.size) return false
+            return kids.all { k ->
+                val child = "$rel/${k.name}"
+                k.isDirectory && !k.name.startsWith(".") && PathRules.normalize(k.name) == k.name &&
+                    !PathRules.isForbidden(child) && emptyBelow(p, child, k.ref)
+            }
+        }
+
         private fun lookup(p: StorageProvider, l: Location): Entry? = l.parent?.let { children(p, it)[l.name] }
 
         private fun children(p: StorageProvider, dir: Location): Map<String, Entry> {
@@ -376,6 +422,11 @@ class DuplicateScans(
     private suspend fun run(s: Scan) {
         try {
             s.checkpoint() // queued: waits for a slot
+            if (s.mode == EMPTY) {
+                val groups = empties(s)
+                do s.checkpoint() while (!s.finish(groups, false))
+                return
+            }
             val found = scan(s).sortedByDescending(::reclaimable)
             val kept = found.take(limits.groups).mapIndexed { i, g -> DuplicateGroupEntry("g$i", g) }
             do s.checkpoint() while (!s.finish(kept, found.size > kept.size))
@@ -447,6 +498,81 @@ class DuplicateScans(
                 }
             }
         }
+        return out
+    }
+
+    /**
+     * `empty` scans: empty files (size 0) and the topmost empty folder of each branch. A folder is empty when nothing
+     * below it is a file, link or special file; hidden entries, Lanova's trash and protected trees count as content.
+     * The chosen folders themselves are never listed.
+     */
+    private suspend fun empties(s: Scan): List<DuplicateGroupEntry> {
+        val want = s.snapshot().empty.orEmpty()
+        val files = ArrayList<DuplicateEntry>()
+        val folders = ArrayList<DuplicateEntry>()
+        val visited = HashSet<String>()
+        var listed = 0
+        var stopped = false
+
+        fun add(to: MutableList<DuplicateEntry>, e: DuplicateEntry) {
+            if (to.size < MAX_EMPTY) to += e else s.update { it.copy(truncated = true) }
+        }
+
+        /** True when [dir] is empty; its empty subfolders are then reported by the caller instead. */
+        suspend fun walk(base: String?, dir: Dir, top: Boolean): Boolean {
+            s.checkpoint()
+            if (stopped) return false
+            val p = dir.provider
+            val path = if (base == null || s.roots.size < 2) null else if (dir.loc.rel.isEmpty()) base else "$base/${dir.loc.rel}"
+            if (path != null && path in visited) return false
+            val kids = try {
+                p.scanList(dir.loc.rel, dir.ref)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                s.update { it.copy(skipped = it.skipped + 1) }
+                return false
+            }
+            if (path != null) visited += path
+            // Links and special files are left out of scanList but still make a folder non-empty.
+            var empty = runCatching { p.scanCount(dir.loc.rel, dir.ref) }.getOrDefault(kids.size) == kids.size
+            val emptyKids = ArrayList<DuplicateEntry>()
+            for (k in kids) {
+                if (stopped) { empty = false; break }
+                val loc = dir.loc.child(k.name)
+                if (k.name.startsWith(".") || PathRules.normalize(k.name) != k.name || PathRules.isForbidden(loc.rel)) {
+                    empty = false
+                    continue
+                }
+                if (listed >= limits.files) {
+                    s.update { it.copy(truncated = true) }
+                    stopped = true
+                    empty = false
+                    break
+                }
+                listed++
+                s.update { it.copy(processed = it.processed + 1, filesFound = it.filesFound + 1) }
+                if (k.isDirectory) {
+                    if (walk(base, Dir(p, loc, k.ref), false)) emptyKids += DuplicateEntry(loc, 0, k.modifiedAt, null, 0)
+                    else empty = false
+                } else {
+                    empty = false
+                    if (k.size == 0L && EMPTY_FILES in want) add(files, DuplicateEntry(loc, 0, k.modifiedAt, null, 0))
+                }
+            }
+            if (empty && !top) return true
+            if (EMPTY_FOLDERS in want) emptyKids.forEach { add(folders, it) }
+            return false
+        }
+
+        for (root in s.roots) {
+            val p = storage.provider(root.volumeId)?.takeIf { it.info.available } ?: continue
+            walk(basePath(p), Dir(p, root, null), true)
+        }
+        val order = compareBy<DuplicateEntry>({ it.loc.volumeId }, { it.loc.parent?.rel ?: "" }, { it.loc.name.lowercase() }, { it.loc.name })
+        val out = ArrayList<DuplicateGroupEntry>()
+        if (EMPTY_FILES in want && files.isNotEmpty()) out += DuplicateGroupEntry("g${out.size}", files.sortedWith(order), KIND_EMPTY_FILE)
+        if (EMPTY_FOLDERS in want && folders.isNotEmpty()) out += DuplicateGroupEntry("g${out.size}", folders.sortedWith(order), KIND_EMPTY_FOLDER)
         return out
     }
 

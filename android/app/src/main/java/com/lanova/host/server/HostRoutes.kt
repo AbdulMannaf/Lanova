@@ -316,4 +316,15 @@ fun Route.hostRoutes(auth: AuthService, h: HostServices) {
         call.respondError(HttpStatusCode.NotImplemented, "Sharing links are not available yet.", "not_implemented")
     }
 
+
+    // ── host shutdown: Android cannot power off without root (docs/API.md "Shutting down the host") ──
+    authed(auth, "/host/shutdown", HttpMethod.Get) { _ -> respondJson(HttpStatusCode.OK, "null") }
+    authed(auth, "/host/shutdown", HttpMethod.Post) { _ ->
+        respondError(HttpStatusCode.Forbidden, "This device cannot be shut down from the browser.", "forbidden")
+    }
+    delete("/host/shutdown") {
+        call.authenticate(auth) ?: return@delete
+        call.respondError(HttpStatusCode.NotFound, "No shutdown is pending.", "not_found")
+    }
+
 }

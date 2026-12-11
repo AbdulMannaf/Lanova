@@ -244,6 +244,19 @@ func (b *Bridge) SaveServerSettings(s ServerSettings) (ServerSettings, error) {
 	return b.ServerSettings(), nil
 }
 
+// RemoteShutdown reports whether administrators may shut this computer down from the browser.
+func (b *Bridge) RemoteShutdown() bool { return b.app.Config.Get().Server.AllowRemoteShutdown }
+
+// SetRemoteShutdown saves the "Allow shutting down this device from the browser" setting.
+func (b *Bridge) SetRemoteShutdown(on bool) (bool, error) {
+	_, err := b.app.Config.Update(func(c *config.Config) { c.Server.AllowRemoteShutdown = on })
+	if err != nil {
+		return b.RemoteShutdown(), uierr.ForUI(err)
+	}
+	b.app.Activity.Record(context.Background(), activity.ConfigChange, "", "Remote shutdown setting changed", map[string]any{"allowRemoteShutdown": on})
+	return on, nil
+}
+
 func (b *Bridge) Interfaces() ([]netinfo.Interface, error) {
 	l, err := netinfo.Interfaces()
 	return l, uierr.ForUI(err)

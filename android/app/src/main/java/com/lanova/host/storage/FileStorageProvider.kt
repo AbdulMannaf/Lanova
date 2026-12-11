@@ -74,6 +74,9 @@ class FileStorageProvider(override val info: VolumeInfo, root: File) : StoragePr
     override fun scanList(rel: String, ref: String?): List<Entry> =
         Files.newDirectoryStream(resolvePath(rel)).use { s -> s.mapNotNull(::scanEntry) }
 
+    override fun scanCount(rel: String, ref: String?): Int =
+        Files.newDirectoryStream(resolvePath(rel)).use { s -> s.count() }
+
     override fun scanStat(rel: String): Entry? {
         val norm = PathRules.normalize(rel) ?: return null
         if (norm.isEmpty()) return scanEntry(rootReal)
@@ -96,6 +99,20 @@ class FileStorageProvider(override val info: VolumeInfo, root: File) : StoragePr
 
     override fun fileKey(rel: String): Any? =
         runCatching { Files.readAttributes(resolvePath(rel), BasicFileAttributes::class.java).fileKey() }.getOrNull()
+
+    override fun linkTarget(rel: String): String? {
+        val p = itemPath(rel)
+        if (!Files.isSymbolicLink(p)) return null
+        val abs = p.parent.resolve(Files.readSymbolicLink(p)).normalize()
+        val real = runCatching { abs.toRealPath() }.getOrNull() ?: abs
+        if (!real.startsWith(rootReal)) throw OutsideVolumeException(rel)
+        return canonicalRel(rootReal.relativize(real).toString().replace('\\', '/'))
+    }
+
+    override fun canonicalRel(rel: String): String {
+        val real = resolvePath(rel)
+        return rootReal.relativize(real).toString().replace('\\', '/')
+    }
 
     override fun mkdir(parentRel: String, name: String) {
         val target = resolve(joinRel(parentRel, name))

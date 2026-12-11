@@ -88,6 +88,9 @@ interface BridgeApi {
   Preferences(): Promise<Preferences>;
   SavePreferences(p: Preferences): Promise<Preferences>;
   WebThemes(): Promise<string[] | null>;
+  /** "Allow shutting down this device from the browser" (lanova.json server.allowRemoteShutdown). */
+  RemoteShutdown(): Promise<boolean>;
+  SetRemoteShutdown(on: boolean): Promise<boolean>;
   Users(): Promise<UserDTO[] | null>;
   SaveUser(id: number, input: UserInput): Promise<UserDTO>;
   DeleteUser(id: number): Promise<void>;

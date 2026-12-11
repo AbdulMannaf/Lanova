@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCheck, CopyCheck, FolderCheck, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { CheckCheck, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { duplicateService, fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../hooks/fileActions';
@@ -18,7 +18,7 @@ import { isItemLocked } from '../utils/permissions';
 import { formatBytes, typeLabel } from '../utils/files';
 import { cn, formatDate, relativeTime } from '../utils/format';
 import { t as tr, useT } from '../i18n';
-import type { DuplicateGroup, DuplicateItem, DuplicateMode, DuplicateScan } from '../types';
+import type { DuplicateGroup, DuplicateItem, DuplicateMode, DuplicateScan, EmptyKind } from '../types';
 
 /** Groups rendered at first; more are added on request so huge results stay responsive. */
 const PAGE = 40;
@@ -33,6 +33,7 @@ function NewScan() {
   const can = useCan();
   const [folders, setFolders] = useState<{ id: string; name: string }[]>([]);
   const [mode, setMode] = useState<DuplicateMode>('exact');
+  const [empty, setEmpty] = useState<EmptyKind[]>(['files', 'folders']);
   const [busy, setBusy] = useState(false);
 
   const add = async () => {
@@ -50,7 +51,7 @@ function NewScan() {
   };
   const start = async () => {
     setBusy(true);
-    await startScan(folders.length ? folders.map((f) => f.id) : null, mode);
+    await startScan(folders.length ? folders.map((f) => f.id) : null, mode, mode === 'empty' ? empty : undefined);
     setBusy(false);
     setFolders([]);
   };
@@ -80,8 +81,8 @@ function NewScan() {
           </Button>
         </li>
       </ul>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('duplicates.dialog.title')}>
-        {(['exact', 'visual'] as const).map((m) => (
+      <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('duplicates.dialog.title')}>
+        {(['exact', 'visual', 'empty'] as const).map((m) => (
           <label key={m} className={cn('flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors', mode === m ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover')}>
             <input type="radio" name="new-scan-mode" checked={mode === m} onChange={() => setMode(m)} className="mt-0.5 accent-[var(--c-accent)]" />
             <span className="min-w-0">
@@ -91,8 +92,25 @@ function NewScan() {
           </label>
         ))}
       </div>
+      {mode === 'empty' && (
+        <fieldset className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+          <legend className="sr-only">{t('duplicates.new.emptyWhat')}</legend>
+          <span className="text-[12.5px] text-muted" aria-hidden>{t('duplicates.new.emptyWhat')}</span>
+          {(['files', 'folders'] as const).map((k) => (
+            <label key={k} className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={empty.includes(k)}
+                onChange={(e) => setEmpty(e.target.checked ? [...empty, k] : empty.filter((x) => x !== k))}
+                className="size-4 accent-[var(--c-accent)]"
+              />
+              {t(k === 'files' ? 'duplicates.new.emptyFiles' : 'duplicates.new.emptyFolders')}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="mt-3 flex justify-end">
-        <Button variant="primary" icon={<Search className="size-3.5" />} loading={busy} disabled={!can('files.read')} onClick={() => void start()}>
+        <Button variant="primary" icon={<Search className="size-3.5" />} loading={busy} disabled={!can('files.read') || (mode === 'empty' && !empty.length)} onClick={() => void start()}>
           {folders.length > 1 ? t('duplicates.new.startMany', { count: folders.length }) : t('duplicates.dialog.start')}
         </Button>
       </div>
@@ -111,7 +129,7 @@ function ScanList({ scans, activeId }: { scans: DuplicateScan[]; activeId: strin
           return (
             <li key={s.id} className={cn('flex items-center gap-2 px-3 py-2.5', s.id === activeId && 'bg-accent-soft')}>
               <button type="button" onClick={() => openScan(s.id)} aria-current={s.id === activeId || undefined} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left">
-                {s.mode === 'visual' ? <Images className="size-4 shrink-0 text-accent" /> : <CopyCheck className="size-4 shrink-0 text-accent" />}
+                {s.mode === 'visual' ? <Images className="size-4 shrink-0 text-accent" /> : s.mode === 'empty' ? <FolderX className="size-4 shrink-0 text-accent" /> : <CopyCheck className="size-4 shrink-0 text-accent" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium" title={(s.folderNames ?? []).join(', ')}>{scanFolderName(s)}</span>
                   <span className="block truncate text-[12px] text-muted">
@@ -176,14 +194,18 @@ function Actions({ item, siblings }: { item: DuplicateItem; siblings: DuplicateI
       <IconButton size="sm" label={t('duplicates.showInFolder', { location: item.location || t('actions.home') })} onClick={() => fileActions.showInFolder(item)}>
         <FolderSymlink className="size-3.5" />
       </IconButton>
-      <IconButton size="sm" label={t('duplicates.preview', { name: item.name })} onClick={() => fileActions.preview(item, siblings, 'duplicates')}>
+      <IconButton size="sm" label={t('duplicates.preview', { name: item.name })} onClick={() => look(item, siblings)}>
         <Eye className="size-3.5" />
       </IconButton>
     </>
   );
 }
 
-const sizeLine = (item: DuplicateItem) => `${typeLabel(item)} · ${formatBytes(item.size)}${item.width && item.height ? ` · ${item.width} × ${item.height}` : ''}`;
+/** Preview a file, or open a folder (empty-folder results). */
+const look = (item: DuplicateItem, siblings: DuplicateItem[]) =>
+  item.type === 'folder' ? fileActions.openItem(item, 'main') : fileActions.preview(item, siblings.filter((s) => s.type === 'file'), 'duplicates');
+
+const sizeLine = (item: DuplicateItem) => item.type === 'folder' ? typeLabel(item) : `${typeLabel(item)} · ${formatBytes(item.size)}${item.width && item.height ? ` · ${item.width} × ${item.height}` : ''}`;
 
 function ItemRow(p: ItemProps) {
   const { t } = useT();
@@ -191,7 +213,7 @@ function ItemRow(p: ItemProps) {
   return (
     <li className={cn('flex items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3', checked && 'bg-danger-soft')}>
       <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="size-4 shrink-0 accent-[var(--c-accent)]" />
-      <button type="button" onClick={() => fileActions.preview(item, siblings, 'duplicates')} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-12 sm:size-16' : 'size-10')}>
+      <button type="button" onClick={() => look(item, siblings)} aria-label={t('duplicates.preview', { name: item.name })} className={cn('shrink-0 overflow-hidden rounded-md border border-line', visual ? 'size-12 sm:size-16' : 'size-10')}>
         <Thumbnail item={item} size={96} className="size-full" iconClass="size-5" />
       </button>
       <div className="min-w-0 flex-1">
@@ -221,7 +243,7 @@ function ItemTile(p: ItemProps) {
   return (
     <li className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border bg-surface', checked ? 'border-danger ring-1 ring-danger' : 'border-line')}>
       <div className="relative aspect-[4/3] bg-surface-2">
-        <button type="button" onClick={() => fileActions.preview(item, siblings, 'duplicates')} aria-label={t('duplicates.preview', { name: item.name })} className="block size-full">
+        <button type="button" onClick={() => look(item, siblings)} aria-label={t('duplicates.preview', { name: item.name })} className="block size-full">
           <Thumbnail item={item} className="size-full" iconClass="size-10" />
         </button>
         <input type="checkbox" checked={checked} disabled={locked(item)} onChange={onToggle} aria-label={t('duplicates.select', { name: item.name, location: item.location ?? '' })} className="absolute top-2 left-2 size-4 accent-[var(--c-accent)]" />
@@ -313,6 +335,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
   }, [byFolderOpen]);
   const [limit, setLimit] = useState(PAGE);
   const visual = scan.mode === 'visual';
+  const emptyMode = scan.mode === 'empty';
   const [view, setView] = useState<'list' | 'grid'>(() => (localStorage.getItem(VIEW_KEY) as 'list' | 'grid' | null) ?? (visual ? 'grid' : 'list'));
   const chooseView = (v: 'list' | 'grid') => {
     setView(v);
@@ -358,7 +381,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
     if (folderState(ids) === 'all') return removeAll();
     const n = new Set(sel);
     ids.forEach((id) => n.add(id));
-    if (keepOne) {
+    if (keepOne && !emptyMode) {
       const chosen = new Set(ids);
       for (const g of groups)
         if (g.items.every((i) => n.has(i.id))) {
@@ -373,7 +396,8 @@ function Results({ scan }: { scan: DuplicateScan }) {
   const shown = onlySelected ? groups.filter((g) => g.items.some((i) => sel.has(i.id))) : groups;
 
   const remove = async () => {
-    const whole = groups.filter((g) => g.items.every((i) => sel.has(i.id)));
+    // Removing every copy of a duplicate asks first; empty files and folders have no copies to keep.
+    const whole = emptyMode ? [] : groups.filter((g) => g.items.every((i) => sel.has(i.id)));
     if (
       whole.length &&
       !(await dialogs.confirm({
@@ -394,6 +418,11 @@ function Results({ scan }: { scan: DuplicateScan }) {
       {scan.truncated && (
         <p className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" /> {t('duplicates.truncated')}
+        </p>
+      )}
+      {emptyMode && (
+        <p className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
+          <FolderX className="mt-0.5 size-3.5 shrink-0 text-accent" /> {t('duplicates.emptyHint')}
         </p>
       )}
       {visual && (
@@ -455,7 +484,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </IconButton>
           </div>
           <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
-          <label className="mb-2 flex cursor-pointer items-start gap-2 px-2 text-[12.5px]">
+          <label className={cn('mb-2 flex cursor-pointer items-start gap-2 px-2 text-[12.5px]', emptyMode && 'hidden')}>
             <input type="checkbox" checked={keepOne} onChange={(e) => setKeepOne(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--c-accent)]" />
             <span>{t('duplicates.byFolder.keepOne')}</span>
           </label>
@@ -490,12 +519,12 @@ function Results({ scan }: { scan: DuplicateScan }) {
         <Card key={g.id} className="overflow-hidden">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface-2 px-2 py-2 sm:px-3">
             <GroupCheckbox group={g} sel={sel} setSel={setSel} />
-            <Badge tone={g.kind === 'exact' ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
-            <span className="text-[12.5px] font-medium">{t('duplicates.files', { count: g.items.length })}</span>
-            <span className="mr-auto text-[12px] text-muted tabular-nums">{t('duplicates.reclaim', { size: formatBytes(g.items.slice(1).reduce((n, i) => n + i.size, 0)) })}</span>
-            <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items, 'duplicates')} title={t('duplicates.previewGroupHint')}>
+            <Badge tone={g.kind === 'exact' || emptyMode ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
+            <span className={cn('text-[12.5px] font-medium', emptyMode && 'mr-auto')}>{t(g.kind === 'emptyFolder' ? 'duplicates.folders' : 'duplicates.files', { count: g.items.length })}</span>
+            {!emptyMode && <span className="mr-auto text-[12px] text-muted tabular-nums">{t('duplicates.reclaim', { size: formatBytes(g.items.slice(1).reduce((n, i) => n + i.size, 0)) })}</span>}
+            {!emptyMode && <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items, 'duplicates')} title={t('duplicates.previewGroupHint')}>
               {t('duplicates.previewGroup')}
-            </Button>
+            </Button>}
             {g.kind === 'exact' && extras(g).length > 0 && (
               <Button size="sm" variant="ghost" onClick={() => setSel(new Set([...sel, ...extras(g)]))}>
                 {t('duplicates.keepFirst')}
@@ -505,13 +534,13 @@ function Results({ scan }: { scan: DuplicateScan }) {
           {view === 'list' ? (
             <ul className="divide-y divide-line">
               {g.items.map((i, n) => (
-                <ItemRow key={i.id} item={i} best={n === 0} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
+                <ItemRow key={i.id} item={i} best={n === 0 && !emptyMode} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
               ))}
             </ul>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 p-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
               {g.items.map((i, n) => (
-                <ItemTile key={i.id} item={i} best={n === 0} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
+                <ItemTile key={i.id} item={i} best={n === 0 && !emptyMode} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
               ))}
             </ul>
           )}

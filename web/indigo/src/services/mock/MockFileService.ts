@@ -1,4 +1,4 @@
-import type { ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import type { ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -408,6 +408,18 @@ export class MockFileService implements FileService {
   async revealOnHost(id: string) {
     await delay(80);
     requireItem(id);
+  }
+
+  /** Mock shortcuts have no content: a .url opens a website, the others the folder they are in. */
+  async getLinkTarget(id: string): Promise<LinkTarget> {
+    await delay(60);
+    const it = requireItem(id);
+    const ext = (it.extension ?? '').toLowerCase();
+    if (!['lnk', 'url', 'desktop'].includes(ext)) throw new ServiceError('NOT_FOUND', tr('service.api.not_link'), undefined, { apiCode: 'not_link', status: 404 });
+    if (ext === 'url') return { kind: 'url', target: null, url: 'https://example.com/' };
+    const parent = it.parentId && it.parentId !== 'root' ? db.items.get(it.parentId) : undefined;
+    if (!parent) throw new ServiceError('NOT_FOUND', tr('service.api.target_missing'), undefined, { apiCode: 'target_missing', status: 404 });
+    return { kind: ext as 'lnk' | 'desktop', target: { ...parent }, url: null };
   }
 
   async emptyTrash() {

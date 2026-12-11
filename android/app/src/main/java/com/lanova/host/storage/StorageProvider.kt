@@ -66,11 +66,24 @@ interface StorageProvider {
 
     /** Children of a folder without symbolic links and special files. */
     fun scanList(rel: String, ref: String?): List<Entry> = list(rel)
+    /** Number of children of a folder including the links and special files [scanList] leaves out. */
+    fun scanCount(rel: String, ref: String?): Int = scanList(rel, ref).size
     /** The item as [scanList] would report it, or null when it is gone or reached through a link. */
     fun scanStat(rel: String): Entry? = stat(rel)
     fun scanOpen(rel: String, ref: String?): InputStream = openRead(rel)
     /** Identity of the file on disk (equal for hard links), or null when unknown. */
     fun fileKey(rel: String): Any? = null
+
+    // Shortcuts (docs/API.md "Shortcuts and links").
+
+    /**
+     * For a symbolic link: the volume-relative path of what it finally points to (it may not exist), or null
+     * when [rel] is not a link. Throws [OutsideVolumeException] when the target leaves the volume.
+     * Only providers that expose links implement it (SAF has none).
+     */
+    fun linkTarget(rel: String): String? = null
+    /** [rel] after following every link on the way (throws [OutsideVolumeException] when that leaves the volume). */
+    fun canonicalRel(rel: String): String = rel
 
     fun mkdir(parentRel: String, name: String)
     fun rename(rel: String, newName: String)

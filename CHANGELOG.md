@@ -6,6 +6,9 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Empty files and folders scan (Duplicate Files → New scan): finds zero-byte files, folders with no files inside, or both, for review and cleanup through the Trash. API: duplicate scan mode `empty` with `empty: ["files" | "folders"]`, group kinds `emptyFile` / `emptyFolder` (both hosts).
+- Shortcuts open what they point to: Windows `.lnk` and `.url`, freedesktop `.desktop` links and symbolic links. The host checks the target is inside the user's locations; web links open in a new tab after asking. API: `GET /files/{id}/link-target` (both hosts).
+- Shut down the host after all pending tasks finish, from the task list: admins only, when enabled in the host app's Settings (off by default; desktop host). API: `ServerInfo.shutdown`, `GET`/`POST`/`DELETE /host/shutdown`, server event `hostShutdown`.
 - Duplicates: show all groups or only those with a selected file; Select by folder can keep one copy when every copy of a file is in the chosen folders (on by default).
 - Previews for Word documents (.docx, via `docx-preview`), spreadsheets (.xlsx via `read-excel-file`, .csv/.tsv with sheet tabs and a 2,000-row cap) and TIFF images (`utif`, drawn losslessly), all rendered in the browser and loaded only when needed.
 - The preview checks first whether this browser and device can show a file (type, media support, size limits that are lower on small or low-memory devices) and otherwise shows the "no preview" card with Download instead of an error, also when loading fails.

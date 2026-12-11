@@ -17,6 +17,7 @@ import (
 	"lanova/desktop/internal/dups"
 	"lanova/desktop/internal/files"
 	"lanova/desktop/internal/fsx"
+	"lanova/desktop/internal/hostpower"
 	"lanova/desktop/internal/netinfo"
 	"lanova/desktop/internal/reveal"
 	"lanova/desktop/internal/server"
@@ -41,16 +42,21 @@ type Deps struct {
 	WebTheme func() string
 	// ThumbDir caches generated thumbnails ("" = no disk cache).
 	ThumbDir string
+	// AllowRemoteShutdown returns the host setting allowRemoteShutdown.
+	AllowRemoteShutdown func() bool
+	// Power powers off the host; nil = the operating system's commands.
+	Power hostpower.Runner
 }
 
 type API struct {
 	Deps
-	events  *events
-	live    *live
-	dups    *dups.Manager
-	tasks   *taskRunner
-	uploads *uploadStore
-	thumbs  *thumbs.Generator
+	events   *events
+	live     *live
+	dups     *dups.Manager
+	tasks    *taskRunner
+	uploads  *uploadStore
+	thumbs   *thumbs.Generator
+	shutdown *shutdownCtl
 }
 
 // Handler is the /api handler plus lifecycle hooks for the web server.
@@ -72,7 +78,10 @@ const thumbCacheBytes = 512 << 20
 
 // New builds the /api handler.
 func New(d Deps) *Handler {
-	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore(), thumbs: thumbs.New(d.ThumbDir, thumbCacheBytes)}
+	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore(), thumbs: thumbs.New(d.ThumbDir, thumbCacheBytes), shutdown: newShutdownCtl()}
+	if a.Power == nil {
+		a.Power = hostpower.System()
+	}
 	mux := http.NewServeMux()
 	pub := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, h) }
 	priv := func(pattern string, h func(http.ResponseWriter, *http.Request, *reqCtx)) {
@@ -120,7 +129,12 @@ func New(d Deps) *Handler {
 	priv("GET /api/files/{id}/thumbnail", a.thumbnail)
 	priv("POST /api/files/{id}/duplicate", a.duplicate)
 	priv("POST /api/files/{id}/reveal", a.revealFile)
+	priv("GET /api/files/{id}/link-target", a.linkTarget)
 	priv("GET /api/search", a.search)
+
+	priv("GET /api/host/shutdown", a.getShutdown)
+	priv("POST /api/host/shutdown", a.requestShutdown)
+	priv("DELETE /api/host/shutdown", a.cancelShutdown)
 
 	priv("POST /api/tasks", a.startTask)
 	priv("GET /api/tasks", a.listTasks)
@@ -256,6 +270,8 @@ type serverInfo struct {
 	Client clientInfo `json:"client"`
 	// WebThemes: the packaged web interface themes and the host default.
 	WebThemes webThemes `json:"webThemes"`
+	// Shutdown: whether this user may shut the host down, and a pending shutdown.
+	Shutdown shutdownInfo `json:"shutdown"`
 }
 
 type webThemes struct {
@@ -284,6 +300,7 @@ func (a *API) serverInfo(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	if a.WebTheme != nil {
 		def = webui.Resolve(a.WebTheme())
 	}
+	info.Shutdown = a.shutdownInfo(c)
 	info.WebThemes = webThemes{Available: webui.ThemesFor(def), Default: def}
 	if info.WebThemes.Available == nil {
 		info.WebThemes.Available = []string{}

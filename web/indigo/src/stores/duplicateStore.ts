@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { duplicateService } from '../services';
 import { ServiceError, errorMessage } from '../services/errors';
-import type { DuplicateMode, DuplicateScan } from '../types';
+import type { DuplicateMode, DuplicateScan, EmptyKind } from '../types';
 import { goTo } from '../utils/navigation';
 import { toast } from './toastStore';
 import { setScanControl, useUi, type Transfer } from './uiStore';
@@ -47,6 +47,7 @@ export function scanDetail(s: DuplicateScan): string {
   if (s.status === 'queued') return t('duplicates.state.queued');
   if (s.status === 'cancelled') return t('duplicates.state.cancelled');
   if (s.status === 'error') return s.error ?? t('duplicates.state.error');
+  if (s.status === 'done' && s.mode === 'empty') return s.duplicateCount ? t('duplicates.state.emptyDone', { count: s.duplicateCount }) : t('duplicates.state.emptyNone');
   if (s.status === 'done') return s.groupCount ? t('duplicates.state.done', { count: s.groupCount }) : t('duplicates.state.none');
   if (s.phase === 'listing') return t('duplicates.state.listing', { count: s.filesFound });
   return t(`duplicates.state.${s.phase}`, { processed: s.processed, total: s.total });
@@ -111,9 +112,9 @@ export function forgetScans() {
   ui.set({ transfers: ui.transfers.filter((x) => x.kind !== 'scan') });
 }
 
-export async function startScan(folderIds: string[] | null, mode: DuplicateMode) {
+export async function startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[]) {
   try {
-    const s = await duplicateService.startScan(folderIds, mode);
+    const s = await duplicateService.startScan(folderIds, mode, empty);
     apply(s);
     toast.info(t('duplicates.started', { name: scanFolderName(s) }), t('duplicates.startedHint'), { label: t('duplicates.showTasks'), onClick: () => useUi.getState().set({ tasksOpen: true }) });
     schedule();

@@ -13,6 +13,9 @@ import type {
   HostTask,
   TaskRequest,
   DuplicateMode,
+  EmptyKind,
+  LinkTarget,
+  ShutdownState,
   DuplicateScan,
   MoveValidation,
   SearchOptions,
@@ -86,6 +89,8 @@ export interface FileService {
   getTrashLocations(): Promise<string[]>;
   /** Opens the item in the host's file manager; only when ServerInfo.client.canReveal. */
   revealOnHost(id: string): Promise<void>;
+  /** What a shortcut (.lnk, .url, .desktop, link) points to. */
+  getLinkTarget(id: string): Promise<LinkTarget>;
   setStarred(ids: string[], starred: boolean): Promise<void>;
   /**
    * Uploads files. Real hosts receive them in chunks after checking space for the whole batch
@@ -135,7 +140,7 @@ export interface TaskService {
 /** Background duplicate scans on the host; they only read (docs/API.md "Duplicate scans"). */
 export interface DuplicateService {
   /** Folder or drive ids; null = every location of the user. */
-  startScan(folderIds: string[] | null, mode: DuplicateMode): Promise<DuplicateScan>;
+  startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[]): Promise<DuplicateScan>;
   getScans(): Promise<DuplicateScan[]>;
   getScan(id: string): Promise<{ scan: DuplicateScan; groups: DuplicateGroup[] }>;
   controlScan(id: string, action: 'pause' | 'resume' | 'cancel'): Promise<DuplicateScan>;
@@ -154,6 +159,9 @@ export interface DeviceService {
 export interface StorageService {
   getStorageInfo(): Promise<StorageInfo>;
   getServerInfo(): Promise<ServerInfo>;
+  getShutdown(): Promise<ShutdownState | null>;
+  scheduleShutdown(afterTasks: boolean): Promise<ShutdownState>;
+  cancelShutdown(): Promise<void>;
 }
 
 /** Recent activity of the signed-in user (docs/API.md "Recent activity (current user)"). */

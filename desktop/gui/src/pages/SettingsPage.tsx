@@ -4,7 +4,7 @@ import type { ThemePref } from '../bridge';
 import { bridge, errorText } from '../bridge';
 import { useT } from '../i18n';
 import { savePreferences, usePreferences } from '../prefs';
-import { Card, cn } from '../ui';
+import { Card, Toggle, cn } from '../ui';
 
 const themes: { id: ThemePref; icon: typeof Sun }[] = [
   { id: 'system', icon: Monitor },
@@ -21,6 +21,19 @@ export default function SettingsPage() {
   useEffect(() => {
     bridge.WebThemes().then((l) => setWebThemes(l ?? []), () => setWebThemes([]));
   }, []);
+  const [remoteShutdown, setRemoteShutdown] = useState<boolean | null>(null);
+  const [hostError, setHostError] = useState<string | null>(null);
+  useEffect(() => {
+    bridge.RemoteShutdown().then(setRemoteShutdown, (e) => setHostError(errorText(e)));
+  }, []);
+  const saveRemoteShutdown = (on: boolean) => {
+    setHostError(null);
+    setRemoteShutdown(on);
+    bridge.SetRemoteShutdown(on).then(setRemoteShutdown, (e) => {
+      setHostError(errorText(e));
+      bridge.RemoteShutdown().then(setRemoteShutdown, () => undefined);
+    });
+  };
   useEffect(() => setName(prefs.appName), [prefs.appName]);
   const saveName = () => {
     if (name.trim() !== prefs.appName.trim()) save({ appName: name.trim() });
@@ -132,6 +145,20 @@ export default function SettingsPage() {
           })}
         </div>
         <span className="text-[12px] text-muted">{t('desktop.settings.webThemeHint')}</span>
+      </div>
+    </Card>
+
+    <Card title={t('desktop.settings.host')} description={t('desktop.settings.hostDescription')}>
+      <div className="grid gap-2">
+        {remoteShutdown !== null && (
+          <Toggle
+            checked={remoteShutdown}
+            onChange={saveRemoteShutdown}
+            label={t('desktop.settings.allowRemoteShutdown')}
+            hint={t('desktop.settings.allowRemoteShutdownHint')}
+          />
+        )}
+        {hostError && <p className="text-[12.5px] text-danger">{hostError}</p>}
       </div>
     </Card>
     </div>

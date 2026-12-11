@@ -1,4 +1,4 @@
-import type { Activity, AccessLevel, AppSettings, AuthSession, Share, SharePermission, StorageInfo } from '../../types';
+import type { Activity, AccessLevel, AppSettings, AuthSession, Share, SharePermission, ShutdownState, StorageInfo } from '../../types';
 import type { UndoUnavailableReason, UserActivity, UserActivityType, ActivityService, AuthService, DeviceService, ShareService, StorageService } from '../types';
 import { LocalSettingsService } from '../localSettings';
 import { READ_PERMISSIONS, WRITE_PERMISSIONS } from '../../utils/permissions';
@@ -94,7 +94,27 @@ export class MockStorageService implements StorageService {
         const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
         return { ip: local ? '127.0.0.1' : '192.168.1.23', isHost: local, canReveal: local };
       })(),
+      shutdown: { available: true, pending: this.shutdown ? { ...this.shutdown } : null },
     };
+  }
+
+  /** Demo shutdown: only the state is kept, nothing is switched off. */
+  private shutdown: ShutdownState | null = null;
+  async getShutdown() {
+    await delay(40);
+    return this.shutdown ? { ...this.shutdown } : null;
+  }
+  async scheduleShutdown(afterTasks: boolean) {
+    await delay(80);
+    if (this.shutdown) throw new ServiceError('CONFLICT', tr('service.api.already_scheduled'), undefined, { apiCode: 'already_scheduled', status: 409 });
+    const now = Date.now();
+    this.shutdown = { afterTasks, requestedBy: db.server.currentUser.name, requestedAt: new Date(now).toISOString(), startsAt: afterTasks ? null : new Date(now + 60_000).toISOString() };
+    return { ...this.shutdown };
+  }
+  async cancelShutdown() {
+    await delay(60);
+    if (!this.shutdown) throw new ServiceError('NOT_FOUND', tr('service.notFound.item'));
+    this.shutdown = null;
   }
 }
 

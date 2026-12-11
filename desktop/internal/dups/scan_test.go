@@ -44,7 +44,7 @@ func wait(t *testing.T, m *Manager, id string) (Scan, []Group) {
 func run(t *testing.T, root, mode string) (Scan, []Group) {
 	t.Helper()
 	m := NewManager()
-	s := m.Start(1, []string{"x"}, []string{"x"}, mode, fsx.NewSandbox(false, []string{root}), []string{root})
+	s := m.Start(1, []string{"x"}, []string{"x"}, mode, nil, fsx.NewSandbox(false, []string{root}), []string{root})
 	return wait(t, m, s.ID)
 }
 
@@ -185,7 +185,7 @@ func TestStatesOwnershipAndLimits(t *testing.T) {
 	sb := fsx.NewSandbox(false, []string{root})
 	m.slots <- struct{}{} // both workers busy
 	m.slots <- struct{}{}
-	s := m.Start(1, []string{"x"}, []string{"x"}, "exact", sb, []string{root})
+	s := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
 	if s.Status != "queued" {
 		t.Fatal(s.Status)
 	}
@@ -215,10 +215,10 @@ func TestStatesOwnershipAndLimits(t *testing.T) {
 	}
 	m.slots <- struct{}{}
 	// Paused scans give their slot back: with one slot left, the second scan still runs.
-	a := m.Start(1, []string{"x"}, []string{"x"}, "exact", sb, []string{root})
+	a := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
 	m.Control(1, a.ID, "pause")
 	<-m.slots
-	b := m.Start(1, []string{"x"}, []string{"x"}, "exact", sb, []string{root})
+	b := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
 	if x, _ := wait(t, m, b.ID); x.Status != "done" {
 		t.Fatalf("blocked by a paused scan: %+v", x)
 	}
@@ -228,7 +228,7 @@ func TestStatesOwnershipAndLimits(t *testing.T) {
 		t.Fatal("delete")
 	}
 	m.slots <- struct{}{}
-	c := m.Start(1, []string{"x"}, []string{"x"}, "exact", sb, []string{root})
+	c := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
 	if x, _ := m.Control(1, c.ID, "cancel"); x.Status != "cancelled" || x.FinishedAt == nil {
 		t.Fatalf("%+v", x)
 	}
@@ -242,7 +242,7 @@ func TestKeepsTenScansPerUser(t *testing.T) {
 	m := NewManager()
 	sb := fsx.NewSandbox(false, []string{root})
 	for range 12 {
-		wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "exact", sb, []string{root}).ID)
+		wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root}).ID)
 	}
 	if n := len(m.List(1)); n != 10 || len(m.List(1)) != 10 {
 		t.Fatalf("kept %d scans", n)
@@ -266,5 +266,47 @@ func TestRoots(t *testing.T) {
 	got := Roots([]string{filepath.Join(a, "b"), a, a, a + "b"})
 	if len(got) != 2 || got[0] != a || got[1] != a+"b" {
 		t.Fatalf("%v", got)
+	}
+}
+
+func TestEmpty(t *testing.T) {
+	root := t.TempDir()
+	mk := func(p string) {
+		if err := os.MkdirAll(filepath.Join(root, p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk("a/b/c")      // nested: only a is listed
+	mk("full/inner") // full has a file; inner is listed
+	write(t, filepath.Join(root, "full", "x.txt"), []byte("x"))
+	write(t, filepath.Join(root, "hid", ".keep"), nil) // hidden file is content, not listed
+	write(t, filepath.Join(root, "zero.txt"), nil)
+	write(t, filepath.Join(root, ".lanova-trash", "z"), nil)
+
+	m := NewManager()
+	sb := fsx.NewSandbox(false, []string{root})
+	s, g := wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"files", "folders"}, sb, []string{root}).ID)
+	if s.Status != "done" || len(g) != 2 || s.GroupCount != 2 || s.DuplicateCount != 3 || s.ReclaimableBytes != 0 || s.Phase != "listing" {
+		t.Fatalf("scan = %+v groups = %+v", s, g)
+	}
+	if g[0].Kind != "emptyFile" || len(g[0].Items) != 1 || g[0].Items[0].Path != filepath.Join(root, "zero.txt") {
+		t.Fatalf("files = %+v", g[0])
+	}
+	if g[1].Kind != "emptyFolder" || len(g[1].Items) != 2 || g[1].Items[0].Path != filepath.Join(root, "a") || g[1].Items[1].Path != filepath.Join(root, "full", "inner") || !g[1].Items[0].Dir {
+		t.Fatalf("folders = %+v", g[1])
+	}
+
+	// The chosen folder is never listed, even when it is empty.
+	only := filepath.Join(root, "a")
+	s, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"folders"}, sb, []string{only}).ID)
+	if len(g) != 1 || len(g[0].Items) != 1 || g[0].Items[0].Path != filepath.Join(only, "b") {
+		t.Fatalf("chosen root: %+v", g)
+	}
+	empty := filepath.Join(root, "full", "inner")
+	if _, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"folders"}, sb, []string{empty}).ID); len(g) != 0 {
+		t.Fatalf("empty chosen root listed: %+v", g)
+	}
+	if !StillEmpty(filepath.Join(root, "a")) || StillEmpty(filepath.Join(root, "hid")) {
+		t.Fatal("StillEmpty")
 	}
 }

@@ -5,7 +5,7 @@ import { formatBytes } from '../utils/files';
 export type ServiceErrorCode = 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'FORBIDDEN' | 'UNAUTHENTICATED' | 'NOT_IMPLEMENTED' | 'NETWORK' | 'UNKNOWN';
 
 /** Stable `code` values from the API error body (docs/API.md) that the UI translates. */
-export const KNOWN_API_CODES = ['invalid_credentials', 'locked', 'forbidden', 'outside_scope', 'csrf', 'not_found', 'conflict', 'not_implemented', 'unauthenticated', 'protected', 'insufficient_storage', 'too_large', 'upload_failed'] as const;
+export const KNOWN_API_CODES = ['invalid_credentials', 'locked', 'forbidden', 'outside_scope', 'csrf', 'not_found', 'conflict', 'not_implemented', 'unauthenticated', 'protected', 'insufficient_storage', 'too_large', 'upload_failed', 'outside', 'target_missing', 'not_link', 'unsupported', 'already_scheduled'] as const;
 export type ApiErrorCode = (typeof KNOWN_API_CODES)[number];
 
 export interface ServiceErrorExtra {

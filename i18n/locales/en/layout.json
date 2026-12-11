@@ -178,5 +178,19 @@
       "title": "This folder changed on the host",
       "hint": "The list was refreshed automatically."
     }
+  },
+  "shutdown": {
+    "hint": "Shut down the host device once all pending tasks are finished.",
+    "schedule": "Shut down when done",
+    "confirmTitle": "Shut down the host when tasks finish?",
+    "confirmMessage": "When the uploads and downloads of this browser and every task on the host are finished, the host device shuts down after a 60-second countdown. Everyone connected loses access. You can cancel until then.",
+    "waitingLocal": "Waiting for this browser’s uploads and downloads, then the host will shut down when its tasks are finished.",
+    "waitingHost": "Shutdown requested by {{name}}: waiting for the host’s tasks to finish.",
+    "countdown": "The host shuts down at {{time}}.",
+    "cancel": "Cancel shutdown",
+    "cancelled": "Shutdown cancelled",
+    "scheduled": "Shutdown scheduled",
+    "scheduledHint": "The host shuts down when its tasks are finished.",
+    "failed": "Could not change the shutdown"
   }
 }

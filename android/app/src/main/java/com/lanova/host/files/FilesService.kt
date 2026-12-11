@@ -103,6 +103,10 @@ fun copyStream(input: InputStream, out: OutputStream, ctl: OpControl) {
     }
 }
 
+/** GET /files/{id}/link-target: `target` for paths, `url` for http(s) links. */
+@Serializable
+data class LinkTargetJson(val kind: String, val target: FileItemJson?, val url: String?)
+
 /** A resolved item: the provider that holds it, where it is, and what it is. */
 class Resolved(val provider: StorageProvider, val loc: Location, val entry: Entry)
 
@@ -325,6 +329,99 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
     }
 
     /** `GET /files/:id/type`: detection from the first bytes; editable = text, small, and writable by [user]. */
+    /**
+     * GET /files/{id}/link-target (docs/API.md "Shortcuts and links"): what a symbolic link or shortcut file
+     * points to. The target passes the same scope and protection checks as any other path of a request.
+     */
+    suspend fun linkTarget(user: User, id: String): LinkTargetJson {
+        val loc = decode(user, id)
+        val p = provider(loc)
+        val notLink = FileOpException(404, "not_link", "This item is not a shortcut.")
+        val outside = FileOpException(403, "outside", "The target is outside your accessible locations.")
+        // A symbolic link (only providers that expose links report one).
+        val linked = try {
+            p.linkTarget(loc.rel)
+        } catch (_: OutsideVolumeException) {
+            throw outside
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+        if (linked != null) return LinkTargetJson("symlink", target(user, Location(loc.volumeId, linked), outside), null)
+
+        val entry = io { p.stat(loc.rel) } ?: throw notFound()
+        val kind = Shortcuts.kindOf(entry.name)
+        if (entry.isDirectory || kind == null || entry.size > Shortcuts.MAX_BYTES) throw notLink
+        val bytes = io { p.openRead(loc.rel).use(Shortcuts::readLimited) } ?: throw notLink
+        return when (val parsed = Shortcuts.parse(kind, bytes)) {
+            Shortcuts.Parsed.NotLink -> throw notLink
+            is Shortcuts.Parsed.Unsupported -> throw badRequest("unsupported", "This kind of link cannot be opened.")
+            is Shortcuts.Parsed.Url -> LinkTargetJson(parsed.kind, null, parsed.url)
+            is Shortcuts.Parsed.Path -> {
+                suspend fun resolveLinkPath(path: String) = LinkTargetJson(parsed.kind, target(user, locateLinkPath(loc, path) ?: throw outside, outside), null)
+                try {
+                    resolveLinkPath(parsed.path)
+                } catch (e: FileOpException) {
+                    // A .lnk whose LinkInfo path is unusable here: try its RELATIVE_PATH; if that fails too, the first outcome stands.
+                    val fb = parsed.fallback
+                    if (e !== outside || fb == null) throw e
+                    try { resolveLinkPath(fb) } catch (_: FileOpException) { throw e }
+                }
+            }
+        }
+    }
+
+    /**
+     * A shortcut's path as a location: relative paths against the shortcut's folder, absolute ones through
+     * the volumes' mount paths. null when it cannot be on this device (a Windows drive or network path,
+     * `..` past the volume root, no volume at that path).
+     */
+    private fun locateLinkPath(shortcut: Location, raw: String): Location? {
+        val path = raw.replace('\\', '/')
+        if (Regex("^[A-Za-z]:").containsMatchIn(path) || path.startsWith("//")) return null
+        val (volumeId, base, rest) = if (path.startsWith("/")) {
+            val text = path.trimEnd('/').ifEmpty { "/" }
+            val vol = storage.volumes().filter { it.available }
+                .map { it to it.mountPath.replace('\\', '/').trimEnd('/') }
+                .filter { (_, m) -> m.isNotEmpty() && (text == m || text.startsWith("$m/")) }
+                .maxByOrNull { it.second.length } ?: return null
+            Triple(vol.first.id, emptyList(), text.removePrefix(vol.second))
+        } else {
+            Triple(shortcut.volumeId, shortcut.parent?.rel.orEmpty().split('/').filter { it.isNotEmpty() }, path)
+        }
+        val parts = base.toMutableList()
+        for (s in rest.split('/')) {
+            when (s) {
+                "", "." -> {}
+                ".." -> if (parts.isEmpty()) return null else parts.removeAt(parts.size - 1)
+                else -> parts += s
+            }
+        }
+        val rel = PathRules.normalize(parts.joinToString("/")) ?: return null
+        return Location(volumeId, rel)
+    }
+
+    /** The target as a FileItem after the request's checks: 403 [outside] when not allowed, 404 `target_missing`. */
+    private suspend fun target(user: User, lexical: Location, outside: FileOpException): FileItemJson {
+        fun allowed(l: Location) = !PathRules.isForbidden(l.rel) && Scopes.allows(user.allAccess, user.scopePaths, l)
+        if (!allowed(lexical)) throw outside
+        val p = storage.provider(lexical.volumeId)?.takeIf { it.info.available } ?: throw outside
+        val (loc, entry) = try {
+            val real = Location(lexical.volumeId, p.canonicalRel(lexical.rel))
+            if (!allowed(real)) throw outside
+            val e = p.stat(real.rel)
+            if (e != null && !e.isDirectory) p.openRead(real.rel).close() // readable
+            real to e
+        } catch (e: FileOpException) {
+            throw e
+        } catch (_: Exception) {
+            throw outside // leaves the volume, unreadable or refused by Android: never say whether it exists
+        }
+        if (entry == null) throw FileOpException(404, "target_missing", "The shortcut's target no longer exists.")
+        return item(user, Resolved(p, loc, entry), starSet(user))
+    }
+
     fun typeOf(user: User, id: String): TypeInfo {
         val r = resolve(user, id)
         if (r.entry.isDirectory) throw badRequest("invalid", "This item is a folder.")

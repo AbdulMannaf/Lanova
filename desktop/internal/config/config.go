@@ -63,6 +63,9 @@ type ServerConfig struct {
 	// StartOnBoot ("Start server on boot") starts Lanova minimised when the user signs in
 	// (Windows Run key / Linux XDG autostart, see internal/autostart). Default off.
 	StartOnBoot bool `json:"startOnBoot"`
+	// AllowRemoteShutdown lets administrators shut this computer down from the
+	// web interface (docs/API.md "Shutting down the host"). Default off.
+	AllowRemoteShutdown bool `json:"allowRemoteShutdown"`
 }
 
 type DatabaseConfig struct {

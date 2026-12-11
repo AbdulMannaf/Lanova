@@ -9,7 +9,7 @@ import { clearSelections, runTask } from '../stores/taskStore';
 import { setTransferAbort, useUi, type PreviewSource } from '../stores/uiStore';
 import type { FileItem, MoveConflict, PanelId, UploadDescriptor } from '../types';
 import type { UploadProgress } from '../services/types';
-import { formatBytes, makeId, splitName, uniqueName, validateName } from '../utils/files';
+import { formatBytes, isShortcut, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
 import { copyText } from '../utils/format';
 import { t } from '../i18n';
@@ -141,7 +141,28 @@ export const fileActions = {
     if (item.type === 'folder') {
       useBrowser.getState().navigate(panel, item.id);
       if (panel === 'main') goTo('/files');
-    } else fileActions.preview(item, siblings);
+    } else if (isShortcut(item) && !item.isTrashed) void fileActions.openShortcut(item, panel, siblings);
+    else fileActions.preview(item, siblings);
+  },
+
+  /**
+   * Opens what a shortcut (.lnk, .url, .desktop) points to. The host checks the target is inside
+   * this user's locations; web links open in a new tab after asking. Files it cannot resolve are
+   * previewed as they are.
+   */
+  async openShortcut(item: FileItem, panel: PanelId, siblings: FileItem[] = []) {
+    try {
+      const r = await fileService.getLinkTarget(item.id);
+      if (r.url) {
+        const ok = await dialogs.confirm({ title: t('actions.shortcut.webTitle'), message: t('actions.shortcut.webMessage', { url: r.url }), confirmLabel: t('actions.shortcut.webOpen') });
+        if (ok) window.open(r.url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (r.target) fileActions.openItem(r.target, panel, [r.target]);
+    } catch (e) {
+      if (e instanceof ServiceError && e.apiCode === 'not_link') return fileActions.preview(item, siblings);
+      report(e, t('actions.shortcut.failed'));
+    }
   },
 
   openFolderInMain(folderId: string | null) {

@@ -78,7 +78,8 @@
       "db": {
         "backup": "Database backup",
         "error": "Database error"
-      }
+      },
+      "shutdown": "Host shutdown"
     }
   },
   "settings": {
@@ -109,7 +110,11 @@
         "name": "Neon Light",
         "description": "Bright surfaces with neon violet, cyan and pink accents."
       }
-    }
+    },
+    "host": "Host",
+    "hostDescription": "Control of this computer from the web interface.",
+    "allowRemoteShutdown": "Allow shutting down this device from the browser",
+    "allowRemoteShutdownHint": "Administrators can shut this computer down from the web interface, after a 60-second countdown that can be cancelled."
   },
   "about": {
     "title": "About this installation",
