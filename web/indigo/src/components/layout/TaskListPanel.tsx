@@ -80,7 +80,7 @@ function ShutdownControl() {
   return (
     <div className={cn('mb-3 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px]', busy ? 'border-warning/40 bg-[color-mix(in_srgb,var(--c-warning)_8%,transparent)]' : 'border-line')}>
       <Power className={cn('size-4 shrink-0', busy ? 'text-warning' : 'text-muted')} />
-      <p className="min-w-0 flex-1">
+      <p className="min-w-0 flex-1 basis-48 break-words">
         {pending?.startsAt
           ? tr('layout.shutdown.countdown', { time: formatDate(pending.startsAt, true) })
           : pending
@@ -90,7 +90,7 @@ function ShutdownControl() {
               : tr('layout.shutdown.hint')}
       </p>
       {busy ? (
-        <Button size="sm" variant="outline" icon={<X className="size-3.5" />} onClick={() => void cancelShutdown(!!pending)}>
+        <Button size="sm" variant="outline" className="ml-auto shrink-0" icon={<X className="size-3.5" />} onClick={() => void cancelShutdown(!!pending)}>
           {tr('layout.shutdown.cancel')}
         </Button>
       ) : (
@@ -98,7 +98,7 @@ function ShutdownControl() {
           size="sm"
           variant="outline"
           icon={<Power className="size-3.5" />}
-          className="text-danger"
+          className="ml-auto shrink-0 text-danger"
           onClick={async () => {
             if (await dialogs.confirm({ title: tr0('layout.shutdown.confirmTitle'), message: tr0('layout.shutdown.confirmMessage'), confirmLabel: tr0('layout.shutdown.schedule'), danger: true })) scheduleShutdown();
           }}
