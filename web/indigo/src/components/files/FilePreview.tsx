@@ -442,12 +442,16 @@ export function FilePreview() {
               {navigable.length > 1 && idx !== -1 && ` · ${t('files.preview.position', { index: idx + 1, total: navigable.length })}`}
             </p>
           </div>
+          {/* Phones: Close stays at the top right, next to the name. */}
+          <IconButton label={t('files.preview.closeEsc')} onClick={close} className="shrink-0 text-white/70 hover:bg-white/10 hover:text-white sm:hidden">
+            <X className="size-4" />
+          </IconButton>
         </div>
         {current.extension && <Badge className="border-white/10 bg-white/10 font-mono text-white/80 uppercase max-sm:hidden">.{current.extension}</Badge>}
         {data.data?.simulated && <Badge tone="warning" className="max-sm:hidden">{t('files.preview.mock')}</Badge>}
         {trashed && <Badge tone="warning">{t('files.preview.inTrash')}</Badge>}
         {!trashed && (
-        <IconButton label={live.isStarred ? t('files.preview.unstar') : t('files.preview.star')} onClick={() => fileActions.toggleStar([live])} className="text-white/70 hover:bg-white/10 hover:text-white">
+        <IconButton label={live.isStarred ? t('files.preview.unstar') : t('files.preview.star')} onClick={() => fileActions.toggleStar([live])} className="text-white/70 hover:bg-white/10 hover:text-white max-sm:hidden">
           <Star className={cn('size-4', live.isStarred && 'fill-amber-400 text-amber-400')} />
         </IconButton>
         )}
@@ -507,8 +511,8 @@ export function FilePreview() {
             </IconButton>
           </div>
         )}
-        <div className="mx-1 h-5 w-px bg-white/15" />
-        <IconButton label={t('files.preview.closeEsc')} onClick={close} className="text-white/70 hover:bg-white/10 hover:text-white">
+        <div className="mx-1 h-5 w-px bg-white/15 max-sm:hidden" />
+        <IconButton label={t('files.preview.closeEsc')} onClick={close} className="text-white/70 hover:bg-white/10 hover:text-white max-sm:hidden">
           <X className="size-4" />
         </IconButton>
       </header>

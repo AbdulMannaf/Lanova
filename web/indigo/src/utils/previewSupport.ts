@@ -62,7 +62,9 @@ export function previewPlan(item: FileItem, mock: boolean, as?: { extension: str
   if (!NATIVE.includes(kind)) return { mode: 'none', reason: 'type' };
   if (tooBig(kind)) return { mode: 'none', reason: 'tooLarge' };
   // Containers browsers rarely play (the player still reports a decode failure for the rest).
-  // (MKV is left to the player: Chromium plays many but reports no support.)
-  if ((kind === 'video' || kind === 'audio') && !mock && ext !== 'mkv' && unplayable(kind, probe.mimeType)) return { mode: 'none', reason: 'format' };
+  // MKV is left to the player (Chromium plays many but reports no support). QuickTime (.mov)
+  // usually holds the same H.264/HEVC/AAC streams as MP4, so it is checked as MP4.
+  const mime = ext === 'mov' || probe.mimeType === 'video/quicktime' ? 'video/mp4' : probe.mimeType;
+  if ((kind === 'video' || kind === 'audio') && !mock && ext !== 'mkv' && unplayable(kind, mime)) return { mode: 'none', reason: 'format' };
   return { mode: 'service', kind };
 }

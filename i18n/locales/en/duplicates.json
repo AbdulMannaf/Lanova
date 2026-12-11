@@ -127,6 +127,13 @@
     "count": {
       "one": "{{count}} file",
       "other": "{{count}} files"
-    }
+    },
+    "keepOne": "Keep one copy when every copy of a file is in the chosen folders"
+  },
+  "show": {
+    "label": "Groups to show",
+    "all": "All groups",
+    "selected": "With selection",
+    "none": "No group has a selected file."
   }
 }

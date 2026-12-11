@@ -298,6 +298,10 @@ function Results({ scan }: { scan: DuplicateScan }) {
   }, [rawGroups, located]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [byFolderOpen, setByFolderOpen] = useState(false);
+  // Select by folder leaves one copy of a group unselected when every copy is in the chosen folders.
+  const [keepOne, setKeepOne] = useState(true);
+  // Show every group, or only those with at least one file selected.
+  const [onlySelected, setOnlySelected] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const byFolderRef = useRef<HTMLDivElement>(null);
   // Bring the folder list into view when it opens, below the sticky toolbar rather than under it.
@@ -346,11 +350,27 @@ function Results({ scan }: { scan: DuplicateScan }) {
   })();
   const folderState = (ids: string[]) => (ids.every((id) => sel.has(id)) ? 'all' : ids.some((id) => sel.has(id)) ? 'some' : 'none');
   const toggleFolder = (ids: string[]) => {
+    const removeAll = () => {
+      const n = new Set(sel);
+      ids.forEach((id) => n.delete(id));
+      setSel(n);
+    };
+    if (folderState(ids) === 'all') return removeAll();
     const n = new Set(sel);
-    if (folderState(ids) === 'all') ids.forEach((id) => n.delete(id));
-    else ids.forEach((id) => n.add(id));
+    ids.forEach((id) => n.add(id));
+    if (keepOne) {
+      const chosen = new Set(ids);
+      for (const g of groups)
+        if (g.items.every((i) => n.has(i.id))) {
+          const keep = g.items.find((i) => chosen.has(i.id));
+          if (keep) n.delete(keep.id);
+        }
+    }
+    // Nothing more to add (the rest is kept on purpose): the click clears the folder instead.
+    if (n.size === sel.size && [...n].every((id) => sel.has(id))) return removeAll();
     setSel(n);
   };
+  const shown = onlySelected ? groups.filter((g) => g.items.some((i) => sel.has(i.id))) : groups;
 
   const remove = async () => {
     const whole = groups.filter((g) => g.items.every((i) => sel.has(i.id)));
@@ -392,7 +412,6 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </Button>
           )}
         </div>
-        {(exact.length > 0 || byFolder.length > 1) && (
           <div className="flex flex-wrap items-center gap-2">
             {exact.length > 0 && (
               <Button size="sm" icon={<CheckCheck className="size-3.5" />} onClick={() => setSel(new Set([...sel, ...exact.flatMap(extras)]))}>
@@ -404,8 +423,14 @@ function Results({ scan }: { scan: DuplicateScan }) {
                 {t('duplicates.byFolder.button')}
               </Button>
             )}
+            <div className="flex items-center rounded-md border border-line p-0.5 text-[12px]" role="group" aria-label={t('duplicates.show.label')}>
+              {([false, true] as const).map((v) => (
+                <button key={String(v)} type="button" aria-pressed={onlySelected === v} onClick={() => setOnlySelected(v)} className={cn('h-6 rounded px-2 text-muted hover:text-fg', onlySelected === v && 'bg-accent-soft text-accent')}>
+                  {t(v ? 'duplicates.show.selected' : 'duplicates.show.all')}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
         <div className="flex items-center justify-between gap-2 sm:ml-auto">
           <Button size="sm" variant="danger" icon={<Trash className="size-3.5" />} disabled={!selected.length || !canWrite('files.trash')} onClick={() => void remove()}>
             {t('duplicates.trash')}
@@ -430,6 +455,10 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </IconButton>
           </div>
           <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
+          <label className="mb-2 flex cursor-pointer items-start gap-2 px-2 text-[12.5px]">
+            <input type="checkbox" checked={keepOne} onChange={(e) => setKeepOne(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--c-accent)]" />
+            <span>{t('duplicates.byFolder.keepOne')}</span>
+          </label>
           <ul className="grid max-h-72 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-x-hidden overflow-y-auto">
             {byFolder.map((f) => {
               const st = folderState(f.ids);
@@ -456,7 +485,8 @@ function Results({ scan }: { scan: DuplicateScan }) {
         </Card>
         </div>
       )}
-      {groups.slice(0, limit).map((g) => (
+      {onlySelected && !shown.length && <p className="py-6 text-center text-[13px] text-muted">{t('duplicates.show.none')}</p>}
+      {shown.slice(0, limit).map((g) => (
         <Card key={g.id} className="overflow-hidden">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface-2 px-2 py-2 sm:px-3">
             <GroupCheckbox group={g} sel={sel} setSel={setSel} />
@@ -487,9 +517,9 @@ function Results({ scan }: { scan: DuplicateScan }) {
           )}
         </Card>
       ))}
-      {groups.length > limit && (
+      {shown.length > limit && (
         <Button className="mx-auto" onClick={() => setLimit(limit + PAGE)}>
-          {t('duplicates.more', { count: groups.length - limit })}
+          {t('duplicates.more', { count: shown.length - limit })}
         </Button>
       )}
     </>

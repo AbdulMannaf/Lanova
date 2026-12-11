@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Duplicates: show all groups or only those with a selected file; Select by folder can keep one copy when every copy of a file is in the chosen folders (on by default).
 - Previews for Word documents (.docx, via `docx-preview`), spreadsheets (.xlsx via `read-excel-file`, .csv/.tsv with sheet tabs and a 2,000-row cap) and TIFF images (`utif`, drawn losslessly), all rendered in the browser and loaded only when needed.
 - The preview checks first whether this browser and device can show a file (type, media support, size limits that are lower on small or low-memory devices) and otherwise shows the "no preview" card with Download instead of an error, also when loading fails.
 - When a file's content does not match its extension, the preview can show it as the detected type without renaming it.
@@ -70,6 +71,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ### Fixed
 - Phones: the Browse files (Overview) and Duplicate files (Volumes) buttons sit below the page heading, aligned right.
 - Duplicates results toolbar: on phones the selection count with Clear, then the selection tools, then Move to Trash with the view toggle on the right; on wider screens the view toggle sits at the far right. Select by folder no longer overflows the page; long folder paths wrap.
+- QuickTime (.mov) videos play in the preview like MP4 where the browser supports their codecs (previously refused by the support check).
+- Phones: the preview's Close button stays at the top right next to the file name; the separate Star button is hidden (it remains in More actions).
 - Long context menus open above the pointer or scroll inside the window, so every entry is reachable.
 - Recent Files, Recent Folders and Starred follow the Trash layout: actions beside the title, the filter across the row and the view toggle on the right.
 - Phones: page header actions stay beside the title (Overview, list pages); All Files keeps Upload, New folder and More actions on the right of long folder names, shows the counts below the name and adds a button that shows the full name.
