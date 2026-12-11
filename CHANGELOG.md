@@ -69,6 +69,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 
 ### Fixed
 - Phones: the Browse files (Overview) and Duplicate files (Volumes) buttons sit below the page heading, aligned right.
+- Duplicates results toolbar: on phones the selection count with Clear, then the selection tools, then Move to Trash with the view toggle on the right; on wider screens the view toggle sits at the far right. Select by folder no longer overflows the page; long folder paths wrap.
 - Long context menus open above the pointer or scroll inside the window, so every entry is reachable.
 - Recent Files, Recent Folders and Starred follow the Trash layout: actions beside the title, the filter across the row and the view toggle on the right.
 - Phones: page header actions stay beside the title (Overview, list pages); All Files keeps Upload, New folder and More actions on the right of long folder names, shows the counts below the name and adds a button that shows the full name.

@@ -381,37 +381,47 @@ function Results({ scan }: { scan: DuplicateScan }) {
           <Images className="mt-0.5 size-3.5 shrink-0 text-accent" /> {t('duplicates.visualNote')}
         </p>
       )}
-      <div ref={toolbarRef} className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 shadow-sm" role="toolbar" aria-label={t('duplicates.actions')}>
-        <span className="mr-auto basis-full text-[13px] font-medium sm:basis-auto">{selected.length ? t('duplicates.selected', { count: selected.length, size: formatBytes(free) }) : t('duplicates.reviewHint')}</span>
-        {exact.length > 0 && (
-          <Button size="sm" icon={<CheckCheck className="size-3.5" />} onClick={() => setSel(new Set([...sel, ...exact.flatMap(extras)]))}>
-            {t('duplicates.selectExtras')}
-          </Button>
-        )}
-        {byFolder.length > 1 && (
-          <Button size="sm" icon={<FolderCheck className="size-3.5" />} aria-expanded={byFolderOpen} onClick={() => setByFolderOpen((v) => !v)}>
-            {t('duplicates.byFolder.button')}
-          </Button>
-        )}
-        {selected.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>
-            {t('duplicates.clearSelection')}
-          </Button>
-        )}
-        <div className="flex items-center rounded-md border border-line p-0.5" role="group" aria-label={t('pages.common.viewMode')}>
-          <IconButton size="sm" label={t('pages.common.gridView')} active={view === 'grid'} onClick={() => chooseView('grid')} className="size-6">
-            <LayoutGrid className="size-3.5" />
-          </IconButton>
-          <IconButton size="sm" label={t('pages.common.listView')} active={view === 'list'} onClick={() => chooseView('list')} className="size-6">
-            <List className="size-3.5" />
-          </IconButton>
+      {/* Phones: selection status (with Clear) / selection tools / Move to Trash and the view toggle.
+          Wider screens: one row, the view toggle at the far right. */}
+      <div ref={toolbarRef} className="sticky top-0 z-10 flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-elevated px-3 py-2 shadow-sm sm:flex-row sm:flex-wrap sm:items-center" role="toolbar" aria-label={t('duplicates.actions')}>
+        <div className="flex min-w-0 items-center gap-2 sm:mr-auto">
+          <span className="min-w-0 flex-1 text-[13px] font-medium">{selected.length ? t('duplicates.selected', { count: selected.length, size: formatBytes(free) }) : t('duplicates.reviewHint')}</span>
+          {selected.length > 0 && (
+            <Button size="sm" variant="ghost" icon={<X className="size-3.5" />} onClick={() => setSel(new Set())} className="shrink-0">
+              {t('duplicates.clearSelection')}
+            </Button>
+          )}
         </div>
-        <Button size="sm" variant="danger" icon={<Trash className="size-3.5" />} disabled={!selected.length || !canWrite('files.trash')} onClick={() => void remove()}>
-          {t('duplicates.trash')}
-        </Button>
+        {(exact.length > 0 || byFolder.length > 1) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {exact.length > 0 && (
+              <Button size="sm" icon={<CheckCheck className="size-3.5" />} onClick={() => setSel(new Set([...sel, ...exact.flatMap(extras)]))}>
+                {t('duplicates.selectExtras')}
+              </Button>
+            )}
+            {byFolder.length > 1 && (
+              <Button size="sm" icon={<FolderCheck className="size-3.5" />} aria-expanded={byFolderOpen} onClick={() => setByFolderOpen((v) => !v)}>
+                {t('duplicates.byFolder.button')}
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2 sm:ml-auto">
+          <Button size="sm" variant="danger" icon={<Trash className="size-3.5" />} disabled={!selected.length || !canWrite('files.trash')} onClick={() => void remove()}>
+            {t('duplicates.trash')}
+          </Button>
+          <div className="flex items-center rounded-md border border-line p-0.5" role="group" aria-label={t('pages.common.viewMode')}>
+            <IconButton size="sm" label={t('pages.common.gridView')} active={view === 'grid'} onClick={() => chooseView('grid')} className="size-6">
+              <LayoutGrid className="size-3.5" />
+            </IconButton>
+            <IconButton size="sm" label={t('pages.common.listView')} active={view === 'list'} onClick={() => chooseView('list')} className="size-6">
+              <List className="size-3.5" />
+            </IconButton>
+          </div>
+        </div>
       </div>
       {byFolderOpen && byFolder.length > 1 && (
-        <div ref={byFolderRef}>
+        <div ref={byFolderRef} className="min-w-0">
         <Card className="p-3">
           <div className="mb-2 flex items-center gap-2">
             <p className="mr-auto text-[13px] font-medium">{t('duplicates.byFolder.title')}</p>
@@ -420,12 +430,12 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </IconButton>
           </div>
           <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
-          <ul className="grid max-h-72 gap-0.5 overflow-auto">
+          <ul className="grid max-h-72 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-x-hidden overflow-y-auto">
             {byFolder.map((f) => {
               const st = folderState(f.ids);
               return (
                 <li key={f.key}>
-                  <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-hover">
+                  <label className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-hover">
                     <input
                       type="checkbox"
                       checked={st === 'all'}
@@ -435,7 +445,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
                       onChange={() => toggleFolder(f.ids)}
                       className="size-4 shrink-0 accent-[var(--c-accent)]"
                     />
-                    <span className="min-w-0 flex-1 truncate" title={f.location}>{f.short}</span>
+                    <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]" title={f.location}>{f.short}</span>
                     <PathInfo path={f.location} />
                     <span className="shrink-0 text-[12px] text-muted tabular-nums">{t('duplicates.byFolder.count', { count: f.ids.length })}</span>
                   </label>
