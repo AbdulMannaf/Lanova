@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Activity, Clock, CopyCheck, Files, FolderClock, FolderX, Gauge, HardDrive, ListTodo, Share2, Star, Trash, X } from 'lucide-react';
+import { Activity, ChevronRight, Clock, Files, FolderClock, Gauge, HardDrive, ListTodo, Share2, Star, Trash, X } from 'lucide-react';
 import { useStorageInfo } from '../../hooks/useAppData';
 import { useUi } from '../../stores/uiStore';
 import { useBrowser } from '../../stores/browserStore';
@@ -12,6 +12,7 @@ import { cn } from '../../utils/format';
 import { useServiceQuery } from '../../hooks/useServiceQuery';
 import { fileService } from '../../services';
 import { useT } from '../../i18n';
+import { TOOLS, useToolsGroup } from './navGroups';
 
 const NAV = [
   { to: '/', labelKey: 'layout.nav.overview', icon: Gauge, end: true },
@@ -22,8 +23,6 @@ const NAV = [
   { to: '/activity', labelKey: 'layout.nav.activity', icon: Activity },
   { to: '/starred', labelKey: 'layout.nav.starred', icon: Star },
   { to: '/shared', labelKey: 'layout.nav.shared', icon: Share2 },
-  { to: '/duplicates', labelKey: 'layout.nav.duplicates', icon: CopyCheck },
-  { to: '/empty', labelKey: 'layout.nav.empty', icon: FolderX },
   { to: '/trash', labelKey: 'layout.nav.trash', icon: Trash },
 ];
 
@@ -42,13 +41,27 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
   const location = useLocation();
   const lastFolder = useBrowser((s) => s.main.currentFolderId);
   const pct = storage ? (storage.usedBytes / storage.totalBytes) * 100 : 0;
+  const tools = useToolsGroup();
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    cn(
+      'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors',
+      collapsed && 'justify-center px-0',
+      isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-fg',
+    );
+  const toolLinks = (indent: boolean) =>
+    TOOLS.items.map(({ to, labelKey, icon: Icon }) => (
+      <NavLink key={to} to={to} title={collapsed ? t(labelKey) : undefined} onClick={() => onNavigate?.()} className={(s) => cn(linkClass(s), indent && 'pl-7')}>
+        <Icon className="size-4 shrink-0" strokeWidth={1.9} />
+        {!collapsed && <span className="flex-1 truncate">{t(labelKey)}</span>}
+      </NavLink>
+    ));
 
   return (
     <div className="flex h-full flex-col">
       <nav className="flex flex-col gap-0.5 p-2" aria-label={t('layout.nav.main')}>
         {NAV.map(({ to, labelKey, icon: Icon, end }) => {
           const label = t(labelKey);
-          return (
+          const item = (
           <NavLink
             key={to}
             to={to === '/files' && location.pathname !== '/files' ? filesPath(lastFolder) : to}
@@ -74,7 +87,24 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
             {!collapsed && <span className="flex-1 truncate">{label}</span>}
             {!collapsed && to === '/trash' && !!trash?.length && <span className="text-[11px] text-faint tabular-nums">{trash.length}</span>}
           </NavLink>
-        );
+          );
+          if (to !== '/trash') return item;
+          // Tools group before Trash; a collapsed sidebar shows the tools as plain icons.
+          return [
+            collapsed ? (
+              toolLinks(false)
+            ) : (
+              <div key="tools" className="flex flex-col gap-0.5">
+                <button type="button" aria-expanded={tools.open} onClick={tools.toggle} className={cn('flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors hover:bg-hover hover:text-fg', tools.inside && !tools.open ? 'text-accent' : 'text-muted')}>
+                  <TOOLS.icon className="size-4 shrink-0" strokeWidth={1.9} />
+                  <span className="flex-1 truncate text-left">{t(TOOLS.labelKey)}</span>
+                  <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', tools.open && 'rotate-90')} />
+                </button>
+                {tools.open && toolLinks(true)}
+              </div>
+            ),
+            item,
+          ];
         })}
       </nav>
 

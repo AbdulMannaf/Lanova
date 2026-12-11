@@ -12,7 +12,8 @@
     "more": "More",
     "duplicates": "Duplicate Files",
     "recentFolders": "Recent Folders",
-    "empty": "Empty Files & Folders"
+    "empty": "Empty Files & Folders",
+    "tools": "Tools"
   },
   "sidebar": {
     "recentTasks": "Recent tasks",

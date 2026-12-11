@@ -52,6 +52,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- Navigation: Duplicate Files and Empty Files & Folders are grouped under a collapsible "Tools" item (opens on a tool page, remembered per browser); the Meridian rail shows one Tools entry.
 - Duplicate Files on phones: select extra copies and select by folder fold away behind a "Selection & view options" button; the group filter (All groups / Selected groups) stays visible next to the List/Grid switch.
 - Get info, Duplicates and Trash show locations as the real folder path on the host (C:\Users\me\Downloads), without the volume name; Trash keeps the old form when the original folder is gone.
 - Duplicating files and folders runs as a background copy task, so it shows progress in the task list (one task per folder for multi-selections).

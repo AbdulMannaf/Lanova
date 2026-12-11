@@ -9,7 +9,7 @@
  * Destinations, the trash count, recent tasks and the storage summary match the Indigo sidebar.
  */
 import { NavLink, useLocation } from 'react-router-dom';
-import { Activity, Clock, CopyCheck, Files, FolderClock, FolderX, Gauge, HardDrive, ListTodo, Menu as MenuIcon, MoreHorizontal, Share2, Star, Trash, X, type LucideIcon } from 'lucide-react';
+import { Activity, ChevronRight, Clock, Files, FolderClock, Gauge, HardDrive, ListTodo, Menu as MenuIcon, MoreHorizontal, Share2, Star, Trash, X, type LucideIcon } from 'lucide-react';
 import { useStorageInfo, useAppName } from '@indigo/hooks/useAppData';
 import { useUi } from '@indigo/stores/uiStore';
 import { useBrowser } from '@indigo/stores/browserStore';
@@ -22,6 +22,7 @@ import { cn } from '@indigo/utils/format';
 import { useServiceQuery } from '@indigo/hooks/useServiceQuery';
 import { fileService } from '@indigo/services';
 import { useT } from '@indigo/i18n';
+import { TOOLS, useToolsGroup } from '@indigo/components/layout/navGroups';
 
 interface Dest {
   to: string;
@@ -39,8 +40,6 @@ const NAV: Dest[] = [
   { to: '/activity', labelKey: 'layout.nav.activity', icon: Activity },
   { to: '/starred', labelKey: 'layout.nav.starred', icon: Star },
   { to: '/shared', labelKey: 'layout.nav.shared', icon: Share2 },
-  { to: '/duplicates', labelKey: 'layout.nav.duplicates', icon: CopyCheck },
-  { to: '/empty', labelKey: 'layout.nav.empty', icon: FolderX },
   { to: '/trash', labelKey: 'layout.nav.trash', icon: Trash },
 ];
 
@@ -82,6 +81,7 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
   const transfers = useUi((s) => s.transfers);
   const setUi = useUi((s) => s.set);
   const recentTasks = transfers.slice(0, 4);
+  const tools = useToolsGroup();
   const openTasks = () => {
     onNavigate?.();
     setUi({ tasksOpen: true });
@@ -91,7 +91,23 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
     <div className="flex h-full flex-col">
       {header}
       <nav className="flex flex-col gap-0.5 px-3 pb-2" aria-label={t('layout.nav.main')}>
-        {NAV.map(({ to, labelKey, icon: Icon, end }) => (
+        {NAV.map(({ to, labelKey, icon: Icon, end }) => [
+          to === '/trash' && (
+            <div key="tools" className="flex flex-col gap-0.5">
+              <button type="button" aria-expanded={tools.open} onClick={tools.toggle} className={cn('flex h-12 items-center gap-3 !rounded-full px-4 text-[14px] font-medium hover:bg-hover hover:text-fg', tools.inside && !tools.open ? 'text-fg' : 'text-muted')}>
+                <TOOLS.icon className="size-5 shrink-0" strokeWidth={1.8} />
+                <span className="flex-1 truncate text-left">{t(TOOLS.labelKey)}</span>
+                <ChevronRight className={cn('size-4 shrink-0 transition-transform', tools.open && 'rotate-90')} />
+              </button>
+              {tools.open &&
+                TOOLS.items.map((d) => (
+                  <NavLink key={d.to} {...link(d.to, onNavigate)} className={({ isActive }) => cn('flex h-11 items-center gap-3 !rounded-full pr-4 pl-10 text-[14px] font-medium', isActive ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-hover hover:text-fg')}>
+                    <d.icon className="size-5 shrink-0" strokeWidth={1.8} />
+                    <span className="flex-1 truncate">{t(d.labelKey)}</span>
+                  </NavLink>
+                ))}
+            </div>
+          ),
           <NavLink
             key={to}
             end={end}
@@ -107,8 +123,8 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
                 {to === '/trash' && trash > 0 && <span className="text-[12px] text-muted tabular-nums">{trash}</span>}
               </>
             )}
-          </NavLink>
-        ))}
+          </NavLink>,
+        ])}
       </nav>
 
       <div className="min-h-0 flex-1 overflow-auto px-3 py-2">
@@ -163,6 +179,7 @@ function Rail({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) 
   const trash = useTrashCount();
   const { storage, pct } = useStoragePct();
   const active = useUi((s) => s.transfers.filter(isActive).length);
+  const tools = useToolsGroup();
   const setUi = useUi((s) => s.set);
 
   return (
@@ -171,9 +188,11 @@ function Rail({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) 
         <MenuIcon className="size-5" />
       </IconButton>
       <nav className="flex flex-col items-center gap-1" aria-label={t('layout.nav.main')}>
-        {NAV.map(({ to, labelKey, icon: Icon, end }) => (
-          <NavLink key={to} end={end} {...link(to)} title={t(labelKey)} className="group flex w-16 flex-col items-center gap-1 py-1 text-[11.5px] font-medium">
-            {({ isActive }) => (
+        {[...NAV.slice(0, -1), { to: TOOLS.items[0].to, labelKey: TOOLS.labelKey, icon: TOOLS.icon, end: false }, NAV[NAV.length - 1]].map(({ to, labelKey, icon: Icon, end }) => (
+          <NavLink key={labelKey} end={end} {...link(to)} title={t(labelKey)} className="group flex w-16 flex-col items-center gap-1 py-1 text-[11.5px] font-medium">
+            {({ isActive: linkActive }) => {
+              const isActive = linkActive || (labelKey === TOOLS.labelKey && tools.inside);
+              return (
               <>
                 <span className={cn('relative flex h-8 w-14 items-center justify-center !rounded-full', isActive ? 'bg-accent-soft text-fg' : 'text-muted group-hover:bg-hover group-hover:text-fg')}>
                   <Icon className="size-5" strokeWidth={isActive ? 2.2 : 1.8} />
@@ -181,7 +200,8 @@ function Rail({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) 
                 </span>
                 <span className={cn('w-full truncate text-center leading-4', isActive ? 'text-fg' : 'text-muted')}>{t(labelKey)}</span>
               </>
-            )}
+              );
+            }}
           </NavLink>
         ))}
       </nav>
