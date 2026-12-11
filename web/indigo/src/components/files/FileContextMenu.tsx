@@ -75,7 +75,7 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 'share', label: t('files.contextMenu.share'), icon: <Share2 />, hidden: multi, disabled: !canWrite('files.download'), onSelect: () => fileActions.share(item) },
     { key: 'star', label: allStarred ? t('files.contextMenu.removeStar') : t('files.contextMenu.addStar'), icon: <Star />, disabled: !canWrite('files.star'), onSelect: () => fileActions.toggleStar(sel) },
     { key: 's2', separator: true },
-    { key: 'rename', label: t('files.contextMenu.rename'), icon: <Pencil />, shortcut: 'F2', hidden: multi, disabled: !write || !canWrite('files.rename') || isItemLocked(item), title: protectedHint([item]), onSelect: () => fileActions.rename(item) },
+    { key: 'rename', label: multi ? t('files.contextMenu.renameMany', { count: sel.length }) : t('files.contextMenu.rename'), icon: <Pencil />, shortcut: 'F2', disabled: !write || !canWrite('files.rename') || selLocked, title: multi ? selHint : protectedHint([item]), onSelect: () => (multi ? fileActions.renameMany(sel) : fileActions.rename(item)) },
     { key: 'dup', label: multi ? t('files.contextMenu.duplicateMany', { count: sel.length }) : t('files.contextMenu.duplicate'), icon: <CopyPlus />, shortcut: `${MOD}D`, disabled: !write || !canWrite('files.copy'), onSelect: () => fileActions.duplicate(sel) },
     { key: 'copy', label: t('files.contextMenu.copy'), icon: <Copy />, shortcut: `${MOD}C`, onSelect: () => fileActions.copyToClipboard(sel, 'copy') },
     { key: 'cut', label: t('files.contextMenu.cut'), icon: <Scissors />, shortcut: `${MOD}X`, disabled: !write || !canWrite('files.move') || selLocked, title: selHint, onSelect: () => fileActions.copyToClipboard(sel, 'cut') },

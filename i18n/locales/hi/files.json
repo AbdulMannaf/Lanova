@@ -94,7 +94,11 @@
     "copyPaths": "पाथ कॉपी करें",
     "dropZoneClosed": "पहले ड्रॉप ज़ोन खोलें",
     "duplicateMany": "{{count}} आइटम की प्रतिलिपि बनाएँ",
-    "showOnHost": "फ़ाइल मैनेजर में दिखाएँ"
+    "showOnHost": "फ़ाइल मैनेजर में दिखाएँ",
+    "renameMany": {
+      "one": "{{count}} आइटम का नाम बदलें…",
+      "other": "{{count}} आइटम के नाम बदलें…"
+    }
   },
   "preview": {
     "zoomOut": "ज़ूम आउट (-)",

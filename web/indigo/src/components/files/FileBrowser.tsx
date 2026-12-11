@@ -273,7 +273,7 @@ export function FileBrowser(props: FileBrowserProps) {
       return useBrowser.getState().clearSelection(panel);
     }
     if (key === 'Delete' || (key === 'Backspace' && e.metaKey)) return handled(), e.shiftKey ? fileActions.deletePermanently(sel) : fileActions.trash(sel);
-    if (key === 'F2' && sel.length === 1) return handled(), fileActions.rename(sel[0]);
+    if (key === 'F2' && sel.length) return handled(), fileActions.renameMany(sel);
     if (key === 'Enter' && e.altKey && sel.length) return handled(), fileActions.info(sel);
     if (key === 'Enter' && sel.length === 1) return handled(), fileActions.openItem(sel[0], panel, list);
     // Space previews the focused item; a multi-selection stays as it is.

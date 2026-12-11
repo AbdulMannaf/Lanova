@@ -94,7 +94,11 @@
     "copyPaths": "Copy paths",
     "dropZoneClosed": "Open the Drop Zone first",
     "duplicateMany": "Duplicate {{count}} items",
-    "showOnHost": "Show in file manager"
+    "showOnHost": "Show in file manager",
+    "renameMany": {
+      "one": "Rename {{count}} item…",
+      "other": "Rename {{count}} items…"
+    }
   },
   "preview": {
     "zoomOut": "Zoom out (-)",

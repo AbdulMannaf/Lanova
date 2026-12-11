@@ -11,6 +11,8 @@ import type { FileItem, MoveConflict, PanelId, UploadDescriptor } from '../types
 import type { UploadProgress } from '../services/types';
 import { formatBytes, isShortcut, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
+import { byName } from '../utils/bulkRename';
+import { emitChange } from '../services/events';
 import { copyText } from '../utils/format';
 import { t } from '../i18n';
 import { can } from '../stores/authStore';
@@ -326,6 +328,55 @@ export const fileActions = {
     } catch (e) {
       report(e, t('actions.rename.failed'));
     }
+  },
+
+  /** Renames several items: a name template with a counter, or a prefix and suffix. */
+  async renameMany(items: FileItem[]) {
+    if (items.length < 2) return items[0] ? fileActions.rename(items[0]) : undefined;
+    if (!guardWrite('files.rename')) return;
+    const sorted = [...items].sort(byName);
+    const names = await dialogs.bulkRename(sorted);
+    if (!names) return;
+    const todo = sorted.filter((i) => names[i.id]);
+    // A new name may be another selected item's current name ("a"→"b", "b"→"c"): those items first
+    // get a temporary name, so no rename clashes with a name that is about to be freed.
+    const current = new Set(todo.map((i) => `${i.parentId}/${i.name.toLowerCase()}`));
+    const steps: { item: FileItem; id: string; from: string; to: string }[] = todo.map((i) => ({ item: i, id: i.id, from: i.name, to: names[i.id] }));
+    let failed = 0;
+    let first = '';
+    const renameTo = async (s: (typeof steps)[number], name: string) => {
+      await fileService.renameFile(s.id, name);
+      // Ids may change after a rename (ADR-11): find the item again by its new name.
+      s.id = (await fileService.getFiles(s.item.parentId).catch(() => [] as FileItem[])).find((f) => f.name === name)?.id ?? s.id;
+      s.from = name;
+    };
+    for (const s of steps)
+      if (current.has(`${s.item.parentId}/${s.to.toLowerCase()}`) && s.to.toLowerCase() !== s.from.toLowerCase())
+        try {
+          await renameTo(s, `.lanova-rename-${Math.random().toString(36).slice(2, 10)}${splitName(s.from)[1]}`);
+        } catch (e) {
+          failed++;
+          first ||= errorMessage(e);
+          s.to = '';
+        }
+    // Items on a temporary name go last: the names they want are freed by the others first.
+    const temp = (s: (typeof steps)[number]) => s.from !== s.item.name;
+    for (const s of [...steps.filter((x) => !temp(x)), ...steps.filter(temp)]) {
+      if (!s.to) continue;
+      try {
+        await renameTo(s, s.to);
+      } catch (e) {
+        failed++;
+        first ||= errorMessage(e);
+        // Put a temporary name back to the original.
+        if (s.from !== s.item.name) await fileService.renameFile(s.id, s.item.name).catch(() => {});
+      }
+    }
+    (['main', 'dropzone'] as const).forEach((p) => useBrowser.getState().clearSelection(p));
+    emitChange('files');
+    const done = steps.length - failed;
+    if (done) toast.success(t('actions.bulkRename.done', { count: done }));
+    if (failed) toast.error(t('actions.bulkRename.failed', { count: failed }), first);
   },
 
   /** Resolves true once the task has started (false when cancelled or refused). */

@@ -318,6 +318,7 @@ export function SelectionBar({ items, onClear, readOnly, panel = 'main' }: { ite
         ]
       : []),
     { key: 'copyPath', label: items.length > 1 ? t('files.contextMenu.copyPaths') : t('files.contextMenu.copyPath'), icon: <Link2 />, onSelect: () => fileActions.copyPath(items) },
+    ...(items.length > 1 ? [{ key: 'rename', label: t('files.contextMenu.renameMany', { count: items.length }), icon: <Pencil />, disabled: !write || !canWrite('files.rename') || locked, title: hint, onSelect: () => fileActions.renameMany(items) }] : []),
     ...(single
       ? [
           { key: 'rename', label: t('files.selection.rename'), icon: <Pencil />, disabled: !write || !canWrite('files.rename') || isItemLocked(single), title: protectedHint([single]), onSelect: () => fileActions.rename(single) },

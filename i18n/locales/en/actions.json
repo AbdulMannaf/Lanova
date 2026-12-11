@@ -191,5 +191,41 @@
     "webMessage": "This shortcut points to {{url}}. It opens in a new tab.",
     "webOpen": "Open website",
     "failed": "Could not open the shortcut"
+  },
+  "bulkRename": {
+    "title": {
+      "one": "Rename {{count}} item",
+      "other": "Rename {{count}} items"
+    },
+    "mode": "How to rename",
+    "modes": {
+      "template": "Name template",
+      "affix": "Add prefix / suffix"
+    },
+    "template": "Name template",
+    "start": "Start at",
+    "digits": "Digits",
+    "templateHint": "{name} is the current name and {n} the number, e.g. “Holiday {n}” → Holiday 01, Holiday 02. Files keep their extension; items are numbered by name.",
+    "prefix": "Prefix",
+    "suffix": "Suffix",
+    "affixHint": "Added before and after the current name; a file's suffix goes before its extension.",
+    "preview": "Preview",
+    "more": {
+      "one": "and {{count}} more",
+      "other": "and {{count}} more"
+    },
+    "duplicate": "Some new names are the same in one folder.",
+    "confirm": {
+      "one": "Rename {{count}} item",
+      "other": "Rename {{count}} items"
+    },
+    "done": {
+      "one": "Renamed {{count}} item",
+      "other": "Renamed {{count}} items"
+    },
+    "failed": {
+      "one": "Could not rename {{count}} item",
+      "other": "Could not rename {{count}} items"
+    }
   }
 }
