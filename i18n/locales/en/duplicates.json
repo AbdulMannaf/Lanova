@@ -149,7 +149,7 @@
   "show": {
     "label": "Groups to show",
     "all": "All groups",
-    "selected": "With selection",
+    "selected": "Selected groups",
     "none": "No group has a selected file."
   },
   "folders": {
@@ -165,5 +165,5 @@
     "find": "Find empty files and folders",
     "findHere": "Find empty files and folders here"
   },
-  "selectionTools": "Selection options"
+  "selectionTools": "Selection & view options"
 }
