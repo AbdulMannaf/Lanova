@@ -144,7 +144,8 @@
       "one": "{{count}} file",
       "other": "{{count}} files"
     },
-    "keepOne": "Keep one copy when every copy of a file is in the chosen folders"
+    "keepOne": "Always keep one copy",
+    "keepOneHint": "When every copy of a file is in the folders you tick, one copy stays unselected, so nothing is deleted completely."
   },
   "show": {
     "label": "Groups to show",

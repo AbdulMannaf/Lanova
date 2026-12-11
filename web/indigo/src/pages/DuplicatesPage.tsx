@@ -8,7 +8,7 @@ import { controlScan, isScanActive, openScan, removeScan, scanDetail, scanFolder
 import { dialogs } from '../stores/dialogStore';
 import { useCan } from '../stores/authStore';
 import { useUi } from '../stores/uiStore';
-import { Badge, Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, Progress } from '../components/common/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, Progress, Switch } from '../components/common/ui';
 import { Thumbnail } from '../components/files/FileIcon';
 import { PathInfo } from '../components/common/PathInfo';
 import { useWithHostLocations } from '../hooks/useHostPaths';
@@ -493,10 +493,14 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </IconButton>
           </div>
           <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
-          <label className={cn('mb-2 flex cursor-pointer items-start gap-2 px-2 text-[12.5px]', emptyMode && 'hidden')}>
-            <input type="checkbox" checked={keepOne} onChange={(e) => setKeepOne(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--c-accent)]" />
-            <span>{t('duplicates.byFolder.keepOne')}</span>
-          </label>
+          {/* Guards against selecting every copy of a file when all its copies are in the chosen folders. */}
+          <div className={cn('mb-2 flex items-start gap-3 rounded-md border border-line px-3 py-2', emptyMode && 'hidden')}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12.5px] font-medium">{t('duplicates.byFolder.keepOne')}</span>
+              <span className="block text-[12px] text-muted">{t('duplicates.byFolder.keepOneHint')}</span>
+            </span>
+            <Switch checked={keepOne} onChange={setKeepOne} label={t('duplicates.byFolder.keepOne')} />
+          </div>
           <ul className="grid max-h-72 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-x-hidden overflow-y-auto">
             {byFolder.map((f) => {
               const st = folderState(f.ids);
