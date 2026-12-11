@@ -26,7 +26,11 @@ export function scanFolderName(s: DuplicateScan): string {
   if (!names.length) return t('duplicates.allLocations');
   return names.length <= 2 ? names.join(', ') : t('duplicates.andMore', { name: names[0], count: names.length - 1 });
 }
-export const openScan = (id: string) => goTo(`/duplicates?scan=${encodeURIComponent(id)}`, true);
+/** Opens a scan's results on its page: Empty files and folders, or Duplicate files. */
+export const openScan = (id: string) => {
+  const s = useDuplicates.getState().scans.find((x) => x.id === id);
+  goTo(`/${s?.mode === 'empty' ? 'empty' : 'duplicates'}?scan=${encodeURIComponent(id)}`, true);
+};
 
 const taskId = (id: string) => `scan:${id}`;
 

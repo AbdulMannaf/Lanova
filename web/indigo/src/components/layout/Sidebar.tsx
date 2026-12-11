@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Activity, Clock, CopyCheck, Files, FolderClock, Gauge, HardDrive, ListTodo, Share2, Star, Trash, X } from 'lucide-react';
+import { Activity, Clock, CopyCheck, Files, FolderClock, FolderX, Gauge, HardDrive, ListTodo, Share2, Star, Trash, X } from 'lucide-react';
 import { useStorageInfo } from '../../hooks/useAppData';
 import { useUi } from '../../stores/uiStore';
 import { useBrowser } from '../../stores/browserStore';
@@ -23,6 +23,7 @@ const NAV = [
   { to: '/starred', labelKey: 'layout.nav.starred', icon: Star },
   { to: '/shared', labelKey: 'layout.nav.shared', icon: Share2 },
   { to: '/duplicates', labelKey: 'layout.nav.duplicates', icon: CopyCheck },
+  { to: '/empty', labelKey: 'layout.nav.empty', icon: FolderX },
   { to: '/trash', labelKey: 'layout.nav.trash', icon: Trash },
 ];
 

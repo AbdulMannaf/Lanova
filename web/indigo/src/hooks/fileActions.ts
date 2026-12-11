@@ -240,6 +240,17 @@ export const fileActions = {
     if (mode) await startScan(folders.length ? folders.map((f) => f.id) : null, mode);
   },
 
+  /** Scans folders or drives (none = every location) for empty files and folders. */
+  async findEmpty(folder: { id: string; name: string } | { id: string; name: string }[] | null) {
+    if (!guardWrite('files.read')) return;
+    const folders = folder === null ? [] : Array.isArray(folder) ? folder.slice(0, 20) : [folder];
+    await startScan(folders.length ? folders.map((f) => f.id) : null, 'empty', ['files', 'folders']);
+  },
+
+  async findEmptyIn(folderId: string | null) {
+    await fileActions.findEmpty(folderId ? { id: folderId, name: await folderName(folderId) } : null);
+  },
+
   /** Same for a folder of which only the id is at hand. */
   async findDuplicatesIn(folderId: string | null) {
     await fileActions.findDuplicates(folderId ? { id: folderId, name: await folderName(folderId) } : null);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCheck, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { CheckCheck, ChevronDown, SlidersHorizontal, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { duplicateService, fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../hooks/fileActions';
@@ -25,14 +25,16 @@ const PAGE = 40;
 const MAX_FOLDERS = 20;
 const VIEW_KEY = 'lanova.duplicatesView';
 
+type Purpose = 'duplicates' | 'empty';
+
 const locked = (i: DuplicateItem) => isItemLocked(i) || !!i.readOnly;
 
 /** Chooses one or more folders or drives (or everything) and starts a scan. */
-function NewScan() {
+function NewScan({ purpose }: { purpose: Purpose }) {
   const { t } = useT();
   const can = useCan();
   const [folders, setFolders] = useState<{ id: string; name: string }[]>([]);
-  const [mode, setMode] = useState<DuplicateMode>('exact');
+  const [mode, setMode] = useState<DuplicateMode>(purpose === 'empty' ? 'empty' : 'exact');
   const [empty, setEmpty] = useState<EmptyKind[]>(['files', 'folders']);
   const [busy, setBusy] = useState(false);
 
@@ -59,7 +61,7 @@ function NewScan() {
   return (
     <Card className="p-4">
       <h2 className="text-[14px] font-semibold">{t('duplicates.new.title')}</h2>
-      <p className="mt-0.5 text-[12.5px] text-muted">{t('duplicates.new.hint')}</p>
+      <p className="mt-0.5 text-[12.5px] text-muted">{t(purpose === 'empty' ? 'duplicates.emptyItems.newHint' : 'duplicates.new.hint')}</p>
       <ul className="mt-3 flex flex-wrap gap-2" aria-label={t('duplicates.new.chosen')}>
         {!folders.length && (
           <li className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2.5 text-[12.5px]">
@@ -81,8 +83,8 @@ function NewScan() {
           </Button>
         </li>
       </ul>
-      <div className="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('duplicates.dialog.title')}>
-        {(['exact', 'visual', 'empty'] as const).map((m) => (
+      <div className={cn('mt-3 grid gap-2 sm:grid-cols-2', purpose === 'empty' && 'hidden')} role="radiogroup" aria-label={t('duplicates.dialog.title')}>
+        {(['exact', 'visual'] as const).map((m) => (
           <label key={m} className={cn('flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors', mode === m ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover')}>
             <input type="radio" name="new-scan-mode" checked={mode === m} onChange={() => setMode(m)} className="mt-0.5 accent-[var(--c-accent)]" />
             <span className="min-w-0">
@@ -324,6 +326,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
   const [keepOne, setKeepOne] = useState(true);
   // Show every group, or only those with at least one file selected.
   const [onlySelected, setOnlySelected] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const byFolderRef = useRef<HTMLDivElement>(null);
   // Bring the folder list into view when it opens, below the sticky toolbar rather than under it.
@@ -441,7 +444,13 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </Button>
           )}
         </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Phones: the selection tools fold away behind one button so the results stay visible. */}
+          <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)} className="flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-[12.5px] font-medium text-muted hover:bg-hover sm:hidden">
+            <SlidersHorizontal className="size-3.5" />
+            <span className="mr-auto">{t('duplicates.selectionTools')}</span>
+            <ChevronDown className={cn('size-3.5 transition-transform', toolsOpen && 'rotate-180')} />
+          </button>
+          <div className={cn('flex flex-wrap items-center gap-2', !toolsOpen && 'max-sm:hidden')}>
             {exact.length > 0 && (
               <Button size="sm" icon={<CheckCheck className="size-3.5" />} onClick={() => setSel(new Set([...sel, ...exact.flatMap(extras)]))}>
                 {t('duplicates.selectExtras')}
@@ -556,9 +565,13 @@ function Results({ scan }: { scan: DuplicateScan }) {
 }
 
 /** Duplicate scans of the signed-in user: start new ones and review their results. */
-export default function DuplicatesPage() {
+/** Duplicate files, or (purpose `empty`) empty files and folders: the same scans, kept on separate pages. */
+export default function DuplicatesPage({ purpose = 'duplicates' }: { purpose?: Purpose }) {
   const { t } = useT();
-  const { scans, loaded } = useDuplicates();
+  const { scans: all, loaded } = useDuplicates();
+  const scans = all.filter((s) => (s.mode === 'empty') === (purpose === 'empty'));
+  const Icon = purpose === 'empty' ? FolderX : CopyCheck;
+  const k = purpose === 'empty' ? 'duplicates.emptyItems' : 'duplicates';
   const [params] = useSearchParams();
   const wanted = params.get('scan');
   const scan = scans.find((s) => s.id === wanted) ?? (wanted ? undefined : scans[0]);
@@ -568,13 +581,13 @@ export default function DuplicatesPage() {
 
   return (
     <div className="pb-8">
-      <PageHeader icon={<CopyCheck className="size-4" />} title={t('duplicates.title')} description={t('duplicates.description')} />
+      <PageHeader icon={<Icon className="size-4" />} title={t(`${k}.title`)} description={t(`${k}.description`)} />
       <div className="grid gap-3 p-4 md:p-6">
-        <NewScan />
+        <NewScan purpose={purpose} />
         {!loaded ? (
           <LoadingState />
         ) : !scans.length ? (
-          <EmptyState icon={<CopyCheck className="size-5" />} title={t('duplicates.emptyTitle')} description={t('duplicates.emptyHint')} />
+          <EmptyState icon={<Icon className="size-5" />} title={t(`${k}.emptyTitle`)} description={t(`${k}.emptyHint`)} />
         ) : (
           <>
             <ScanList scans={scans} activeId={scan?.id ?? null} />
@@ -583,7 +596,7 @@ export default function DuplicatesPage() {
             ) : scan.status === 'done' ? (
               <Results key={scan.id} scan={scan} />
             ) : (
-              <EmptyState icon={<CopyCheck className="size-5" />} title={scanDetail(scan)} description={isScanActive(scan) ? t('duplicates.runningHint') : undefined} />
+              <EmptyState icon={<Icon className="size-5" />} title={scanDetail(scan)} description={isScanActive(scan) ? t('duplicates.runningHint') : undefined} />
             )}
           </>
         )}

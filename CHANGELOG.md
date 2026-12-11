@@ -6,7 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
-- Empty files and folders scan (Duplicate Files → New scan): finds zero-byte files, folders with no files inside, or both, for review and cleanup through the Trash. API: duplicate scan mode `empty` with `empty: ["files" | "folders"]`, group kinds `emptyFile` / `emptyFolder` (both hosts).
+- Empty Files & Folders page (sidebar, and a folder or drive's context menu): finds zero-byte files, folders with no files inside, or both, for review and cleanup through the Trash. API: duplicate scan mode `empty` with `empty: ["files" | "folders"]`, group kinds `emptyFile` / `emptyFolder` (both hosts).
 - Shortcuts open what they point to: Windows `.lnk` and `.url`, freedesktop `.desktop` links and symbolic links. The host checks the target is inside the user's locations; web links open in a new tab after asking. API: `GET /files/{id}/link-target` (both hosts).
 - Shut down the host after all pending tasks finish, from the task list: admins only, when enabled in the host app's Settings (off by default; desktop host). API: `ServerInfo.shutdown`, `GET`/`POST`/`DELETE /host/shutdown`, server event `hostShutdown`.
 - Duplicates: show all groups or only those with a selected file; Select by folder can keep one copy when every copy of a file is in the chosen folders (on by default).
@@ -52,6 +52,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- Duplicate Files on phones: the selection options (select extra copies, select by folder, the group filter) fold away behind a "Selection options" button.
 - Get info, Duplicates and Trash show locations as the real folder path on the host (C:\Users\me\Downloads), without the volume name; Trash keeps the old form when the original folder is gone.
 - Duplicating files and folders runs as a background copy task, so it shows progress in the task list (one task per folder for multi-selections).
 - Duplicates: the listing fits small screens; Select by folder scrolls its list into view below the sticky toolbar and shortens the start all folders share (the full path stays in the info button). Get info has a copy button for Location.

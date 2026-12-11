@@ -18,6 +18,7 @@ const ActivityPage = lazy(() => import('../pages/ActivityPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const VolumesPage = lazy(() => import('../pages/VolumesPage'));
 const DuplicatesPage = lazy(() => import('../pages/DuplicatesPage'));
+const EmptyItemsPage = lazy(() => import('../pages/EmptyItemsPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const LoginPage = lazy(() => import('../pages/LoginPage'));
 
@@ -82,6 +83,7 @@ export const router = createHashRouter([
       { path: 'devices', element: s(<DevicesPage />) },
       { path: 'activity', element: s(<ActivityPage />) },
       { path: 'duplicates', element: s(<DuplicatesPage />) },
+      { path: 'empty', element: s(<EmptyItemsPage />) },
       { path: 'trash', element: s(<TrashPage />) },
       { path: 'settings', element: s(<SettingsPage />) },
       { path: 'profile', element: s(<ProfilePage />) },

@@ -11,7 +11,8 @@
     "activity": "Recent activity",
     "more": "More",
     "duplicates": "Duplicate Files",
-    "recentFolders": "Recent Folders"
+    "recentFolders": "Recent Folders",
+    "empty": "Empty Files & Folders"
   },
   "sidebar": {
     "recentTasks": "Recent tasks",
