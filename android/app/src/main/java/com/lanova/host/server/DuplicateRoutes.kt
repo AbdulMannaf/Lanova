@@ -40,7 +40,7 @@ fun Route.duplicateRoutes(auth: AuthService, h: HostServices) {
         if (!need(c, Perm.READ)) return@authed
         val b = runCatching { ApiJson.parseToJsonElement(receiveText()).jsonObject }.getOrNull()
         val mode = (b?.get("mode") as? JsonPrimitive)?.contentOrNull
-        if (mode != DuplicateScans.EXACT && mode != DuplicateScans.VISUAL && mode != DuplicateScans.EMPTY) {
+        if (mode != DuplicateScans.EXACT && mode != DuplicateScans.VISUAL && mode != DuplicateScans.EMPTY && mode != DuplicateScans.LARGE) {
             return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
         }
         // { empty: ["files" | "folders"] }, only for mode "empty" (default both).
@@ -54,6 +54,11 @@ fun Route.duplicateRoutes(auth: AuthService, h: HostServices) {
         ) {
             return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
         }
+        // { minSize: bytes }, required for mode "large" (an integer from 1 MiB to 1 TiB), ignored for other modes.
+        val minSize: Long? = if (mode != DuplicateScans.LARGE) null else
+            (b["minSize"] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
+                ?.takeIf { it in DuplicateScans.MIN_LARGE..DuplicateScans.MAX_LARGE }
+                ?: return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
         // { folderIds: [...] } (1-20), or the older { folderId }.
         val ids: List<String> = when (val many = b["folderIds"]) {
             null, JsonNull -> listOf((b["folderId"] as? JsonPrimitive)?.contentOrNull ?: ItemIds.ROOT)
@@ -77,7 +82,7 @@ fun Route.duplicateRoutes(auth: AuthService, h: HostServices) {
                         roots += dir.loc
                     }
                 }
-                dups.start(c.user.id, ids, names, mode, roots, empty)
+                dups.start(c.user.id, ids, names, mode, roots, empty, minSize)
             }
             respondScan(HttpStatusCode.Accepted, scan)
         }

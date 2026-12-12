@@ -212,3 +212,55 @@ func TestEmptyScanAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestLargeScanAPI(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	for _, body := range []map[string]any{
+		{"folderId": "root", "mode": "large"},
+		{"folderId": "root", "mode": "large", "minSize": 1<<20 - 1},
+		{"folderId": "root", "mode": "large", "minSize": 1<<40 + 1},
+		{"folderId": "root", "mode": "large", "minSize": 1048576.5},
+		{"folderId": "root", "mode": "large", "minSize": "1048576"},
+	} {
+		if res := c.do("POST", "/api/duplicates/scans", body); res.Code != 400 {
+			t.Fatalf("%v: %d", body, res.Code)
+		}
+	}
+	if res := c.do("POST", "/api/duplicates/scans", map[string]any{"folderId": "root", "mode": "exact", "minSize": 5}); res.Code != 202 || !strings.Contains(res.Body.String(), `"minSize":null`) {
+		t.Fatalf("exact scan minSize: %d %s", res.Code, res.Body.String())
+	}
+	big := filepath.Join(e.root, "big.bin")
+	os.WriteFile(big, make([]byte, 1<<20), 0o644)
+	res := c.do("POST", "/api/duplicates/scans", map[string]any{"folderId": "root", "mode": "large", "minSize": 1 << 20})
+	if res.Code != 202 || !strings.Contains(res.Body.String(), `"minSize":1048576`) {
+		t.Fatalf("start: %d %s", res.Code, res.Body.String())
+	}
+	var started struct{ ID string }
+	json.Unmarshal(res.Body.Bytes(), &started)
+	type result struct {
+		Scan   struct{ Status string }
+		Groups []struct {
+			ID, Kind string
+			Items    []struct{ Name string }
+		}
+	}
+	get := func() (r result) {
+		w := c.do("GET", "/api/duplicates/scans/"+started.ID, nil)
+		json.Unmarshal(w.Body.Bytes(), &r)
+		return r
+	}
+	r := get()
+	for i := 0; i < 300 && r.Scan.Status != "done"; i++ {
+		time.Sleep(10 * time.Millisecond)
+		r = get()
+	}
+	if len(r.Groups) != 1 || r.Groups[0].ID != "large" || r.Groups[0].Kind != "largeFile" || len(r.Groups[0].Items) != 1 || r.Groups[0].Items[0].Name != "big.bin" {
+		t.Fatalf("result: %+v", r)
+	}
+	// A changed file is left out, and the group with it.
+	os.Chtimes(big, time.Now(), time.Now().Add(time.Hour))
+	if g := get().Groups; len(g) != 0 {
+		t.Fatalf("changed file still listed: %+v", g)
+	}
+}

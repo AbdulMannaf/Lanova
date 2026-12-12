@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CopyCheck, FolderX, Wrench } from 'lucide-react';
+import { ArrowDownWideNarrow, CopyCheck, FolderX, Wrench } from 'lucide-react';
 
 /** The "Tools" group of the navigation: pages that scan and clean up rather than browse. */
 export const TOOLS = {
@@ -9,6 +9,7 @@ export const TOOLS = {
   items: [
     { to: '/duplicates', labelKey: 'layout.nav.duplicates', icon: CopyCheck },
     { to: '/empty', labelKey: 'layout.nav.empty', icon: FolderX },
+    { to: '/large', labelKey: 'layout.nav.large', icon: ArrowDownWideNarrow },
   ],
 };
 

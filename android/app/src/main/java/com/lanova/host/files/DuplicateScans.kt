@@ -47,6 +47,8 @@ data class DuplicateScanJson(
     val mode: String,
     /** What an `empty` scan looks for ("files", "folders"); null for other modes. */
     val empty: List<String>?,
+    /** Smallest size in bytes a `large` scan lists; null for other modes. */
+    val minSize: Long?,
     val status: String,
     val phase: String,
     val processed: Int,
@@ -68,12 +70,12 @@ interface ScanWake {
     fun release()
 }
 
-data class DuplicateLimits(val files: Int = 500_000, val images: Int = 20_000, val groups: Int = 2_000)
+data class DuplicateLimits(val files: Int = 500_000, val images: Int = 20_000, val groups: Int = 2_000, val large: Int = 10_000)
 
 /** One file of a result group. [print] is null for exact scans; [exactSet] 0 = no identical twin. */
 class DuplicateEntry(val loc: Location, val size: Long, val modifiedAt: Long, val print: Fingerprint?, val exactSet: Int)
 
-/** [kind] is set for `empty` scans ("emptyFile" / "emptyFolder"); null for exact and visual groups. */
+/** [kind] is set for `empty` ("emptyFile" / "emptyFolder") and `large` ("largeFile") scans; null for exact and visual groups. */
 class DuplicateGroupEntry(val id: String, val items: List<DuplicateEntry>, val kind: String? = null)
 
 /** A result item that still exists unchanged. */
@@ -99,6 +101,11 @@ class DuplicateScans(
         const val EMPTY_FOLDERS = "folders"
         const val KIND_EMPTY_FILE = "emptyFile"
         const val KIND_EMPTY_FOLDER = "emptyFolder"
+        const val LARGE = "large"
+        const val KIND_LARGE_FILE = "largeFile"
+        /** Bounds of `minSize` for `large` scans: 1 MiB to 1 TiB. */
+        const val MIN_LARGE = 1L shl 20
+        const val MAX_LARGE = 1L shl 40
         /** Most items per kind an `empty` scan reports. */
         const val MAX_EMPTY = 10_000
         /** Most folders one scan accepts. */
@@ -175,6 +182,9 @@ class DuplicateScans(
             info = if (mode == EMPTY) info.copy(
                 truncated = info.truncated || cut, groupCount = result.size, duplicateCount = result.sumOf { it.items.size },
                 reclaimableBytes = 0,
+            ) else if (mode == LARGE) info.copy(
+                truncated = info.truncated || cut, groupCount = result.size, duplicateCount = result.sumOf { it.items.size },
+                reclaimableBytes = result.sumOf { g -> g.items.sumOf { it.size } },
             ) else info.copy(
                 truncated = info.truncated || cut, groupCount = result.size, duplicateCount = result.sumOf { it.items.size - 1 },
                 reclaimableBytes = result.sumOf { g -> reclaimable(g.items) },
@@ -278,15 +288,17 @@ class DuplicateScans(
     fun start(
         userId: Long, folderIds: List<String>, folderNames: List<String>, mode: String, roots: List<Location>,
         empty: List<String>? = null,
+        minSize: Long? = null,
     ): DuplicateScanJson {
         require(folderIds.isNotEmpty() && folderIds.size == folderNames.size)
         val wanted = if (mode != EMPTY) null else (empty ?: listOf(EMPTY_FILES, EMPTY_FOLDERS)).distinct()
         require(wanted == null || (wanted.isNotEmpty() && wanted.all { it == EMPTY_FILES || it == EMPTY_FOLDERS }))
+        val least = if (mode != LARGE) null else requireNotNull(minSize).also { require(it in MIN_LARGE..MAX_LARGE) }
         val s = Scan(
             userId,
             DuplicateScanJson(
                 id = hex(ByteArray(12).also(rng::nextBytes)), folderIds = folderIds, folderNames = folderNames,
-                folderId = folderIds[0], folderName = folderNames[0], mode = mode, empty = wanted, status = "queued",
+                folderId = folderIds[0], folderName = folderNames[0], mode = mode, empty = wanted, minSize = least, status = "queued",
                 phase = "listing", processed = 0, total = 0, filesFound = 0, skipped = 0, groupCount = 0, duplicateCount = 0,
                 reclaimableBytes = 0, truncated = false, startedAt = FilesService.iso(clock()), finishedAt = null, error = null,
             ),
@@ -352,6 +364,14 @@ class DuplicateScans(
         val (info, groups) = find(user.id, id).result()
         val disk = DiskCheck()
         return info to groups.mapNotNull { g ->
+            if (g.kind == KIND_LARGE_FILE) {
+                // Large files: kept while they still exist unchanged; the group stays with 1 item.
+                val live = g.items.mapNotNull { e ->
+                    if (PathRules.isForbidden(e.loc.rel) || !Scopes.allows(user.allAccess, user.scopePaths, e.loc)) null
+                    else disk.unchanged(e)?.let { LiveDuplicate(it, 100, null, null, null) }
+                }
+                return@mapNotNull if (live.isEmpty()) null else LiveDuplicateGroup(g.id, false, live, g.kind)
+            }
             if (g.kind != null) {
                 // Empty items: kept while they still exist and are still empty.
                 val live = g.items.mapNotNull { e ->
@@ -427,6 +447,11 @@ class DuplicateScans(
                 do s.checkpoint() while (!s.finish(groups, false))
                 return
             }
+            if (s.mode == LARGE) {
+                val (groups, cut) = large(s)
+                do s.checkpoint() while (!s.finish(groups, cut))
+                return
+            }
             val found = scan(s).sortedByDescending(::reclaimable)
             val kept = found.take(limits.groups).mapIndexed { i, g -> DuplicateGroupEntry("g$i", g) }
             do s.checkpoint() while (!s.finish(kept, found.size > kept.size))
@@ -462,6 +487,8 @@ class DuplicateScans(
         val out = ArrayList<Found>()
         val visited = HashSet<String>()
         val limit = if (s.mode == VISUAL) limits.images else limits.files
+        val least = s.snapshot().minSize ?: 0L
+        var listed = 0
         for (root in s.roots) {
             val p = storage.provider(root.volumeId)?.takeIf { it.info.available } ?: continue
             val base = basePath(p)
@@ -488,13 +515,15 @@ class DuplicateScans(
                     }
                     if (k.size <= 0 || (s.mode == VISUAL && FileKinds.extension(k.name) !in IMAGE_EXTS)) continue
                     s.checkpoint()
-                    if (out.size >= limit) {
+                    if (listed >= limit) {
                         s.update { it.copy(truncated = true) }
                         return out
                     }
+                    listed++
+                    s.update { it.copy(processed = it.processed + 1, filesFound = it.filesFound + 1) }
+                    if (k.size < least) continue
                     val derived = dir.ref != null && k.ref == "${dir.ref}/${k.name}"
                     out += Found(dir, k.name, k.size, k.modifiedAt, if (derived) null else k.ref)
-                    s.update { it.copy(processed = it.processed + 1, filesFound = it.filesFound + 1) }
                 }
             }
         }
@@ -574,6 +603,20 @@ class DuplicateScans(
         if (EMPTY_FILES in want && files.isNotEmpty()) out += DuplicateGroupEntry("g${out.size}", files.sortedWith(order), KIND_EMPTY_FILE)
         if (EMPTY_FOLDERS in want && folders.isNotEmpty()) out += DuplicateGroupEntry("g${out.size}", folders.sortedWith(order), KIND_EMPTY_FOLDER)
         return out
+    }
+
+    /**
+     * `large` scans: listed files of at least `minSize` bytes, hard links once, largest first, then location and
+     * name. Returns the group (none when nothing was found) and whether files beyond the limit were dropped.
+     */
+    private suspend fun large(s: Scan): Pair<List<DuplicateGroupEntry>, Boolean> {
+        val files = distinctOnDisk(list(s)) { it }
+        val order = compareByDescending<Found> { it.size }
+            .thenBy { it.dir.loc.volumeId }.thenBy { it.dir.loc.rel }.thenBy { it.name.lowercase() }.thenBy { it.name }
+        val kept = files.sortedWith(order).take(limits.large)
+        if (kept.isEmpty()) return emptyList<DuplicateGroupEntry>() to false
+        val items = kept.map { DuplicateEntry(it.loc, it.size, it.mod, null, 0) }
+        return listOf(DuplicateGroupEntry("large", items, KIND_LARGE_FILE)) to (files.size > kept.size)
     }
 
     /** SHA-256 of the first [limit] bytes. */

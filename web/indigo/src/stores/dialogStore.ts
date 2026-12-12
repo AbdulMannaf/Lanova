@@ -17,6 +17,7 @@ export type DialogRequest =
   | { type: 'info'; item: FileItem; resolve: (ok: boolean) => void }
   | { type: 'infoMany'; items: FileItem[]; resolve: (ok: boolean) => void }
   | { type: 'duplicates'; name: string; resolve: (mode: DuplicateMode | null) => void }
+  | { type: 'largeScan'; name: string; resolve: (minSize: number | null) => void }
   | { type: 'bulkRename'; items: FileItem[]; resolve: (names: Record<string, string> | null) => void }
   | { type: 'shortcuts'; resolve: (ok: boolean) => void };
 
@@ -45,7 +46,7 @@ export const useDialogs = create<DialogStore>((set, get) => ({
   close: () => {
     const top = get().stack[get().stack.length - 1];
     if (!top) return;
-    (top.resolve as (v: unknown) => void)(top.type === 'prompt' || top.type === 'compress' || top.type === 'conflict' || top.type === 'duplicates' || top.type === 'bulkRename' ? null : top.type === 'folderPicker' ? undefined : false);
+    (top.resolve as (v: unknown) => void)(top.type === 'prompt' || top.type === 'compress' || top.type === 'conflict' || top.type === 'duplicates' || top.type === 'bulkRename' || top.type === 'largeScan' ? null : top.type === 'folderPicker' ? undefined : false);
   },
 }));
 
@@ -64,6 +65,8 @@ export const dialogs = {
   infoMany: (items: FileItem[]) => open<boolean>({ type: 'infoMany', items }),
   findDuplicates: (name: string) => open<DuplicateMode | null>({ type: 'duplicates', name }),
   /** Item id → new name for the items whose name changes, or null when cancelled. */
+  /** Minimum size in bytes for a large files scan, or null when cancelled. */
+  largeScan: (name: string) => open<number | null>({ type: 'largeScan', name }),
   bulkRename: (items: FileItem[]) => open<Record<string, string> | null>({ type: 'bulkRename', items }),
   shortcuts: () => open<boolean>({ type: 'shortcuts' }),
 };

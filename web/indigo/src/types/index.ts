@@ -316,7 +316,7 @@ export interface HostTask {
 }
 
 // ---------- Duplicate scans (docs/API.md) ----------
-export type DuplicateMode = 'exact' | 'visual' | 'empty';
+export type DuplicateMode = 'exact' | 'visual' | 'empty' | 'large';
 /** What an `empty` scan looks for. */
 export type EmptyKind = 'files' | 'folders';
 
@@ -332,6 +332,8 @@ export interface DuplicateScan {
   mode: DuplicateMode;
   /** Mode `empty` only: empty files, folders or both; null otherwise. */
   empty?: EmptyKind[] | null;
+  /** Smallest size in bytes a `large` scan lists; null for other modes. */
+  minSize?: number | null;
   status: 'queued' | 'running' | 'paused' | 'done' | 'cancelled' | 'error';
   phase: 'listing' | 'hashing' | 'comparing';
   processed: number;
@@ -358,7 +360,7 @@ export interface DuplicateItem extends FileItem {
 
 export interface DuplicateGroup {
   id: string;
-  kind: 'exact' | 'visual' | 'emptyFile' | 'emptyFolder';
+  kind: 'exact' | 'visual' | 'emptyFile' | 'emptyFolder' | 'largeFile';
   items: DuplicateItem[];
 }
 

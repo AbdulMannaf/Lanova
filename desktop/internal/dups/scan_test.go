@@ -44,7 +44,7 @@ func wait(t *testing.T, m *Manager, id string) (Scan, []Group) {
 func run(t *testing.T, root, mode string) (Scan, []Group) {
 	t.Helper()
 	m := NewManager()
-	s := m.Start(1, []string{"x"}, []string{"x"}, mode, nil, fsx.NewSandbox(false, []string{root}), []string{root})
+	s := m.Start(1, []string{"x"}, []string{"x"}, mode, nil, 0, fsx.NewSandbox(false, []string{root}), []string{root})
 	return wait(t, m, s.ID)
 }
 
@@ -185,7 +185,7 @@ func TestStatesOwnershipAndLimits(t *testing.T) {
 	sb := fsx.NewSandbox(false, []string{root})
 	m.slots <- struct{}{} // both workers busy
 	m.slots <- struct{}{}
-	s := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
+	s := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, 0, sb, []string{root})
 	if s.Status != "queued" {
 		t.Fatal(s.Status)
 	}
@@ -215,10 +215,10 @@ func TestStatesOwnershipAndLimits(t *testing.T) {
 	}
 	m.slots <- struct{}{}
 	// Paused scans give their slot back: with one slot left, the second scan still runs.
-	a := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
+	a := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, 0, sb, []string{root})
 	m.Control(1, a.ID, "pause")
 	<-m.slots
-	b := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
+	b := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, 0, sb, []string{root})
 	if x, _ := wait(t, m, b.ID); x.Status != "done" {
 		t.Fatalf("blocked by a paused scan: %+v", x)
 	}
@@ -228,7 +228,7 @@ func TestStatesOwnershipAndLimits(t *testing.T) {
 		t.Fatal("delete")
 	}
 	m.slots <- struct{}{}
-	c := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root})
+	c := m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, 0, sb, []string{root})
 	if x, _ := m.Control(1, c.ID, "cancel"); x.Status != "cancelled" || x.FinishedAt == nil {
 		t.Fatalf("%+v", x)
 	}
@@ -242,7 +242,7 @@ func TestKeepsTenScansPerUser(t *testing.T) {
 	m := NewManager()
 	sb := fsx.NewSandbox(false, []string{root})
 	for range 12 {
-		wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, sb, []string{root}).ID)
+		wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "exact", nil, 0, sb, []string{root}).ID)
 	}
 	if n := len(m.List(1)); n != 10 || len(m.List(1)) != 10 {
 		t.Fatalf("kept %d scans", n)
@@ -285,7 +285,7 @@ func TestEmpty(t *testing.T) {
 
 	m := NewManager()
 	sb := fsx.NewSandbox(false, []string{root})
-	s, g := wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"files", "folders"}, sb, []string{root}).ID)
+	s, g := wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"files", "folders"}, 0, sb, []string{root}).ID)
 	if s.Status != "done" || len(g) != 2 || s.GroupCount != 2 || s.DuplicateCount != 3 || s.ReclaimableBytes != 0 || s.Phase != "listing" {
 		t.Fatalf("scan = %+v groups = %+v", s, g)
 	}
@@ -298,15 +298,60 @@ func TestEmpty(t *testing.T) {
 
 	// The chosen folder is never listed, even when it is empty.
 	only := filepath.Join(root, "a")
-	s, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"folders"}, sb, []string{only}).ID)
+	s, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"folders"}, 0, sb, []string{only}).ID)
 	if len(g) != 1 || len(g[0].Items) != 1 || g[0].Items[0].Path != filepath.Join(only, "b") {
 		t.Fatalf("chosen root: %+v", g)
 	}
 	empty := filepath.Join(root, "full", "inner")
-	if _, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"folders"}, sb, []string{empty}).ID); len(g) != 0 {
+	if _, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "empty", []string{"folders"}, 0, sb, []string{empty}).ID); len(g) != 0 {
 		t.Fatalf("empty chosen root listed: %+v", g)
 	}
 	if !StillEmpty(filepath.Join(root, "a")) || StillEmpty(filepath.Join(root, "hid")) {
 		t.Fatal("StillEmpty")
+	}
+}
+
+func TestLarge(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "small.bin"), make([]byte, 10))
+	write(t, filepath.Join(root, "b", "mid.bin"), make([]byte, 200))
+	write(t, filepath.Join(root, "a", "mid.bin"), make([]byte, 200))
+	write(t, filepath.Join(root, "big.bin"), make([]byte, 500))
+	write(t, filepath.Join(root, ".hidden.bin"), make([]byte, 900))
+	write(t, filepath.Join(root, ".lanova-trash", "t.bin"), make([]byte, 900))
+	if err := os.Link(filepath.Join(root, "big.bin"), filepath.Join(root, "z-link.bin")); err != nil {
+		t.Log("no hard links:", err)
+	}
+
+	m := NewManager()
+	sb := fsx.NewSandbox(false, []string{root})
+	s, g := wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "large", nil, 100, sb, []string{root}).ID)
+	if s.Status != "done" || s.Phase != "listing" || len(g) != 1 || s.GroupCount != 1 || s.DuplicateCount != 3 || s.ReclaimableBytes != 900 || s.Truncated || s.MinSize == nil || *s.MinSize != 100 {
+		t.Fatalf("scan = %+v groups = %+v", s, g)
+	}
+	want := []string{filepath.Join(root, "big.bin"), filepath.Join(root, "a", "mid.bin"), filepath.Join(root, "b", "mid.bin")}
+	if g[0].ID != "large" || g[0].Kind != "largeFile" {
+		t.Fatalf("group = %+v", g[0])
+	}
+	for i, p := range want {
+		if g[0].Items[i].Path != p || g[0].Items[i].Similarity != 100 {
+			t.Fatalf("item %d = %+v", i, g[0].Items[i])
+		}
+	}
+
+	// Limit: the largest files only.
+	m.Limits.Large = 2
+	s, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "large", nil, 100, sb, []string{root}).ID)
+	if !s.Truncated || len(g[0].Items) != 2 || g[0].Items[0].Path != want[0] || s.ReclaimableBytes != 700 {
+		t.Fatalf("limited: %+v %+v", s, g)
+	}
+
+	// Nothing big enough: no group; other modes have no minSize.
+	s, g = wait(t, m, m.Start(1, []string{"x"}, []string{"x"}, "large", nil, 1000, sb, []string{root}).ID)
+	if len(g) != 0 || s.GroupCount != 0 {
+		t.Fatalf("none: %+v %+v", s, g)
+	}
+	if s, _ := run(t, root, "exact"); s.MinSize != nil {
+		t.Fatal("exact scan has minSize")
 	}
 }

@@ -366,8 +366,8 @@ export class ApiTaskService implements TaskService {
 
 export class ApiDuplicateService implements DuplicateService {
   constructor(private http: HttpClient) {}
-  startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[]) {
-    return this.http.post<DuplicateScan>('/duplicates/scans', { folderIds: folderIds?.length ? folderIds : ['root'], mode, ...(mode === 'empty' ? { empty: empty?.length ? empty : ['files', 'folders'] } : {}) });
+  startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[], minSize?: number) {
+    return this.http.post<DuplicateScan>('/duplicates/scans', { folderIds: folderIds?.length ? folderIds : ['root'], mode, ...(mode === 'large' ? { minSize } : {}), ...(mode === 'empty' ? { empty: empty?.length ? empty : ['files', 'folders'] } : {}) });
   }
   getScans() {
     return this.http.get<DuplicateScan[]>('/duplicates/scans');

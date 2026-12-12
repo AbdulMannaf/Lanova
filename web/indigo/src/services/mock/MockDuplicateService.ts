@@ -20,7 +20,7 @@ export class MockDuplicateService implements DuplicateService {
     return s;
   }
 
-  async startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[]) {
+  async startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[], minSize?: number) {
     await delay(80);
     const inside = new Set(folderIds?.flatMap((id) => db.descendants(id).map((d) => d.id)));
     const files = [...db.items.values()].filter((i) => i.type === 'file' && !i.isTrashed && (!folderIds || inside.has(i.id)));
@@ -33,9 +33,10 @@ export class MockDuplicateService implements DuplicateService {
       const folders = [...db.items.values()].filter((i) => i.type === 'folder' && !i.isTrashed && i.parentId && (!folderIds || (inside.has(i.id) && !folderIds.includes(i.id))));
       sets.push(want.includes('files') ? files.filter((f) => f.size === 0).concat(files.slice(0, 3)).map((f) => f.id) : []);
       sets.push(want.includes('folders') ? folders.filter((f) => this.isEmpty(f.id)).concat(folders.slice(0, 2)).map((f) => f.id) : []);
-    } else for (let i = 0; i + 2 < pool.length && sets.length < 6; i += 3) sets.push(pool.slice(i, i + (sets.length % 2 ? 3 : 2)).map((f) => f.id));
+    } else if (mode === 'large') sets.push(files.filter((f) => f.size >= (minSize ?? 0)).map((f) => f.id));
+    else for (let i = 0; i + 2 < pool.length && sets.length < 6; i += 3) sets.push(pool.slice(i, i + (sets.length % 2 ? 3 : 2)).map((f) => f.id));
     const scan: DuplicateScan = {
-      id: makeId('dup'), folderIds: folderIds ?? ['root'], folderNames: folderIds ? folderIds.map((id) => db.items.get(id)?.name ?? '') : [''], folderId: folderIds?.[0] ?? 'root', folderName: folderIds ? (db.items.get(folderIds[0])?.name ?? '') : '', mode, empty: want, status: 'running', phase: 'listing',
+      id: makeId('dup'), folderIds: folderIds ?? ['root'], folderNames: folderIds ? folderIds.map((id) => db.items.get(id)?.name ?? '') : [''], folderId: folderIds?.[0] ?? 'root', folderName: folderIds ? (db.items.get(folderIds[0])?.name ?? '') : '', mode, empty: want, minSize: mode === 'large' ? (minSize ?? null) : null, status: 'running', phase: 'listing',
       processed: 0, total: 0, filesFound: pool.length, skipped: 0, groupCount: 0, duplicateCount: 0, reclaimableBytes: 0, truncated: false,
       startedAt: new Date().toISOString(), finishedAt: null, error: null,
     };
@@ -51,11 +52,11 @@ export class MockDuplicateService implements DuplicateService {
     Object.assign(e.scan, { phase: 'hashing', total: e.scan.filesFound, processed: Math.round((e.scan.filesFound * e.tick) / TICKS) });
     if (e.tick < TICKS) return;
     const groups = this.groups(e.sets, e.scan.mode);
-    const isEmpty = e.scan.mode === 'empty';
+    const isEmpty = e.scan.mode === 'empty' || e.scan.mode === 'large';
     Object.assign(e.scan, {
       status: 'done', finishedAt: new Date().toISOString(), groupCount: groups.length,
       duplicateCount: groups.reduce((n, g) => n + g.items.length - (isEmpty ? 0 : 1), 0),
-      reclaimableBytes: groups.reduce((n, g) => n + g.items.slice(1).reduce((m, i) => m + i.size, 0), 0),
+      reclaimableBytes: groups.reduce((n, g) => n + g.items.slice(e.scan.mode === 'large' ? 0 : 1).reduce((m, i) => m + i.size, 0), 0),
     });
     window.clearInterval(e.timer);
   }
@@ -65,6 +66,10 @@ export class MockDuplicateService implements DuplicateService {
   }
 
   private groups(sets: string[][], mode: DuplicateMode): DuplicateGroup[] {
+    if (mode === 'large') {
+      const items = (sets[0] ?? []).map((id) => db.items.get(id)).filter((i): i is FileItem => !!i && !i.isTrashed).sort((a, b) => b.size - a.size);
+      return items.length ? [{ id: 'large', kind: 'largeFile' as const, items: items.map((it) => ({ ...it, location: db.location(it), similarity: 100, width: null, height: null, exactSet: null })) }] : [];
+    }
     if (mode === 'empty')
       return sets
         .map((ids, k) => ({ k, items: ids.map((id) => db.items.get(id)).filter((i): i is FileItem => !!i && !i.isTrashed) }))

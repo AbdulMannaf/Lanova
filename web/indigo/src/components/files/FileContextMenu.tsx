@@ -1,5 +1,6 @@
 import {
   CopyCheck,
+  ArrowDownWideNarrow,
   FolderX,
   FileArchive,
   PackageOpen,
@@ -90,6 +91,7 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 's3', separator: true },
     { key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(sel) },
     { key: 'empty', label: t('duplicates.emptyItems.find'), icon: <FolderX />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findEmpty(sel) },
+    { key: 'large', label: t('duplicates.largeItems.find'), icon: <ArrowDownWideNarrow />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findLarge(sel) },
     { key: 'info', label: t('files.contextMenu.info'), icon: <Info />, shortcut: 'Alt+Enter', onSelect: () => fileActions.info(sel) },
     { key: 'preview', label: t('files.contextMenu.preview'), icon: <Eye />, shortcut: 'Space', hidden: multi || !isPreviewable(item), onSelect: () => fileActions.preview(item, siblings) },
     { key: 's4', separator: true },
@@ -127,6 +129,7 @@ export function buildBackgroundMenu(c: BgMenuCtx): MenuItem[] {
     { key: 'list', label: t('files.contextMenu.listView'), icon: <List />, checked: c.viewMode === 'list', onSelect: () => c.onViewMode('list') },
     { key: 'dupes', label: t('duplicates.findHere'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicatesIn(c.folderId) },
     { key: 'empty', label: t('duplicates.emptyItems.findHere'), icon: <FolderX />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findEmptyIn(c.folderId) },
+    { key: 'large', label: t('duplicates.largeItems.findHere'), icon: <ArrowDownWideNarrow />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findLargeIn(c.folderId) },
     { key: 'refresh', label: t('files.contextMenu.refresh'), icon: <RefreshCw />, onSelect: c.onRefresh },
   ];
 }

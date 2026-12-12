@@ -13,7 +13,8 @@
     "duplicates": "Duplicate Files",
     "recentFolders": "Recent Folders",
     "empty": "Empty Files & Folders",
-    "tools": "Clean up"
+    "tools": "Clean up",
+    "large": "Large Files"
   },
   "sidebar": {
     "recentTasks": "Recent tasks",

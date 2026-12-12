@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCheck, ChevronDown, SlidersHorizontal, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { ArrowDownWideNarrow, CheckCheck, ChevronDown, SlidersHorizontal, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { duplicateService, fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../hooks/fileActions';
@@ -8,6 +8,7 @@ import { controlScan, isScanActive, openScan, removeScan, scanDetail, scanFolder
 import { dialogs } from '../stores/dialogStore';
 import { useCan } from '../stores/authStore';
 import { useUi } from '../stores/uiStore';
+import { MinSizeInput, saveMinSize, savedMinSize } from '../components/files/MinSizeInput';
 import { Badge, Button, Card, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, Progress, Switch } from '../components/common/ui';
 import { Thumbnail } from '../components/files/FileIcon';
 import { PathInfo } from '../components/common/PathInfo';
@@ -25,7 +26,8 @@ const PAGE = 40;
 const MAX_FOLDERS = 20;
 const VIEW_KEY = 'lanova.duplicatesView';
 
-type Purpose = 'duplicates' | 'empty';
+type Purpose = 'duplicates' | 'empty' | 'large';
+const PURPOSE_KEYS: Record<Purpose, string> = { duplicates: 'duplicates', empty: 'duplicates.emptyItems', large: 'duplicates.largeItems' };
 
 const locked = (i: DuplicateItem) => isItemLocked(i) || !!i.readOnly;
 
@@ -34,7 +36,9 @@ function NewScan({ purpose }: { purpose: Purpose }) {
   const { t } = useT();
   const can = useCan();
   const [folders, setFolders] = useState<{ id: string; name: string }[]>([]);
-  const [mode, setMode] = useState<DuplicateMode>(purpose === 'empty' ? 'empty' : 'exact');
+  const [mode, setMode] = useState<DuplicateMode>(purpose === 'duplicates' ? 'exact' : purpose);
+  const [initialMin] = useState(savedMinSize);
+  const [minSize, setMinSize] = useState<number | null>(initialMin);
   const [empty, setEmpty] = useState<EmptyKind[]>(['files', 'folders']);
   const [busy, setBusy] = useState(false);
 
@@ -53,7 +57,8 @@ function NewScan({ purpose }: { purpose: Purpose }) {
   };
   const start = async () => {
     setBusy(true);
-    await startScan(folders.length ? folders.map((f) => f.id) : null, mode, mode === 'empty' ? empty : undefined);
+    if (mode === 'large' && minSize) saveMinSize(minSize);
+    await startScan(folders.length ? folders.map((f) => f.id) : null, mode, mode === 'empty' ? empty : undefined, mode === 'large' ? (minSize ?? undefined) : undefined);
     setBusy(false);
     setFolders([]);
   };
@@ -61,7 +66,7 @@ function NewScan({ purpose }: { purpose: Purpose }) {
   return (
     <Card className="p-4">
       <h2 className="text-[14px] font-semibold">{t('duplicates.new.title')}</h2>
-      <p className="mt-0.5 text-[12.5px] text-muted">{t(purpose === 'empty' ? 'duplicates.emptyItems.newHint' : 'duplicates.new.hint')}</p>
+      <p className="mt-0.5 text-[12.5px] text-muted">{t(purpose === 'duplicates' ? 'duplicates.new.hint' : `${PURPOSE_KEYS[purpose]}.newHint`)}</p>
       <ul className="mt-3 flex flex-wrap gap-2" aria-label={t('duplicates.new.chosen')}>
         {!folders.length && (
           <li className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2.5 text-[12.5px]">
@@ -83,7 +88,7 @@ function NewScan({ purpose }: { purpose: Purpose }) {
           </Button>
         </li>
       </ul>
-      <div className={cn('mt-3 grid gap-2 sm:grid-cols-2', purpose === 'empty' && 'hidden')} role="radiogroup" aria-label={t('duplicates.dialog.title')}>
+      <div className={cn('mt-3 grid gap-2 sm:grid-cols-2', purpose !== 'duplicates' && 'hidden')} role="radiogroup" aria-label={t('duplicates.dialog.title')}>
         {(['exact', 'visual'] as const).map((m) => (
           <label key={m} className={cn('flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors', mode === m ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover')}>
             <input type="radio" name="new-scan-mode" checked={mode === m} onChange={() => setMode(m)} className="mt-0.5 accent-[var(--c-accent)]" />
@@ -111,8 +116,15 @@ function NewScan({ purpose }: { purpose: Purpose }) {
           ))}
         </fieldset>
       )}
+      {mode === 'large' && (
+        <div className="mt-3">
+          <label htmlFor="large-min-size" className="mb-1.5 block text-[12.5px] font-medium text-muted">{t('duplicates.largeItems.minSize')}</label>
+          <MinSizeInput id="large-min-size" initial={initialMin} onChange={setMinSize} />
+          {!minSize && <p className="mt-1.5 text-[12px] text-danger">{t('duplicates.largeItems.minSizeRange')}</p>}
+        </div>
+      )}
       <div className="mt-3 flex justify-end">
-        <Button variant="primary" icon={<Search className="size-3.5" />} loading={busy} disabled={!can('files.read') || (mode === 'empty' && !empty.length)} onClick={() => void start()}>
+        <Button variant="primary" icon={<Search className="size-3.5" />} loading={busy} disabled={!can('files.read') || (mode === 'empty' && !empty.length) || (mode === 'large' && !minSize)} onClick={() => void start()}>
           {folders.length > 1 ? t('duplicates.new.startMany', { count: folders.length }) : t('duplicates.dialog.start')}
         </Button>
       </div>
@@ -131,7 +143,7 @@ function ScanList({ scans, activeId }: { scans: DuplicateScan[]; activeId: strin
           return (
             <li key={s.id} className={cn('flex items-center gap-2 px-3 py-2.5', s.id === activeId && 'bg-accent-soft')}>
               <button type="button" onClick={() => openScan(s.id)} aria-current={s.id === activeId || undefined} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left">
-                {s.mode === 'visual' ? <Images className="size-4 shrink-0 text-accent" /> : s.mode === 'empty' ? <FolderX className="size-4 shrink-0 text-accent" /> : <CopyCheck className="size-4 shrink-0 text-accent" />}
+                {s.mode === 'visual' ? <Images className="size-4 shrink-0 text-accent" /> : s.mode === 'empty' ? <FolderX className="size-4 shrink-0 text-accent" /> : s.mode === 'large' ? <ArrowDownWideNarrow className="size-4 shrink-0 text-accent" /> : <CopyCheck className="size-4 shrink-0 text-accent" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium" title={(s.folderNames ?? []).join(', ')}>{scanFolderName(s)}</span>
                   <span className="block truncate text-[12px] text-muted">
@@ -339,6 +351,9 @@ function Results({ scan }: { scan: DuplicateScan }) {
   const [limit, setLimit] = useState(PAGE);
   const visual = scan.mode === 'visual';
   const emptyMode = scan.mode === 'empty';
+  const largeMode = scan.mode === 'large';
+  // Lists of single items (empty or large), not groups of copies: nothing to keep or compare.
+  const listMode = emptyMode || largeMode;
   const [view, setView] = useState<'list' | 'grid'>(() => (localStorage.getItem(VIEW_KEY) as 'list' | 'grid' | null) ?? (visual ? 'grid' : 'list'));
   const chooseView = (v: 'list' | 'grid') => {
     setView(v);
@@ -384,7 +399,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
     if (folderState(ids) === 'all') return removeAll();
     const n = new Set(sel);
     ids.forEach((id) => n.add(id));
-    if (keepOne && !emptyMode) {
+    if (keepOne && !listMode) {
       const chosen = new Set(ids);
       for (const g of groups)
         if (g.items.every((i) => n.has(i.id))) {
@@ -400,7 +415,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
 
   const remove = async () => {
     // Removing every copy of a duplicate asks first; empty files and folders have no copies to keep.
-    const whole = emptyMode ? [] : groups.filter((g) => g.items.every((i) => sel.has(i.id)));
+    const whole = listMode ? [] : groups.filter((g) => g.items.every((i) => sel.has(i.id)));
     if (
       whole.length &&
       !(await dialogs.confirm({
@@ -426,6 +441,11 @@ function Results({ scan }: { scan: DuplicateScan }) {
       {emptyMode && (
         <p className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
           <FolderX className="mt-0.5 size-3.5 shrink-0 text-accent" /> {t('duplicates.emptyHint')}
+        </p>
+      )}
+      {largeMode && (
+        <p className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
+          <ArrowDownWideNarrow className="mt-0.5 size-3.5 shrink-0 text-accent" /> {t('duplicates.largeHint', { size: formatBytes(scan.minSize ?? 0) })}
         </p>
       )}
       {visual && (
@@ -494,7 +514,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
           </div>
           <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
           {/* Guards against selecting every copy of a file when all its copies are in the chosen folders. */}
-          <div className={cn('mb-2 flex items-start gap-3 rounded-md border border-line px-3 py-2', emptyMode && 'hidden')}>
+          <div className={cn('mb-2 flex items-start gap-3 rounded-md border border-line px-3 py-2', listMode && 'hidden')}>
             <span className="min-w-0 flex-1">
               <span className="block text-[12.5px] font-medium">{t('duplicates.byFolder.keepOne')}</span>
               <span className="block text-[12px] text-muted">{t('duplicates.byFolder.keepOneHint')}</span>
@@ -532,10 +552,10 @@ function Results({ scan }: { scan: DuplicateScan }) {
         <Card key={g.id} className="overflow-hidden">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface-2 px-2 py-2 sm:px-3">
             <GroupCheckbox group={g} sel={sel} setSel={setSel} />
-            <Badge tone={g.kind === 'exact' || emptyMode ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
-            <span className={cn('text-[12.5px] font-medium', emptyMode && 'mr-auto')}>{t(g.kind === 'emptyFolder' ? 'duplicates.folders' : 'duplicates.files', { count: g.items.length })}</span>
-            {!emptyMode && <span className="mr-auto text-[12px] text-muted tabular-nums">{t('duplicates.reclaim', { size: formatBytes(g.items.slice(1).reduce((n, i) => n + i.size, 0)) })}</span>}
-            {!emptyMode && <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items, 'duplicates')} title={t('duplicates.previewGroupHint')}>
+            <Badge tone={g.kind === 'exact' || listMode ? 'accent' : 'warning'}>{t(`duplicates.kind.${g.kind}`)}</Badge>
+            <span className={cn('text-[12.5px] font-medium', listMode && 'mr-auto')}>{t(g.kind === 'emptyFolder' ? 'duplicates.folders' : 'duplicates.files', { count: g.items.length })}</span>
+            {!listMode && <span className="mr-auto text-[12px] text-muted tabular-nums">{t('duplicates.reclaim', { size: formatBytes(g.items.slice(1).reduce((n, i) => n + i.size, 0)) })}</span>}
+            {!listMode && <Button size="sm" variant="ghost" icon={<GalleryHorizontal className="size-3.5" />} onClick={() => fileActions.preview(g.items[0], g.items, 'duplicates')} title={t('duplicates.previewGroupHint')}>
               {t('duplicates.previewGroup')}
             </Button>}
             {g.kind === 'exact' && extras(g).length > 0 && (
@@ -547,13 +567,13 @@ function Results({ scan }: { scan: DuplicateScan }) {
           {view === 'list' ? (
             <ul className="divide-y divide-line">
               {g.items.map((i, n) => (
-                <ItemRow key={i.id} item={i} best={n === 0 && !emptyMode} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
+                <ItemRow key={i.id} item={i} best={n === 0 && !listMode} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
               ))}
             </ul>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 p-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
               {g.items.map((i, n) => (
-                <ItemTile key={i.id} item={i} best={n === 0 && !emptyMode} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
+                <ItemTile key={i.id} item={i} best={n === 0 && !listMode} visual={visual} checked={sel.has(i.id)} onToggle={() => toggle(i.id)} siblings={g.items} />
               ))}
             </ul>
           )}
@@ -573,9 +593,9 @@ function Results({ scan }: { scan: DuplicateScan }) {
 export default function DuplicatesPage({ purpose = 'duplicates' }: { purpose?: Purpose }) {
   const { t } = useT();
   const { scans: all, loaded } = useDuplicates();
-  const scans = all.filter((s) => (s.mode === 'empty') === (purpose === 'empty'));
-  const Icon = purpose === 'empty' ? FolderX : CopyCheck;
-  const k = purpose === 'empty' ? 'duplicates.emptyItems' : 'duplicates';
+  const scans = all.filter((s) => (s.mode === 'empty' ? 'empty' : s.mode === 'large' ? 'large' : 'duplicates') === purpose);
+  const Icon = purpose === 'empty' ? FolderX : purpose === 'large' ? ArrowDownWideNarrow : CopyCheck;
+  const k = PURPOSE_KEYS[purpose];
   const [params] = useSearchParams();
   const wanted = params.get('scan');
   const scan = scans.find((s) => s.id === wanted) ?? (wanted ? undefined : scans[0]);

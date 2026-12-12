@@ -20,6 +20,10 @@
     "empty": {
       "name": "Empty files and folders",
       "description": "Zero-byte files and folders with no files inside, to clean them up."
+    },
+    "large": {
+      "name": "Large files",
+      "description": "Files of at least a chosen size, largest first."
     }
   },
   "dialog": {
@@ -30,7 +34,8 @@
   "task": {
     "exact": "Duplicates in {{name}}",
     "visual": "Similar images in {{name}}",
-    "empty": "Empty items in {{name}}"
+    "empty": "Empty items in {{name}}",
+    "large": "Large files in {{name}}"
   },
   "state": {
     "queued": "Waiting for another scan",
@@ -51,7 +56,12 @@
       "one": "{{count}} empty item",
       "other": "{{count}} empty items"
     },
-    "emptyNone": "Nothing empty found"
+    "emptyNone": "Nothing empty found",
+    "largeDone": {
+      "one": "{{count}} large file · {{size}}",
+      "other": "{{count}} large files · {{size}}"
+    },
+    "largeNone": "No large files"
   },
   "started": "Scanning {{name}}",
   "startedHint": "You can keep working; progress is in the task list.",
@@ -66,7 +76,8 @@
     "exact": "Exact duplicates",
     "visual": "Visually similar",
     "emptyFile": "Empty files",
-    "emptyFolder": "Empty folders"
+    "emptyFolder": "Empty folders",
+    "largeFile": "Large files"
   },
   "files": {
     "one": "{{count}} file",
@@ -103,7 +114,8 @@
   "noneHint": {
     "exact": "Every file in this location is unique.",
     "visual": "No similar pictures were found in this location.",
-    "empty": "No empty files or folders were found here."
+    "empty": "No empty files or folders were found here.",
+    "large": "No files of this size were found here."
   },
   "allHandled": "The duplicates found by this scan are gone or have changed.",
   "emptyTitle": "No scans yet",
@@ -166,5 +178,23 @@
     "find": "Find empty files and folders",
     "findHere": "Find empty files and folders here"
   },
-  "selectionTools": "Selection & view options"
+  "selectionTools": "Selection & view options",
+  "largeHint": "Files of {{size}} or more, largest first. Review them and move the ones you no longer need to Trash.",
+  "largeItems": {
+    "title": "Large files",
+    "description": "Find the files that take up the most space and review them before removing anything.",
+    "newHint": "Add the folders or drives to check, including their subfolders, or leave it empty to check all locations.",
+    "emptyTitle": "No scans yet",
+    "emptyHint": "Start a scan above, or right-click a folder or drive and choose “Find large files”.",
+    "find": "Find large files",
+    "findHere": "Find large files here",
+    "dialogHint": "Lists files in {{name}} of at least this size, largest first.",
+    "minSize": "Minimum file size",
+    "minSizeRange": "Enter a size from 1 MB to 1024 GB.",
+    "unit": "Unit",
+    "units": {
+      "MB": "MB",
+      "GB": "GB"
+    }
+  }
 }

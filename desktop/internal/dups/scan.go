@@ -23,9 +23,9 @@ import (
 )
 
 // Limits of one scan; variables so tests can lower them.
-type Limits struct{ Files, Images, Groups, Empty int }
+type Limits struct{ Files, Images, Groups, Empty, Large int }
 
-var DefaultLimits = Limits{Files: 500_000, Images: 20_000, Groups: 2_000, Empty: 10_000}
+var DefaultLimits = Limits{Files: 500_000, Images: 20_000, Groups: 2_000, Empty: 10_000, Large: 10_000}
 
 const (
 	headBytes   = 64 << 10
@@ -47,7 +47,8 @@ type Scan struct {
 	FolderID         string   `json:"folderId"` // first of FolderIDs, for older clients
 	FolderName       string   `json:"folderName"`
 	Mode             string   `json:"mode"`
-	Empty            []string `json:"empty"` // what an empty scan looks for; nil for other modes
+	Empty            []string `json:"empty"`   // what an empty scan looks for; nil for other modes
+	MinSize          *int64   `json:"minSize"` // smallest size a large scan lists; nil for other modes
 	Status           string   `json:"status"`
 	Phase            string   `json:"phase"`
 	Processed        int      `json:"processed"`
@@ -95,7 +96,7 @@ func Rematch(it []Entry) []Entry {
 type Group struct {
 	ID    string
 	Exact bool
-	Kind  string // set by empty scans: "emptyFile" or "emptyFolder"
+	Kind  string // set by empty and large scans: "emptyFile", "emptyFolder" or "largeFile"
 	Items []Entry
 }
 
@@ -168,12 +169,13 @@ func active(status string) bool {
 }
 
 // Start queues a scan of roots for a user. ids and names describe the chosen
-// folders; empty lists what an "empty" scan looks for (nil for other modes).
-func (m *Manager) Start(user int64, ids, names []string, mode string, empty []string, sb *fsx.Sandbox, roots []string) Scan {
+// folders; empty lists what an "empty" scan looks for (nil for other modes) and
+// minSize is the smallest size a "large" scan lists (ignored for other modes).
+func (m *Manager) Start(user int64, ids, names []string, mode string, empty []string, minSize int64, sb *fsx.Sandbox, roots []string) Scan {
 	id := make([]byte, 12)
 	_, _ = rand.Read(id)
 	ctx, cancel := context.WithCancel(context.Background())
-	j := &job{user: user, ctx: ctx, cancel: cancel, lim: m.Limits, slots: m.slots, info: Scan{ID: hex.EncodeToString(id), FolderIDs: ids, FolderNames: names, FolderID: ids[0], FolderName: names[0], Mode: mode, Empty: empty, Status: "queued", Phase: "listing", StartedAt: now()}}
+	j := &job{user: user, ctx: ctx, cancel: cancel, lim: m.Limits, slots: m.slots, info: Scan{ID: hex.EncodeToString(id), FolderIDs: ids, FolderNames: names, FolderID: ids[0], FolderName: names[0], Mode: mode, Empty: empty, MinSize: minSizeOf(mode, minSize), Status: "queued", Phase: "listing", StartedAt: now()}}
 	j.resumed = sync.NewCond(&j.mu)
 	m.mu.Lock()
 	m.jobs = append(m.jobs, j)
@@ -396,6 +398,18 @@ func (m *Manager) run(j *job, sb *fsx.Sandbox, roots []string) {
 		j.end("error")
 		return
 	}
+	if j.info.Mode == "large" {
+		for i := range groups {
+			groups[i].ID = "large"
+			j.info.DuplicateCount += len(groups[i].Items)
+			for _, e := range groups[i].Items {
+				j.info.ReclaimableBytes += e.Size
+			}
+		}
+		j.groups, j.info.GroupCount = groups, len(groups)
+		j.end("done")
+		return
+	}
 	if j.info.Mode == "empty" {
 		for i := range groups {
 			groups[i].ID = "g" + hex.EncodeToString([]byte{0, 0, byte(i)})
@@ -438,6 +452,9 @@ func (j *job) scan(sb *fsx.Sandbox, roots []string) ([]Group, error) {
 	if j.info.Mode == "empty" {
 		return j.empty(roots)
 	}
+	if j.info.Mode == "large" {
+		return j.large(sb, roots)
+	}
 	list, err := j.list(sb, roots)
 	if err != nil {
 		return nil, err
@@ -452,6 +469,7 @@ func (j *job) scan(sb *fsx.Sandbox, roots []string) ([]Group, error) {
 // protected trees, empty files and cloud placeholders are skipped.
 func (j *job) list(sb *fsx.Sandbox, roots []string) ([]file, error) {
 	var out []file
+	seen := diskSet{} // large scans: two hard links to one file count once
 	isRoot := map[string]bool{}
 	for _, r := range roots {
 		isRoot[filepath.Clean(r)] = true
@@ -493,6 +511,13 @@ func (j *job) list(sb *fsx.Sandbox, roots []string) ([]file, error) {
 			}
 			if cloudOnly(info) { // reading it would download it
 				j.update(func(s *Scan) { s.Skipped++ })
+				return nil
+			}
+			if j.info.Mode == "large" {
+				j.update(func(s *Scan) { s.Processed++; s.FilesFound++ })
+				if info.Size() >= *j.info.MinSize && !seen.dup(p) {
+					out = j.keepLargest(append(out, file{p, info.Size(), info.ModTime()}))
+				}
 				return nil
 			}
 			limit := j.lim.Files

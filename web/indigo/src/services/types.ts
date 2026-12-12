@@ -140,7 +140,7 @@ export interface TaskService {
 /** Background duplicate scans on the host; they only read (docs/API.md "Duplicate scans"). */
 export interface DuplicateService {
   /** Folder or drive ids; null = every location of the user. */
-  startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[]): Promise<DuplicateScan>;
+  startScan(folderIds: string[] | null, mode: DuplicateMode, empty?: EmptyKind[], minSize?: number): Promise<DuplicateScan>;
   getScans(): Promise<DuplicateScan[]>;
   getScan(id: string): Promise<{ scan: DuplicateScan; groups: DuplicateGroup[] }>;
   controlScan(id: string, action: 'pause' | 'resume' | 'cancel'): Promise<DuplicateScan>;

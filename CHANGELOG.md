@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Large Files page under Clean up (and "Find large files" in the folder and drive menus): lists files of at least a chosen size (MB or GB, 500 MB by default, the last size is remembered), largest first, for review and removal through the Trash. API: duplicate scan mode `large` with `minSize`, group kind `largeFile` (both hosts).
 - Rename several files and folders at once (context menu, selection bar or F2): a name template with `{name}` and a numbered `{n}` (start and digits), or a prefix and suffix; files keep their extension, a live preview shows every new name and blocks clashes. Uses the existing rename endpoint, no API change.
 - Empty Files & Folders page (sidebar, and a folder or drive's context menu): finds zero-byte files, folders with no files inside, or both, for review and cleanup through the Trash. API: duplicate scan mode `empty` with `empty: ["files" | "folders"]`, group kinds `emptyFile` / `emptyFolder` (both hosts).
 - Shortcuts open what they point to: Windows `.lnk` and `.url`, freedesktop `.desktop` links and symbolic links. The host checks the target is inside the user's locations; web links open in a new tab after asking. API: `GET /files/{id}/link-target` (both hosts).

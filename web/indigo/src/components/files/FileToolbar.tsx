@@ -14,6 +14,7 @@ import {
   ClipboardPaste,
   Copy,
   CopyCheck,
+  ArrowDownWideNarrow,
   FolderX,
   CopyPlus,
   MonitorUp,
@@ -147,6 +148,7 @@ export const FileToolbar = forwardRef<HTMLInputElement, ToolbarProps>(function F
     { key: 'sep', separator: true },
     { key: 'dupes', label: t('duplicates.findHere'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(folder) },
     { key: 'empty', label: t('duplicates.emptyItems.findHere'), icon: <FolderX />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findEmpty(folder) },
+    { key: 'large', label: t('duplicates.largeItems.findHere'), icon: <ArrowDownWideNarrow />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findLarge(folder) },
     { key: 'refresh', label: t('files.toolbar.refresh'), icon: <RefreshCw />, onSelect: onRefresh },
     { key: 'keys', label: t('files.toolbar.shortcuts'), icon: <Keyboard />, shortcut: '?', onSelect: () => dialogs.shortcuts() },
   ];

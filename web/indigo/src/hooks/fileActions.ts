@@ -249,6 +249,19 @@ export const fileActions = {
     await startScan(folders.length ? folders.map((f) => f.id) : null, 'empty', ['files', 'folders']);
   },
 
+  /** Scans folders or drives (none = every location) for files of at least a chosen size. */
+  async findLarge(folder: { id: string; name: string } | { id: string; name: string }[] | null) {
+    if (!guardWrite('files.read')) return;
+    const folders = folder === null ? [] : Array.isArray(folder) ? folder.slice(0, 20) : [folder];
+    const name = !folders.length ? t('duplicates.allLocations') : folders.length === 1 ? folders[0].name : t('duplicates.folderCount', { count: folders.length });
+    const minSize = await dialogs.largeScan(name);
+    if (minSize) await startScan(folders.length ? folders.map((f) => f.id) : null, 'large', undefined, minSize);
+  },
+
+  async findLargeIn(folderId: string | null) {
+    await fileActions.findLarge(folderId ? { id: folderId, name: await folderName(folderId) } : null);
+  },
+
   async findEmptyIn(folderId: string | null) {
     await fileActions.findEmpty(folderId ? { id: folderId, name: await folderName(folderId) } : null);
   },

@@ -5,6 +5,7 @@ import { ChevronRight, Copy, CopyPlus, FolderPlus, Pencil, FileWarning, Folder, 
 import { useDialogs, type DialogRequest } from '../../stores/dialogStore';
 import { Modal } from '../common/Modal';
 import { BulkRenameDialog } from './BulkRenameDialog';
+import { LargeScanDialog } from './LargeScanDialog';
 import { Badge, Button, Input, Kbd, Select, LoadingState } from '../common/ui';
 import { fileService, shareService, USE_MOCK_API } from '../../services';
 import { useServiceQuery } from '../../hooks/useServiceQuery';
@@ -826,6 +827,8 @@ export function DialogHost() {
             return <InfoDialog key={key} r={r} />;
           case 'infoMany':
             return <InfoManyDialog key={key} r={r} />;
+          case 'largeScan':
+            return <LargeScanDialog key={key} r={r} />;
           case 'bulkRename':
             return <BulkRenameDialog key={key} r={r} />;
           case 'shortcuts':

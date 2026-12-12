@@ -184,24 +184,25 @@ An admin can have the host device shut down once its pending work is done. It is
 
 ## Duplicate scans (desktop and Android hosts)
 
-Background jobs that find duplicate files, or empty files and folders, below a folder or volume. They never change files: deleting uses `POST /files/delete` after the user reviewed the result. All routes need `files.read`, and each user sees only their own scans.
+Background jobs that find duplicate files, empty files and folders, or large files, below a folder or volume. They never change files: deleting uses `POST /files/delete` after the user reviewed the result. All routes need `files.read`, and each user sees only their own scans.
 
 | Route | Result |
 |---|---|
-| `POST /duplicates/scans` `{ folderIds: string[], mode: "exact" \| "visual" \| "empty", empty?: ("files" \| "folders")[] }` | `202 DuplicateScan`. `empty` applies to mode `empty` only (default both; 400 when empty or unknown) and is ignored for other modes. 1 to 20 folders or drives; `["root"]` = every location of the user. Folders inside another chosen folder are scanned once. The older `{ folderId }` (one id) is still accepted. |
+| `POST /duplicates/scans` `{ folderIds: string[], mode: "exact" \| "visual" \| "empty" \| "large", empty?: ("files" \| "folders")[], minSize?: number }` | `202 DuplicateScan`. `empty` applies to mode `empty` only (default both; 400 when empty or unknown) and is ignored for other modes. `minSize` (bytes) applies to mode `large` only: required, an integer from 1 MiB (1 048 576) to 1 TiB (1 099 511 627 776), otherwise 400 `invalid`; ignored for other modes. 1 to 20 folders or drives; `["root"]` = every location of the user. Folders inside another chosen folder are scanned once. The older `{ folderId }` (one id) is still accepted. |
 | `GET /duplicates/scans` | `DuplicateScan[]`, newest first |
 | `GET /duplicates/scans/{id}` | `{ scan: DuplicateScan, groups: DuplicateGroup[] }`; `groups` is empty until `done` |
 | `POST /duplicates/scans/{id}/{pause\|resume\|cancel}` | `200 DuplicateScan`; 409 `invalid_state` when the action does not apply |
 | `DELETE /duplicates/scans/{id}` | `204`; cancels it first when active |
 
-- **`DuplicateScan`** `{ id, folderIds, folderNames, folderId, folderName, mode, empty, status, phase, processed, total, filesFound, skipped, groupCount, duplicateCount, reclaimableBytes, truncated, startedAt, finishedAt, error }`
+- **`DuplicateScan`** `{ id, folderIds, folderNames, folderId, folderName, mode, empty, minSize, status, phase, processed, total, filesFound, skipped, groupCount, duplicateCount, reclaimableBytes, truncated, startedAt, finishedAt, error }`
   - `folderIds` / `folderNames`: the scanned folders as requested (`["root"]` / `[""]` for every location). `folderId` and `folderName` repeat the first one, for older clients.
   - `status`: `queued`, `running`, `paused`, `done`, `cancelled` or `error`. At most 2 scans run at a time; others are `queued`. A paused scan gives its slot back and is `queued` again after `resume` until one is free.
   - `phase`: `listing` (`total` is 0: unknown), `hashing`, `comparing`. `processed` / `total` count files of the current phase.
   - `skipped`: files and folders that could not be read or decoded. `truncated`: a limit below was reached.
   - `empty`: what an `empty` scan looks for (`["files"]`, `["folders"]` or both); `null` for other modes.
+  - `minSize`: the smallest size in bytes a `large` scan lists; `null` for other modes.
   - `finishedAt` and `error` are `null` when they do not apply.
-- **`DuplicateGroup`** `{ id, kind: "exact" | "visual" | "emptyFile" | "emptyFolder", items: DuplicateItem[] }`. Items are sorted best first (visual: most pixels, then largest; exact: oldest modification time).
+- **`DuplicateGroup`** `{ id, kind: "exact" | "visual" | "emptyFile" | "emptyFolder" | "largeFile", items: DuplicateItem[] }`. Items are sorted best first (visual: most pixels, then largest; exact: oldest modification time).
 - **`DuplicateItem`** = `FileItem` plus `similarity` (0-100 compared with the first item), `width`, `height` (`null` for exact scans) and `exactSet` (a number shared by byte-identical items of the group, `null` when the item has no identical twin).
   - `kind` is `exact` only when every item of the group is byte-identical.
 - **Listing:** recursive, inside the user's locations. Links and junctions, Lanova's trash, hidden or dot entries, protected trees and empty files are skipped. Two hard links to one file count once.
@@ -219,6 +220,10 @@ Background jobs that find duplicate files, or empty files and folders, below a f
   - Lanova's trash, links, junctions and protected trees are not entered; hidden and dot files are not listed as empty files.
   - `phase` is always `listing`; `filesFound` counts listed files and folders, `groupCount` the groups, `duplicateCount` the items found, `reclaimableBytes` is 0. Limit: 10 000 items per kind (`truncated`).
   - `GET /duplicates/scans/{id}` keeps only items that still exist and are still empty; a group stays while it has at least 1 item.
+- **`large`:** finds files of at least `minSize` bytes, to see what takes up space. Result: at most one group of kind `largeFile` (id `large`) with 1 or more items sorted by size, largest first, then location and name. Items have `similarity` 100, `width` / `height` / `exactSet` `null`.
+  - Listing as above (hidden and dot files, links, junctions, Lanova's trash and protected trees are left out; two hard links to one file count once).
+  - `phase` is always `listing`; `filesFound` counts listed files, `groupCount` the groups (0 or 1), `duplicateCount` the items found, `reclaimableBytes` their total size. Limit: the 10 000 largest files (`truncated`).
+  - `GET /duplicates/scans/{id}` keeps only items that still exist unchanged (size and modification time); the group stays while it has at least 1 item.
 - Progress is polled (about once a second while a scan is active).
 
 ## Background tasks (desktop and Android hosts)

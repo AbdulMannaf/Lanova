@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"os"
 	"slices"
@@ -49,10 +50,20 @@ func (a *API) startDuplicateScan(w http.ResponseWriter, r *http.Request, c *reqC
 		FolderIDs []string
 		Mode      string
 		Empty     *[]string
+		MinSize   *float64
 	}
-	if err := decode(r, &body); err != nil || (body.Mode != "exact" && body.Mode != "visual" && body.Mode != "empty") {
+	if err := decode(r, &body); err != nil || (body.Mode != "exact" && body.Mode != "visual" && body.Mode != "empty" && body.Mode != "large") {
 		writeErr(w, http.StatusBadRequest, "invalid", "Invalid request.")
 		return
+	}
+	var minSize int64
+	if body.Mode == "large" {
+		const lo, hi = 1 << 20, 1 << 40
+		if body.MinSize == nil || *body.MinSize != math.Trunc(*body.MinSize) || *body.MinSize < lo || *body.MinSize > hi {
+			writeErr(w, http.StatusBadRequest, "invalid", "Choose a minimum size from 1 MiB to 1 TiB.")
+			return
+		}
+		minSize = int64(*body.MinSize)
 	}
 	var empty []string
 	if body.Mode == "empty" {
@@ -105,7 +116,7 @@ func (a *API) startDuplicateScan(w http.ResponseWriter, r *http.Request, c *reqC
 		}
 		ids, names, paths = append(ids, it.ID), append(names, it.Name), append(paths, dir)
 	}
-	writeJSON(w, http.StatusAccepted, a.dups.Start(c.user.ID, ids, names, body.Mode, empty, c.sb, dups.Roots(paths)))
+	writeJSON(w, http.StatusAccepted, a.dups.Start(c.user.ID, ids, names, body.Mode, empty, minSize, c.sb, dups.Roots(paths)))
 }
 
 func (a *API) duplicateScans(w http.ResponseWriter, r *http.Request, c *reqCtx) {
@@ -132,6 +143,12 @@ func (a *API) duplicateScan(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	}
 	out := []duplicateGroup{}
 	for _, g := range groups {
+		if g.Kind == "largeFile" {
+			if dg, ok := largeGroup(c, g, stars); ok {
+				out = append(out, dg)
+			}
+			continue
+		}
 		if g.Kind != "" {
 			if dg, ok := emptyGroup(c, g, stars); ok {
 				out = append(out, dg)
@@ -185,6 +202,20 @@ func emptyGroup(c *reqCtx, g dups.Group, stars map[string]bool) (duplicateGroup,
 				continue
 			}
 		} else if !info.Mode().IsRegular() || info.Size() != 0 {
+			continue
+		}
+		dg.Items = append(dg.Items, duplicateItem{Item: files.NewItem(c.sb, e.Path, info, stars), Similarity: 100})
+	}
+	return dg, len(dg.Items) > 0
+}
+
+// largeGroup keeps the items of a large scan that still exist unchanged and
+// the user may still see.
+func largeGroup(c *reqCtx, g dups.Group, stars map[string]bool) (duplicateGroup, bool) {
+	dg := duplicateGroup{ID: g.ID, Kind: g.Kind, Items: []duplicateItem{}}
+	for _, e := range g.Items {
+		info, err := os.Lstat(e.Path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() != e.Size || !info.ModTime().Equal(e.ModTime) || c.sb.Check(e.Path) != nil {
 			continue
 		}
 		dg.Items = append(dg.Items, duplicateItem{Item: files.NewItem(c.sb, e.Path, info, stars), Similarity: 100})

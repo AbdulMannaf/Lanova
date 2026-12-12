@@ -209,7 +209,7 @@ class DuplicatesApiTest {
         assertTrue(s.str("finishedAt").endsWith("Z"))
         assertEquals(
             setOf(
-                "id", "folderIds", "folderNames", "folderId", "folderName", "mode", "empty", "status", "phase", "processed", "total", "filesFound", "skipped", "groupCount",
+                "id", "folderIds", "folderNames", "folderId", "folderName", "mode", "empty", "minSize", "status", "phase", "processed", "total", "filesFound", "skipped", "groupCount",
                 "duplicateCount", "reclaimableBytes", "truncated", "startedAt", "finishedAt", "error",
             ),
             s.keys,
@@ -265,6 +265,77 @@ class DuplicatesApiTest {
             assertEquals(400, c.post("", """{"folderId":"root","mode":"empty","empty":$bad}""").status.value)
         }
         assertEquals(JsonNull, obj(c.post("", """{"folderId":"root","mode":"exact","empty":["files"]}"""))["empty"])
+    }
+
+    private fun putSize(rel: String, size: Long, modified: Long = 0) = File(root, rel).apply {
+        parentFile!!.mkdirs()
+        java.io.RandomAccessFile(this, "rw").use { it.setLength(size) }
+        if (modified > 0) setLastModified(modified)
+    }
+
+    @Test fun largeFiles() = run { c ->
+        val mib = 1L shl 20
+        putSize("b/big.bin", 3 * mib, 2_000_000)
+        putSize("a/Two.bin", 2 * mib); putSize("a/one.bin", 2 * mib); putSize("A0/x.bin", 2 * mib)
+        putSize("a/exact.bin", mib)
+        putSize("a/small.bin", mib - 1)
+        putSize(".hidden.bin", 4 * mib); putSize(".lanova-trash/ab/t.bin", 4 * mib); putSize("Android/data/app/p.bin", 4 * mib)
+        put("note.txt", "x")
+
+        val post = c.post("", """{"folderId":"root","mode":"large","minSize":$mib}""")
+        assertEquals(202, post.status.value)
+        assertEquals(mib, obj(post).num("minSize"))
+        val r = c.await(obj(post).str("id"))
+        val s = scan(r)
+        assertEquals("large", s.str("mode"))
+        assertEquals("listing", s.str("phase"))
+        assertEquals(JsonNull, s["empty"])
+        val g = groups(r).single()
+        assertEquals("large", g.str("id"))
+        assertEquals("largeFile", g.str("kind"))
+        assertEquals(listOf("big.bin", "x.bin", "one.bin", "Two.bin", "exact.bin"), names(g)) // size, then location and name
+        val item = items(g)[0]
+        assertEquals(100, item.num("similarity").toInt())
+        assertEquals(JsonNull, item["exactSet"]); assertEquals(JsonNull, item["width"]); assertEquals(JsonNull, item["height"])
+        assertEquals(7, s.num("filesFound"))
+        assertEquals(1, s.num("groupCount"))
+        assertEquals(5, s.num("duplicateCount"))
+        assertEquals(10 * mib, s.num("reclaimableBytes"))
+        assertEquals("false", s.str("truncated"))
+
+        // Re-check: gone or changed files are left out; the group stays with a single item.
+        File(root, "a/Two.bin").delete(); File(root, "a/one.bin").delete(); File(root, "A0/x.bin").delete()
+        File(root, "b/big.bin").setLastModified(3_000_000)
+        assertEquals(listOf(listOf("exact.bin")), groups(c.result(s.str("id"))).map(::names))
+        File(root, "a/exact.bin").delete()
+        assertEquals(0, groups(c.result(s.str("id"))).size)
+
+        // Nothing large: no group.
+        val none = c.post("", """{"folderId":"root","mode":"large","minSize":${100 * mib}}""")
+        assertEquals(0, groups(c.await(obj(none).str("id"))).size)
+    }
+
+    @Test fun largeScanLimitAndMinSize() {
+        limits = DuplicateLimits(large = 2)
+        run { c ->
+            val mib = 1L shl 20
+            for (n in 1..3) putSize("f$n", n * mib)
+            val r = c.await(obj(c.post("", """{"folderId":"root","mode":"large","minSize":$mib}""")).str("id"))
+            assertEquals(listOf("f3", "f2"), names(groups(r).single())) // the largest kept
+            assertEquals("true", scan(r).str("truncated"))
+            assertEquals(2, scan(r).num("duplicateCount"))
+            assertEquals(5 * mib, scan(r).num("reclaimableBytes"))
+            assertEquals(3, scan(r).num("filesFound"))
+
+            for (bad in listOf("", ""","minSize":null""", ""","minSize":"1048576"""", ""","minSize":1048575""",
+                    ""","minSize":1099511627777""", ""","minSize":1.5e6""", ""","minSize":2097152.5""")) {
+                assertEquals(400, c.post("", """{"folderId":"root","mode":"large"$bad}""").status.value)
+            }
+            assertEquals(1099511627776L, obj(c.post("", """{"folderId":"root","mode":"large","minSize":1099511627776}""")).num("minSize"))
+            // Ignored for other modes.
+            assertEquals(JsonNull, obj(c.post("", """{"folderId":"root","mode":"exact","minSize":5}"""))["minSize"])
+            assertEquals(JsonNull, obj(c.post("", """{"folderId":"root","mode":"empty","minSize":"x"}"""))["minSize"])
+        }
     }
 
     @Test fun badRequestsAndMissingPermission() = run { c ->
