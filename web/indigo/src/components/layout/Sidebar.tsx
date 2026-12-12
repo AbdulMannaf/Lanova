@@ -57,9 +57,10 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
     ));
 
   return (
-    // The whole sidebar scrolls when the menu grows (Clean up open), so recent tasks keep their height.
-    <div className="flex h-full flex-col overflow-y-auto">
-      <nav className="flex shrink-0 flex-col gap-0.5 p-2" aria-label={t('layout.nav.main')}>
+    // Only the menu scrolls when it grows (Clean up open); recent tasks keep a usable height and
+    // the storage card stays in place.
+    <div className="flex h-full flex-col">
+      <nav className="flex min-h-0 shrink flex-col gap-0.5 overflow-y-auto p-2" aria-label={t('layout.nav.main')}>
         {NAV.map(({ to, labelKey, icon: Icon, end }) => {
           const label = t(labelKey);
           const item = (
@@ -111,7 +112,7 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
 
       <div className="mx-3 h-px bg-line" />
 
-      <div className="min-h-44 flex-1 p-2">
+      <div className="min-h-44 flex-1 overflow-auto p-2">
         {!collapsed && (
           <div className="flex items-center justify-between px-2.5 pt-1 pb-1.5">
             <span className="text-[11px] font-semibold tracking-wider text-faint uppercase">{t('layout.sidebar.recentTasks')}</span>

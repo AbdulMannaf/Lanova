@@ -88,10 +88,11 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
   };
 
   return (
-    // The whole sidebar scrolls when the menu grows (Clean up open), so recent tasks keep their height.
-    <div className="flex h-full flex-col overflow-y-auto">
+    // Only the menu scrolls when it grows (Clean up open); recent tasks keep a usable height and
+    // the storage card stays in place.
+    <div className="flex h-full flex-col">
       {header}
-      <nav className="flex shrink-0 flex-col gap-0.5 px-3 pb-2" aria-label={t('layout.nav.main')}>
+      <nav className="flex min-h-0 shrink flex-col gap-0.5 overflow-y-auto px-3 pb-2" aria-label={t('layout.nav.main')}>
         {NAV.map(({ to, labelKey, icon: Icon, end }) => [
           to === '/trash' && (
             <div key="tools" className="flex flex-col gap-0.5">
@@ -128,7 +129,7 @@ function DrawerBody({ onNavigate, header }: { onNavigate?: () => void; header: R
         ])}
       </nav>
 
-      <div className="min-h-44 flex-1 px-3 py-2">
+      <div className="min-h-44 flex-1 overflow-auto px-3 py-2">
         <div className="flex items-center justify-between px-4 pt-2 pb-1">
           <span className="text-[13px] font-medium text-muted">{t('layout.sidebar.recentTasks')}</span>
           <button type="button" onClick={openTasks} className="!rounded-full px-2 py-1 text-[12.5px] font-medium text-accent hover:bg-hover">
