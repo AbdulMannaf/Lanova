@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- The browser tab is titled "Lanova - <device name>" after sign-in, so tabs of several hosts can be told apart.
 - Uploads ask before overwriting or mixing: an existing folder can be merged, renamed or skipped; an existing file replaced (the old one goes to Trash), kept under a new name, or skipped, each with "do the same for the rest". A file kept next to one of the same size is hashed in the browser (SHA-256 in a worker, any size, plain HTTP included) and compared with the host's hash, so an exact copy can be skipped before it is sent.
 - API: `replace` per file in `POST /uploads` and `GET /files/{id}/hash`, on the desktop and Android hosts.
 - Task list: each task has a collapsible "Details" section with its source and destination (host paths for moves, copies, duplicates, compress, extract, Trash and delete, read before the task starts; uploaded files and the target folder; downloaded items; the folders a scan covers, with its minimum size or what an empty-items scan looks for).
