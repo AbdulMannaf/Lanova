@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowDownWideNarrow, CheckCheck, ChevronDown, SlidersHorizontal, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { ArrowDownWideNarrow, CheckCheck, FolderTree, ChevronDown, SlidersHorizontal, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { duplicateService, fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
 import { canWrite, fileActions } from '../hooks/fileActions';
@@ -334,6 +334,8 @@ function Results({ scan }: { scan: DuplicateScan }) {
   }, [rawGroups, located]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [byFolderOpen, setByFolderOpen] = useState(false);
+  // Select by folder group: one panel open at a time.
+  const [byGroupOpen, setByGroupOpen] = useState(false);
   // Select by folder leaves one copy of a group unselected when every copy is in the chosen folders.
   const [keepOne, setKeepOne] = useState(true);
   // Show every group, or only those with at least one file selected.
@@ -344,10 +346,10 @@ function Results({ scan }: { scan: DuplicateScan }) {
   // Bring the folder list into view when it opens, below the sticky toolbar rather than under it.
   useEffect(() => {
     const el = byFolderRef.current;
-    if (!byFolderOpen || !el) return;
+    if (!(byFolderOpen || byGroupOpen) || !el) return;
     el.style.scrollMarginTop = `${(toolbarRef.current?.offsetHeight ?? 0) + 8}px`;
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [byFolderOpen]);
+  }, [byFolderOpen, byGroupOpen]);
   const [limit, setLimit] = useState(PAGE);
   const visual = scan.mode === 'visual';
   const emptyMode = scan.mode === 'empty';
@@ -389,6 +391,30 @@ function Results({ scan }: { scan: DuplicateScan }) {
     const cut = commonFolderPrefix(list.map((f) => f.location));
     return list.map((f) => ({ ...f, short: cut ? `…${f.location.slice(cut)}` : f.location }));
   })();
+  // Folder groups: duplicate groups whose copies lie in exactly the same folders. Ticking a folder
+  // of a folder group selects its copies in those groups only, not elsewhere in that folder.
+  const byGroup = (() => {
+    if (listMode) return [];
+    const m = new Map<string, { key: string; groups: number; free: number; folders: Map<string, { key: string; location: string; ids: string[] }> }>();
+    for (const g of groups) {
+      const items = g.items.filter((i) => !locked(i));
+      if (!items.length) continue;
+      const key = [...new Set(items.map((i) => i.parentId ?? 'root'))].sort().join('|');
+      const e = m.get(key) ?? { key, groups: 0, free: 0, folders: new Map() };
+      e.groups++;
+      e.free += g.items.slice(1).reduce((n, i) => n + i.size, 0);
+      for (const i of items) {
+        const fk = i.parentId ?? 'root';
+        const f = e.folders.get(fk) ?? { key: fk, location: i.location || t('actions.home'), ids: [] };
+        f.ids.push(i.id);
+        e.folders.set(fk, f);
+      }
+      m.set(key, e);
+    }
+    const list = [...m.values()].sort((a, b) => b.groups - a.groups || b.free - a.free);
+    const cut = commonFolderPrefix(list.flatMap((e) => [...e.folders.values()].map((f) => f.location)));
+    return list.map((e) => ({ ...e, folders: [...e.folders.values()].sort((a, b) => a.location.localeCompare(b.location)).map((f) => ({ ...f, short: cut ? `…${f.location.slice(cut)}` : f.location })) }));
+  })();
   const folderState = (ids: string[]) => (ids.every((id) => sel.has(id)) ? 'all' : ids.some((id) => sel.has(id)) ? 'some' : 'none');
   const toggleFolder = (ids: string[]) => {
     const removeAll = () => {
@@ -411,6 +437,16 @@ function Results({ scan }: { scan: DuplicateScan }) {
     if (n.size === sel.size && [...n].every((id) => sel.has(id))) return removeAll();
     setSel(n);
   };
+  /** Guards against selecting every copy of a file when all its copies are in the chosen folders. */
+  const keepOneSwitch = (
+    <div className={cn('mb-2 flex items-start gap-3 rounded-md border border-line px-3 py-2', listMode && 'hidden')}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12.5px] font-medium">{t('duplicates.byFolder.keepOne')}</span>
+        <span className="block text-[12px] text-muted">{t('duplicates.byFolder.keepOneHint')}</span>
+      </span>
+      <Switch checked={keepOne} onChange={setKeepOne} label={t('duplicates.byFolder.keepOne')} />
+    </div>
+  );
   const shown = onlySelected ? groups.filter((g) => g.items.some((i) => sel.has(i.id))) : groups;
 
   const remove = async () => {
@@ -477,8 +513,13 @@ function Results({ scan }: { scan: DuplicateScan }) {
               </Button>
             )}
             {byFolder.length > 1 && (
-              <Button size="sm" icon={<FolderCheck className="size-3.5" />} aria-expanded={byFolderOpen} onClick={() => setByFolderOpen((v) => !v)}>
+              <Button size="sm" icon={<FolderCheck className="size-3.5" />} aria-expanded={byFolderOpen} onClick={() => (setByFolderOpen((v) => !v), setByGroupOpen(false))}>
                 {t('duplicates.byFolder.button')}
+              </Button>
+            )}
+            {byGroup.length > 0 && (
+              <Button size="sm" icon={<FolderTree className="size-3.5" />} aria-expanded={byGroupOpen} onClick={() => (setByGroupOpen((v) => !v), setByFolderOpen(false))}>
+                {t('duplicates.byGroup.button')}
               </Button>
             )}
             <div className="flex items-center rounded-md border border-line p-0.5 text-[12px]" role="group" aria-label={t('duplicates.show.label')}>
@@ -513,14 +554,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
             </IconButton>
           </div>
           <p className="mb-2 text-[12px] text-muted">{t('duplicates.byFolder.hint')}</p>
-          {/* Guards against selecting every copy of a file when all its copies are in the chosen folders. */}
-          <div className={cn('mb-2 flex items-start gap-3 rounded-md border border-line px-3 py-2', listMode && 'hidden')}>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[12.5px] font-medium">{t('duplicates.byFolder.keepOne')}</span>
-              <span className="block text-[12px] text-muted">{t('duplicates.byFolder.keepOneHint')}</span>
-            </span>
-            <Switch checked={keepOne} onChange={setKeepOne} label={t('duplicates.byFolder.keepOne')} />
-          </div>
+          {keepOneSwitch}
           <ul className="grid max-h-72 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-x-hidden overflow-y-auto">
             {byFolder.map((f) => {
               const st = folderState(f.ids);
@@ -545,6 +579,50 @@ function Results({ scan }: { scan: DuplicateScan }) {
             })}
           </ul>
         </Card>
+        </div>
+      )}
+      {byGroupOpen && byGroup.length > 0 && (
+        <div ref={byFolderRef} className="min-w-0">
+          <Card className="p-3">
+            <div className="mb-2 flex items-center gap-2">
+              <p className="mr-auto text-[13px] font-medium">{t('duplicates.byGroup.title')}</p>
+              <IconButton size="sm" label={t('common.actions.close')} onClick={() => setByGroupOpen(false)} className="size-6">
+                <X className="size-3.5" />
+              </IconButton>
+            </div>
+            <p className="mb-2 text-[12px] text-muted">{t('duplicates.byGroup.hint')}</p>
+            {keepOneSwitch}
+            <ul className="grid max-h-96 grid-cols-[minmax(0,1fr)] gap-2 overflow-x-hidden overflow-y-auto">
+              {byGroup.map((e) => (
+                <li key={e.key} className="min-w-0 rounded-md border border-line p-2">
+                  <p className="mb-1 flex flex-wrap items-center gap-x-2 px-1 text-[12px] text-muted tabular-nums">
+                    <span className="font-medium text-fg">{e.folders.length > 1 ? t('duplicates.byGroup.folders', { count: e.folders.length }) : t('duplicates.byGroup.oneFolder')}</span>
+                    <span>{t('duplicates.byGroup.groups', { count: e.groups })}</span>
+                    <span>{t('duplicates.reclaim', { size: formatBytes(e.free) })}</span>
+                  </p>
+                  {e.folders.map((f) => {
+                    const st = folderState(f.ids);
+                    return (
+                      <label key={f.key} className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] hover:bg-hover">
+                        <input
+                          type="checkbox"
+                          checked={st === 'all'}
+                          ref={(el) => {
+                            if (el) el.indeterminate = st === 'some';
+                          }}
+                          onChange={() => toggleFolder(f.ids)}
+                          className="size-4 shrink-0 accent-[var(--c-accent)]"
+                        />
+                        <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]" title={f.location}>{f.short}</span>
+                        <PathInfo path={f.location} />
+                        <span className="shrink-0 text-[12px] text-muted tabular-nums">{t('duplicates.byFolder.count', { count: f.ids.length })}</span>
+                      </label>
+                    );
+                  })}
+                </li>
+              ))}
+            </ul>
+          </Card>
         </div>
       )}
       {onlySelected && !shown.length && <p className="py-6 text-center text-[13px] text-muted">{t('duplicates.show.none')}</p>}

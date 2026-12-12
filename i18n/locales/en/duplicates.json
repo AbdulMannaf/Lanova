@@ -196,5 +196,19 @@
       "MB": "MB",
       "GB": "GB"
     }
+  },
+  "byGroup": {
+    "button": "Select by folder group",
+    "title": "Select by folder group",
+    "hint": "Duplicates are grouped by the folders their copies are in. Ticking a folder selects its copies in that folder group only. Protected files are left out.",
+    "folders": {
+      "one": "{{count}} folder",
+      "other": "{{count}} folders"
+    },
+    "oneFolder": "Copies in one folder",
+    "groups": {
+      "one": "{{count}} duplicate group",
+      "other": "{{count}} duplicate groups"
+    }
   }
 }
