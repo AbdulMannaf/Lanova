@@ -38,7 +38,7 @@ Still to come:
 Two builds are produced per OS:
 
 - **GUI build** (`lanova`, `lanova.exe`): window and CLI. On Linux it needs WebKitGTK 4.1 (`lanova-focal`, built with `--webkit 4.0`, uses WebKitGTK 4.0 for Ubuntu 20.04). On Windows it needs WebView2, which is preinstalled on Windows 10/11.
-- **Headless build** (`lanova-headless`): server and CLI only, with no GUI dependencies. Use it on servers and for scripting.
+- **Headless build** (`lanova-headless`): server and CLI only, with no GUI dependencies. Use it on servers and for scripting. While it runs in the foreground, the console lists addresses that appear or disappear when a network connects or disconnects (checked every 5 seconds).
 
 On Windows the GUI build is a GUI-subsystem program: its CLI output appears in the terminal, but the
 shell does not wait for it, so use `lanova-headless.exe` in scripts.

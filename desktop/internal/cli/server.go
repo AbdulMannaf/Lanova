@@ -3,7 +3,12 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"sort"
+	"sync"
+	"time"
 
 	"github.com/spf13/cobra"
 	"lanova/desktop/internal/app"
@@ -95,4 +100,87 @@ func printAddresses(s server.Status) {
 	if !s.WebUI {
 		fmt.Println("  ! This build has no web interface embedded (build with scripts/build).")
 	}
+}
+
+// addressWatch prints the addresses that appear or disappear while the headless server runs, so
+// the console always shows where Lanova can be reached.
+type addressWatch struct {
+	mu   sync.Mutex
+	out  io.Writer
+	now  func() time.Time
+	seen map[string]bool
+}
+
+func newAddressWatch(s server.Status) *addressWatch {
+	w := &addressWatch{out: os.Stdout, now: time.Now, seen: map[string]bool{}}
+	for _, a := range networkAddresses(s) {
+		w.seen[a.URL] = true
+	}
+	return w
+}
+
+// networkAddresses lists the reachable addresses of a running server (none when it is stopped).
+func networkAddresses(s server.Status) []netAddr {
+	if s.State != server.Running {
+		return nil
+	}
+	l := make([]netAddr, 0, len(s.Addresses))
+	for _, a := range s.Addresses {
+		l = append(l, netAddr{URL: a.URL, Kind: a.Kind, Interface: a.Interface})
+	}
+	return l
+}
+
+type netAddr struct{ URL, Kind, Interface string }
+
+func (w *addressWatch) update(s server.Status) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := networkAddresses(s)
+	cur := map[string]bool{}
+	var added []netAddr
+	for _, a := range now {
+		cur[a.URL] = true
+		if !w.seen[a.URL] {
+			added = append(added, a)
+		}
+	}
+	var removed []string
+	for u := range w.seen {
+		if !cur[u] {
+			removed = append(removed, u)
+		}
+	}
+	w.seen = cur
+	if len(added) == 0 && len(removed) == 0 {
+		return
+	}
+	sort.Strings(removed)
+	fmt.Fprintf(w.out, "\n[%s] Network addresses changed\n", w.now().Format("15:04:05"))
+	for _, a := range added {
+		fmt.Fprintf(w.out, "  + %s %s/%s\n", addrLabel(a.Kind), a.URL, ifaceSuffix(a.Interface))
+	}
+	for _, u := range removed {
+		fmt.Fprintf(w.out, "  - Removed:  %s/\n", u)
+	}
+	if len(now) > 0 {
+		fmt.Fprintln(w.out, "  Now reachable at:")
+		for _, a := range now {
+			fmt.Fprintf(w.out, "  ➜ %s %s/\n", addrLabel(a.Kind), a.URL)
+		}
+	}
+}
+
+func addrLabel(kind string) string {
+	if kind == "ipv4" {
+		return "Network:"
+	}
+	return "Local:  "
+}
+
+func ifaceSuffix(name string) string {
+	if name == "" {
+		return ""
+	}
+	return " (" + name + ")"
 }

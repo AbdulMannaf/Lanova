@@ -109,7 +109,11 @@ func runHeadless(cmd *cobra.Command, port int, bind []string, openBrowser bool) 
 	if err := a.StartServer(openBrowser); err != nil {
 		return err
 	}
-	printAddresses(a.Server.Status())
+	st := a.Server.Status()
+	printAddresses(st)
+	// Keep the printed addresses current: interfaces that connect or disconnect while running.
+	watch := newAddressWatch(st)
+	a.Server.OnChange(watch.update)
 	fmt.Println("\nPress Ctrl+C to stop.")
 	<-ctx.Done()
 	fmt.Println("\nStopping…")
