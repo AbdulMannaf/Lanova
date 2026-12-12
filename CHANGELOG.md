@@ -84,6 +84,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[desktop][android]** While the built-in administrator still has its default password, the host app shows the first sign-in credentials; the login page says where to find them.
 
 ### Fixed
+- Menus keep a clear gap above the bottom of the window, also when items appear after the menu opens.
 - Trash on phones: with items selected, the Restore, Delete and Empty Trash buttons move below the title, so the item count and size stay readable.
 - Sidebar: the whole sidebar scrolls when the menu grows (Clean up open), so Recent tasks keep a usable height.
 - Phones: the Browse files (Overview) and Duplicate files (Volumes) buttons sit below the page heading, aligned right.
