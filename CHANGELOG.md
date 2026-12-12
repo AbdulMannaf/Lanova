@@ -87,7 +87,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ### Fixed
 - Menus keep a clear gap above the bottom of the window, also when items appear after the menu opens.
 - Trash on phones: with items selected, the Restore, Delete and Empty Trash buttons move below the title, so the item count and size stay readable.
-- Sidebar: only the menu scrolls when it grows (Clean up open); Recent tasks keep a usable height and the storage card stays in place.
+- Sidebar: the menu and Recent tasks scroll together when they don't fit (Clean up open); the storage card stays at the bottom.
 - Phones: the Browse files (Overview) and Duplicate files (Volumes) buttons sit below the page heading, aligned right.
 - Duplicates results toolbar: on phones the selection count with Clear, then the selection tools, then Move to Trash with the view toggle on the right; on wider screens the view toggle sits at the far right. Select by folder no longer overflows the page; long folder paths wrap.
 - QuickTime (.mov) videos play in the preview like MP4 where the browser supports their codecs (previously refused by the support check).
