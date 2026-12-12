@@ -24,6 +24,7 @@ import type {
   SharePermission,
   StorageInfo,
   UploadDescriptor,
+  FileHash,
   AccessLevel,
   AuthSession,
 } from '../types';
@@ -97,6 +98,8 @@ export interface FileService {
    * (hosts without chunked uploads get one form upload); resolves once every file is in place.
    */
   uploadFiles(files: UploadDescriptor[], parentId: string | null, opts?: UploadOptions): Promise<FileItem[]>;
+  /** SHA-256 of a file on the host, to tell whether an upload would be an exact copy. */
+  getFileHash(id: string): Promise<FileHash>;
   /** Records a download; mock mode does not transfer bytes. */
   /**
    * Downloads the items (one file, or a ZIP). Real hosts stream it with progress and save it;

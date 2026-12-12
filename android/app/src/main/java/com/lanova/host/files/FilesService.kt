@@ -333,6 +333,25 @@ class FilesService(private val storage: StorageSource, private val stars: Storag
      * GET /files/{id}/link-target (docs/API.md "Shortcuts and links"): what a symbolic link or shortcut file
      * points to. The target passes the same scope and protection checks as any other path of a request.
      */
+    /** SHA-256 (hex) and size of a file (docs/API.md "File hash"); [cancelled] stops the read. */
+    fun fileHash(user: User, id: String, cancelled: () -> Boolean = { false }): Pair<String, Long> {
+        val r = resolve(user, id)
+        if (r.entry.isDirectory) throw badRequest("not_file", "Only files have a hash.")
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        var n = 0L
+        io { r.provider.openRead(r.loc.rel) }.use { input ->
+            val buf = ByteArray(1024 * 1024)
+            while (true) {
+                if (cancelled()) throw java.io.IOException("cancelled")
+                val m = input.read(buf)
+                if (m < 0) break
+                md.update(buf, 0, m)
+                n += m
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) } to n
+    }
+
     suspend fun linkTarget(user: User, id: String): LinkTargetJson {
         val loc = decode(user, id)
         val p = provider(loc)

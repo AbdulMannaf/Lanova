@@ -150,6 +150,25 @@ class UploadsApiTest {
         assertTrue(staging.list()!!.isEmpty())
     }
 
+    @Test fun replaceMovesTheOldFileToTrashAndHashWorks() = run { c, csrf ->
+        // Hash of the existing file ("existing").
+        val bigId = ItemIds.encode(Location("internal", "big.bin"))
+        val h = json(c.get("/api/files/$bigId/hash").bodyAsText())
+        assertEquals("afafb16ac47b9b3da9825787ce354896fce376ae6cb1b5a157fa682a122011a1", h["sha256"]!!.jsonPrimitive.content)
+        assertEquals(8L, h["size"]!!.jsonPrimitive.long)
+        File(root, "d").mkdir()
+        assertEquals(HttpStatusCode.BadRequest, c.get("/api/files/${ItemIds.encode(Location("internal", "d"))}/hash").status)
+
+        val id = json(c.create(csrf, """[{"name":"big.bin","size":3,"replace":true}]""").bodyAsText())["uploads"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content
+        c.chunk(csrf, id, 0, "new".toByteArray())
+        c.post("/api/uploads/$id/complete") { header(CSRF_HEADER, csrf) }
+        val done = c.waitDone(id)
+        assertEquals("done", done["state"]!!.jsonPrimitive.content)
+        assertEquals("big.bin", done["item"]!!.jsonObject["name"]!!.jsonPrimitive.content)
+        assertEquals("new", File(root, "big.bin").readText())
+        assertTrue(c.get("/api/trash").bodyAsText().contains("big.bin"))
+    }
+
     @Test fun spaceAndCancel() = run { c, csrf ->
         free = 1000
         val res = c.create(csrf, """[{"name":"a","size":600},{"name":"b","size":600}]""")

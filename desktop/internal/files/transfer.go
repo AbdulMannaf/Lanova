@@ -108,7 +108,7 @@ func SaveUpload(sb *fsx.Sandbox, dir string, part *multipart.Part, relName strin
 		os.Remove(tmp.Name())
 		return "", err
 	}
-	return PlaceUpload(sb, dir, relName, tmp.Name())
+	return PlaceUpload(sb, dir, relName, tmp.Name(), nil)
 }
 
 // UploadStagingPrefix names staged upload data; listings never show these files.
@@ -152,7 +152,7 @@ func UploadTarget(sb *fsx.Sandbox, dir, relName string) (string, error) {
 // PlaceUpload moves a fully staged file into place below dir: missing folders
 // are created and a taken name gets "name (2)". The staged file is removed on
 // failure. Staging on another device falls back to a copy.
-func PlaceUpload(sb *fsx.Sandbox, dir, relName, staged string) (string, error) {
+func PlaceUpload(sb *fsx.Sandbox, dir, relName, staged string, replace func(path string) error) (string, error) {
 	target, err := UploadTarget(sb, dir, relName)
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(target), 0o755)
@@ -161,8 +161,14 @@ func PlaceUpload(sb *fsx.Sandbox, dir, relName, staged string) (string, error) {
 		os.Remove(staged)
 		return "", err
 	}
-	if _, err := os.Lstat(target); err == nil {
-		target = UniqueName(target)
+	if info, err := os.Lstat(target); err == nil {
+		// Replace only a file (moved away by replace, e.g. to Trash); a folder is never replaced.
+		if replace == nil || info.IsDir() {
+			target = UniqueName(target)
+		} else if err := replace(target); err != nil {
+			os.Remove(staged)
+			return "", err
+		}
 	}
 	if err := os.Rename(staged, target); err != nil {
 		if cerr := copyStaged(staged, target); cerr != nil {

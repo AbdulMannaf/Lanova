@@ -1,4 +1,5 @@
-import type { ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import { Sha256, sha256Blob } from '../../utils/sha256';
+import type { FileHash, ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -411,6 +412,15 @@ export class MockFileService implements FileService {
   }
 
   /** Mock shortcuts have no content: a .url opens a website, the others the folder they are in. */
+  /** Uploaded files are hashed for real; demo files get a stable made-up hash. */
+  async getFileHash(id: string): Promise<FileHash> {
+    await delay(80);
+    const it = requireItem(id);
+    if (it.type !== 'file') throw new ServiceError('NOT_FOUND', tr('service.api.not_file'), undefined, { apiCode: 'not_file', status: 400 });
+    const blob = db.blobs.get(id);
+    return { sha256: blob ? await sha256Blob(blob) : new Sha256().update(new TextEncoder().encode(`${id}:${it.size}`)).hex(), size: it.size };
+  }
+
   async getLinkTarget(id: string): Promise<LinkTarget> {
     await delay(60);
     const it = requireItem(id);
@@ -476,6 +486,12 @@ export class MockFileService implements FileService {
       const segs = (d.relativePath ?? d.name).split('/').filter(Boolean);
       const fileName = segs.pop() ?? d.name;
       const folderId = segs.length ? ensureFolder(segs) : parentId;
+      // replace: the file of that name goes to Trash first; a folder is never replaced.
+      const old = d.replace ? db.children(folderId).find((c) => c.type === 'file' && c.name.toLowerCase() === fileName.toLowerCase()) : undefined;
+      if (old) {
+        old.isTrashed = true;
+        old.trashedAt = t;
+      }
       const name = uniqueName(fileName, siblingNames(folderId));
       const item: FileItem = {
         id: makeId('f'),

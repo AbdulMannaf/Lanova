@@ -130,6 +130,7 @@ func New(d Deps) *Handler {
 	priv("POST /api/files/{id}/duplicate", a.duplicate)
 	priv("POST /api/files/{id}/reveal", a.revealFile)
 	priv("GET /api/files/{id}/link-target", a.linkTarget)
+	priv("GET /api/files/{id}/hash", a.fileHash)
 	priv("GET /api/search", a.search)
 
 	priv("GET /api/host/shutdown", a.getShutdown)

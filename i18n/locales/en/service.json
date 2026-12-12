@@ -66,7 +66,8 @@
     "target_missing": "The item this shortcut points to no longer exists.",
     "not_link": "This file is not a shortcut that Lanova can open.",
     "unsupported": "This kind of link cannot be opened here.",
-    "already_scheduled": "A shutdown is already scheduled."
+    "already_scheduled": "A shutdown is already scheduled.",
+    "not_file": "Only files have a hash."
   },
   "edit": {
     "readOnly": "You can only view this file.",

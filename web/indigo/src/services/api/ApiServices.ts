@@ -26,6 +26,7 @@ import type {
   UploadDescriptor,
   ArchiveListing,
   FolderSummary,
+  FileHash,
 } from '../../types';
 import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, TransferOptions, SettingsService, ShareService, StorageService, UploadOptions, UploadProgress } from '../types';
 import { ServiceError, UploadBatchError, errorMessage } from '../errors';
@@ -152,6 +153,9 @@ export class ApiFileService implements FileService {
   revealOnHost(id: string) {
     return this.http.post<void>(`/files/${enc(id)}/reveal`);
   }
+  getFileHash(id: string) {
+    return this.http.get<FileHash>(`/files/${enc(id)}/hash`);
+  }
   getLinkTarget(id: string) {
     return this.http.get<LinkTarget>(`/files/${enc(id)}/link-target`);
   }
@@ -168,7 +172,7 @@ export class ApiFileService implements FileService {
     const total = list.reduce((n, f) => n + f.file!.size, 0);
     let batch: UploadBatch | null = null;
     try {
-      batch = await this.http.post<UploadBatch>('/uploads', { parentId: id(parentId), files: list.map((f) => ({ name: f.relativePath ?? f.name, size: f.file!.size })) });
+      batch = await this.http.post<UploadBatch>('/uploads', { parentId: id(parentId), files: list.map((f) => ({ name: f.relativePath ?? f.name, size: f.file!.size, ...(f.replace ? { replace: true } : {}) })) });
     } catch (e) {
       // Hosts without chunked uploads (404/405) get one form request per file.
       // A missing folder fails there with its own error.

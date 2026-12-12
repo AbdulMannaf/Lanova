@@ -80,8 +80,16 @@ export interface UploadDescriptor {
   lastModified: number;
   /** Relative path for folder uploads, e.g. "photos/2024/a.jpg". */
   relativePath?: string;
+  /** A file already at the target is moved to Trash instead of keeping both (needs files.trash). */
+  replace?: boolean;
   /** Original browser File, kept client-side only for previews. Never sent anywhere in mock mode. */
   file?: File;
+}
+
+/** SHA-256 (lowercase hex) and size of a file on the host (docs/API.md "File hash"). */
+export interface FileHash {
+  sha256: string;
+  size: number;
 }
 
 export interface FilePreviewData {

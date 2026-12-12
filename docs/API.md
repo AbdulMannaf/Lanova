@@ -117,8 +117,9 @@ The web UI shows the host path in the path box and tries it before the older nam
 
 Large files are uploaded in chunks, so no request holds a whole file and the host checks space before any byte is sent. All routes need `files.upload`; a session belongs to the user who created it.
 
-**`POST /uploads`** `{ parentId, files: [{ name, size }] }` → 201 `{ chunkSize, uploads: [UploadSession] }`
-- `name` may be a relative path (`a/b/c.txt`) for folder uploads; every segment is validated. Missing folders are created when the file is finalized.
+**`POST /uploads`** `{ parentId, files: [{ name, size, replace? }] }` → 201 `{ chunkSize, uploads: [UploadSession] }`
+- `name` may be a relative path (`a/b/c.txt`) for folder uploads; every segment is validated. Missing folders are created when the file is finalized; existing ones are used (merged).
+- `replace: true` (needs `files.trash`, else 403): when the file is finalized, a **file** already at that name is moved to Trash and the upload takes its name. A folder is never replaced; the upload then gets `name (2)`. Without `replace` a taken name always gets `name (2)`.
 - The whole batch is checked before anything is created: folder writable, valid names, the host's per-file limit (413 `too_large`), and free space (507 `insufficient_storage`, with `requiredBytes` and `availableBytes`). Free space counts the bytes still expected by the user's other open sessions on the same volume, and on Android the staging space as well.
 - `chunkSize` is the largest chunk the host accepts (8 MiB).
 
@@ -130,12 +131,18 @@ Large files are uploaded in chunks, so no request holds a whole file and the hos
 - `offset` must equal `received`, otherwise 409 `{ code: "offset_mismatch", received }`, so a client can resume after a lost response. Bytes past `size` are rejected (400).
 
 **`POST /uploads/{id}/complete`** → `UploadSession`
-- Needs `received == size`. Moves the staged file into the folder (a name that is taken gets `name (2)`), creates missing folders and records activity `upload`.
+- Needs `received == size`. Moves the staged file into the folder (a name that is taken gets `name (2)`, or is replaced with `replace`), creates missing folders and records activity `upload`.
 - The response may already be `done` (desktop: a rename), or `finalizing` (Android: a copy from staging). Clients poll **`GET /uploads/{id}`** until `done` or `failed`.
 
 **`DELETE /uploads/{id}`** cancels a session and removes its staged data (204). During finalizing it stops the copy and removes the partial file; finished uploads are not affected.
 
 The web UI sends the files of one selection one after another, each in its own requests, and reports the batch as a whole: one result for all files, which lists any file that failed.
+
+Before sending, the web UI lists the destination and asks about names that are taken: a folder can be merged, renamed or skipped; a file replaced (`replace`), kept under a new name, or skipped, each with "do the same for the rest". A file kept next to an existing file **of the same size** is hashed in the browser (SHA-256, read in slices in a worker; `crypto.subtle` is unavailable on plain-HTTP pages) while the host hashes its file (`GET /files/{id}/hash`); an exact copy can then be skipped before any byte is sent.
+
+## File hash (desktop and Android hosts)
+
+**`GET /files/{id}/hash`** (`files.read`) → `{ sha256, size }`: the SHA-256 of a file as lowercase hex, read in full on each request (not cached). 400 `not_file` for a folder. Closing the request stops the read.
 
 Sessions live in memory. They expire after 1 hour without activity, and are removed when the host stops; staged data never appears in folder listings. Finished sessions are kept for 10 minutes so a client can read the result.
 

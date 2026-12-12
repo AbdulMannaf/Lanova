@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
@@ -33,16 +34,20 @@ fun Route.uploadRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () ->
     authed(auth, "/uploads", HttpMethod.Post) { c ->
         if (!need(c, Perm.UPLOAD)) return@authed
         val b = runCatching { ApiJson.parseToJsonElement(receiveText()).jsonObject }.getOrNull()
-        val entries = (b?.get("files") as? JsonArray)?.map { el ->
+        val replace = mutableSetOf<Int>()
+        val entries = (b?.get("files") as? JsonArray)?.mapIndexed { i, el ->
             val o = el as? JsonObject ?: return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
             val name = (o["name"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
             val size = (o["size"] as? JsonPrimitive)?.longOrNull
             if (name == null || size == null) return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
+            if ((o["replace"] as? JsonPrimitive)?.booleanOrNull == true) replace += i
             name to size
         } ?: return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
         val parentId = (b["parentId"] as? JsonPrimitive)?.contentOrNull
+        // Replacing moves the existing file to Trash.
+        if (replace.isNotEmpty() && !need(c, Perm.TRASH)) return@authed
         files {
-            val batch = withContext(Dispatchers.IO) { uploads.create(c.user, parentId, entries, maxUploadBytes()) }
+            val batch = withContext(Dispatchers.IO) { uploads.create(c.user, parentId, entries, maxUploadBytes(), replace) }
             respondJson(HttpStatusCode.Created, ApiJson.encodeToString(UploadBatchJson.serializer(), batch))
         }
     }
@@ -75,7 +80,10 @@ fun Route.uploadRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () ->
         if (!need(c, Perm.UPLOAD)) return@authed
         val actor = c.actor()
         files {
-            val s = uploads.complete(c.user, parameters["id"].orEmpty(), maxUploadBytes()) { item ->
+            val s = uploads.complete(c.user, parameters["id"].orEmpty(), maxUploadBytes(), onReplace = { ex ->
+                h.trash.moveToTrash(c.user.id, ex)
+                h.files.forgetStars(ex.loc)
+            }) { item ->
                 h.log.record(Act.UPLOAD, actor, item = ItemIds.decode(item.id))
             }
             respondSession(s)

@@ -416,6 +416,15 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             respondModel(HttpStatusCode.OK, TypeInfo.serializer(), t)
         }
     }
+    // SHA-256 of a file (docs/API.md "File hash"): the web UI compares it before uploading a same-named file.
+    authed(auth, "/files/{id}/hash", HttpMethod.Get) { c ->
+        if (!need(c, Perm.READ)) return@authed
+        files {
+            val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+            val (sum, size) = withContext(Dispatchers.IO) { svc.fileHash(c.user, parameters["id"]!!) { job?.isActive == false } }
+            respondJson(HttpStatusCode.OK, JsonObject(mapOf("sha256" to JsonPrimitive(sum), "size" to JsonPrimitive(size))).toString())
+        }
+    }
     // Shortcuts and symbolic links (docs/API.md "Shortcuts and links"); nothing is opened on the host.
     authed(auth, "/files/{id}/link-target", HttpMethod.Get) { c ->
         if (!need(c, Perm.BROWSE)) return@authed

@@ -1,4 +1,5 @@
 import { fileService } from '../services';
+import { planUpload } from './uploadPlan';
 import { describeTransfer, type InfoPart, type InfoRef } from '../stores/taskInfo';
 import { ConflictError, ServiceError, UploadBatchError, errorMessage } from '../services/errors';
 import { useBrowser } from '../stores/browserStore';
@@ -617,8 +618,14 @@ export const fileActions = {
       relativePath: relativePaths ? (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name : undefined,
       file: f,
     }));
+    // Names already taken in the destination: merge, rename, replace or skip; exact copies are found here.
+    const planned = await planUpload(descriptors, parentId, await folderName(parentId));
+    if (!planned) return toast.info(t('actions.upload.cancelled'), t('actions.upload.files', { count: files.length }));
+    if (!planned.length) return toast.info(t('actions.upload.nothingLeft'));
+    descriptors.splice(0, descriptors.length, ...planned);
+    files = planned.map((d) => d.file!);
     const total = files.reduce((s, f) => s + f.size, 0);
-    const name = files.length === 1 ? files[0].name : t('actions.upload.files', { count: files.length });
+    const name = files.length === 1 ? (descriptors[0].relativePath ?? descriptors[0].name) : t('actions.upload.files', { count: files.length });
     const info: InfoPart[] = [{ label: 'from', values: descriptors.map((d) => d.relativePath || d.name) }, { label: 'to', refs: [{ id: parentId, name: '' }] }];
     // Mock mode simulates transfer progress; real hosts report the bytes sent.
     if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1), info))) return toast.info(t('actions.upload.cancelled'), name);

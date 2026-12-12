@@ -63,6 +63,8 @@ class Uploads(
         val volumeId: String,
         val deviceKey: String,
         val staged: File,
+        /** A file already at the target goes to Trash instead of keeping both. */
+        val replace: Boolean = false,
     ) {
         var received = 0L
         var state = "uploading"
@@ -107,7 +109,7 @@ class Uploads(
         sessions.values.filter { it.state == "uploading" && (deviceKey == null || it.deviceKey == deviceKey) }.sumOf { it.size - it.received }
 
     /** Validates a whole batch (names, limit, space) before creating any session. */
-    fun create(user: User, parentId: String?, entries: List<Pair<String, Long>>, maxBytes: Long?): UploadBatchJson {
+    fun create(user: User, parentId: String?, entries: List<Pair<String, Long>>, maxBytes: Long?, replace: Set<Int> = emptySet()): UploadBatchJson {
         if (entries.isEmpty() || entries.size > MAX_BATCH) throw FileOpException(400, "invalid", "Invalid request.")
         val parent = files.resolveFolder(user, parentId)
             ?: throw FileOpException(403, "read_only", "Files cannot be uploaded to the top level. Open a volume or folder first.")
@@ -134,9 +136,9 @@ class Uploads(
                     numbers = mapOf("requiredBytes" to total, "availableBytes" to maxOf(0L, avail)),
                 )
             }
-            val out = entries.map { (name, size) ->
+            val out = entries.mapIndexed { i, (name, size) ->
                 val id = newId()
-                Session(id, name, size, user, ItemIds.encode(parent.loc), parent.loc.volumeId, deviceKey, File(stagingDir, "$id.part"))
+                Session(id, name, size, user, ItemIds.encode(parent.loc), parent.loc.volumeId, deviceKey, File(stagingDir, "$id.part"), i in replace)
                     .also { it.touched = now; sessions[id] = it }
                     .json()
             }
@@ -192,7 +194,7 @@ class Uploads(
     }
 
     /** Starts moving the staged file into place; poll [get] until `done` or `failed`. */
-    fun complete(user: User, id: String, maxBytes: Long?, onDone: suspend (FileItemJson) -> Unit): UploadSessionJson {
+    fun complete(user: User, id: String, maxBytes: Long?, onReplace: suspend (Resolved) -> Unit = {}, onDone: suspend (FileItemJson) -> Unit): UploadSessionJson {
         val s = session(user, id)
         synchronized(sessions) {
             if (s.state == "finalizing" || s.state == "done") return s.json()
@@ -204,6 +206,12 @@ class Uploads(
             try {
                 if (!s.staged.exists()) s.staged.createNewFile()
                 val parent = files.resolveFolder(s.user, s.parentId) ?: throw FileOpException(404, "not_found", "The folder no longer exists.")
+                if (s.replace) {
+                    // Only a file is replaced (moved to Trash, so it stays recoverable); a folder never is.
+                    val loc = files.checkUploadName(parent, s.name).fold(parent.loc) { l, x -> l.child(x) }
+                    val existing = FilesService.io { parent.provider.stat(loc.rel) }
+                    if (existing != null && !existing.isDirectory) onReplace(Resolved(parent.provider, loc, existing))
+                }
                 val item = s.staged.inputStream().buffered(256 * 1024).use { raw ->
                     val counted = object : FilterInputStream(raw) {
                         override fun read(b: ByteArray, off: Int, len: Int): Int =

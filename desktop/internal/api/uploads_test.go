@@ -138,3 +138,48 @@ func TestChunkedUploadChecksSpaceAndNames(t *testing.T) {
 		t.Fatalf("viewer: %d", r.Code)
 	}
 }
+
+func TestUploadReplaceAndHash(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	dir := fsx.EncodeID(e.root)
+	os.WriteFile(filepath.Join(e.root, "a.txt"), []byte("old"), 0o644)
+	os.MkdirAll(filepath.Join(e.root, "d"), 0o755)
+
+	// Hash of an existing file: SHA-256 of "old".
+	res := c.do("GET", "/api/files/"+fsx.EncodeID(filepath.Join(e.root, "a.txt"))+"/hash", nil)
+	if res.Code != 200 || !strings.Contains(res.Body.String(), `"sha256":"cba06b5736faf67e54b07b561eae94395e774c517a7d910a54369e1263ccfbd4"`) || !strings.Contains(res.Body.String(), `"size":3`) {
+		t.Fatalf("hash: %d %s", res.Code, res.Body.String())
+	}
+	if r := c.do("GET", "/api/files/"+fsx.EncodeID(filepath.Join(e.root, "d"))+"/hash", nil); r.Code != 400 {
+		t.Fatalf("folder hash: %d", r.Code)
+	}
+
+	upload := func(name string, replace bool, body string) uploadSession {
+		res := c.do("POST", "/api/uploads", map[string]any{"parentId": dir, "files": []map[string]any{{"name": name, "size": len(body), "replace": replace}}})
+		var created struct {
+			Uploads []uploadSession `json:"uploads"`
+		}
+		json.Unmarshal(res.Body.Bytes(), &created)
+		up := created.Uploads[0]
+		c.req("PUT", fmt.Sprintf("/api/uploads/%s?offset=0", up.ID), strings.NewReader(body), "application/octet-stream")
+		r := c.do("POST", "/api/uploads/"+up.ID+"/complete", nil)
+		var done uploadSession
+		json.Unmarshal(r.Body.Bytes(), &done)
+		return done
+	}
+	// replace: the same name, the old file goes to Trash.
+	if s := upload("a.txt", true, "new"); s.State != "done" || s.Item.Name != "a.txt" {
+		t.Fatalf("replace: %+v", s)
+	}
+	if b, _ := os.ReadFile(filepath.Join(e.root, "a.txt")); string(b) != "new" {
+		t.Fatalf("content after replace: %q", b)
+	}
+	if r := c.do("GET", "/api/trash", nil); !strings.Contains(r.Body.String(), "a.txt") {
+		t.Fatalf("replaced file not in Trash: %s", r.Body.String())
+	}
+	// Without replace both are kept.
+	if s := upload("a.txt", false, "newer"); s.Item == nil || s.Item.Name != "a (2).txt" {
+		t.Fatalf("keep both: %+v", s)
+	}
+}

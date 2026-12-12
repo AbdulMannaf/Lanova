@@ -51,6 +51,8 @@ type uploadSession struct {
 	staged  string
 	touched time.Time
 	busy    bool
+	// replace: a file already at the target is moved to Trash instead of keeping both.
+	replace bool
 }
 
 func (s *uploadSession) view() uploadView { return s.uploadView }
@@ -127,8 +129,9 @@ func (a *API) createUploads(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	var body struct {
 		ParentID string `json:"parentId"`
 		Files    []struct {
-			Name string `json:"name"`
-			Size int64  `json:"size"`
+			Name    string `json:"name"`
+			Size    int64  `json:"size"`
+			Replace bool   `json:"replace"`
 		} `json:"files"`
 	}
 	if err := decode(r, &body); err != nil || len(body.Files) == 0 || len(body.Files) > uploadMaxBatch {
@@ -147,6 +150,9 @@ func (a *API) createUploads(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	max := a.MaxUploadBytes()
 	var total int64
 	for _, f := range body.Files {
+		if f.Replace && !need(w, c, auth.PermTrash) {
+			return
+		}
 		if f.Size < 0 {
 			writeErr(w, http.StatusBadRequest, "invalid", "Invalid file size.")
 			return
@@ -181,7 +187,7 @@ func (a *API) createUploads(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	}
 	out := make([]uploadView, 0, len(body.Files))
 	for _, f := range body.Files {
-		s := &uploadSession{uploadView: uploadView{ID: newUploadID(), Name: f.Name, Size: f.Size, State: "uploading"}, userID: c.user.ID, dir: dir, volume: vol.MountPath, touched: now}
+		s := &uploadSession{uploadView: uploadView{ID: newUploadID(), Name: f.Name, Size: f.Size, State: "uploading"}, userID: c.user.ID, dir: dir, volume: vol.MountPath, touched: now, replace: f.Replace}
 		a.uploads.byID[s.ID] = s
 		out = append(out, s.view())
 	}
@@ -337,7 +343,11 @@ func (a *API) completeUpload(w http.ResponseWriter, r *http.Request, c *reqCtx) 
 	staged := s.staged
 	s.mu.Unlock()
 
-	path, err := files.PlaceUpload(c.sb, s.dir, s.Name, staged)
+	var replace func(string) error
+	if s.replace {
+		replace = func(p string) error { return a.Trash.Move(r.Context(), c.user.ID, p) } // stays recoverable
+	}
+	path, err := files.PlaceUpload(c.sb, s.dir, s.Name, staged, replace)
 	var item files.Item
 	if err == nil {
 		item, err = files.Stat(c.sb, path, nil)

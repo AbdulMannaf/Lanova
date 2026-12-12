@@ -135,7 +135,12 @@
     "doneBody": {
       "one": "{{count}} item uploaded ({{size}}).",
       "other": "All {{count}} items uploaded ({{size}})."
-    }
+    },
+    "checkingCopies": {
+      "one": "Checking {{count}} file for an exact copy…",
+      "other": "Checking {{count}} files for exact copies…"
+    },
+    "nothingLeft": "Nothing to upload: every file was skipped."
   },
   "star": {
     "added": "Added to Starred",

@@ -163,5 +163,47 @@
       "other": "Calculate {{count}} folder sizes"
     },
     "failed": "Failed"
+  },
+  "uploadClash": {
+    "title": {
+      "file": "\"{{name}}\" already exists",
+      "folder": "A folder \"{{name}}\" already exists",
+      "same": "\"{{name}}\" is already here"
+    },
+    "description": {
+      "file": "A file with this name is already in {{folder}}.",
+      "folder": "An item with this name is already in {{folder}}.",
+      "same": "The file you are uploading is an exact copy (same SHA-256) of this file in {{folder}}."
+    },
+    "existing": "Already there",
+    "incoming": "Uploading",
+    "folder": "Folder",
+    "replace": "Replace",
+    "replaceHint": "The file already there is moved to Trash.",
+    "keepBoth": "Keep both",
+    "rename": "Rename",
+    "merge": "Merge",
+    "skip": "Skip",
+    "uploadAnyway": "Upload anyway",
+    "cancelUpload": "Cancel upload",
+    "keepBothName": "Name for the uploaded file",
+    "renameName": "Name for the uploaded folder",
+    "nameTaken": "This name is already used in that folder.",
+    "mergeHint": "Merge puts the folder's contents into the existing folder. Files with the same name are asked about one by one.",
+    "all": {
+      "file": {
+        "one": "Do the same for the {{count}} other file with a name already taken",
+        "other": "Do the same for the {{count}} other files with names already taken"
+      },
+      "folder": {
+        "one": "Do the same for the {{count}} other folder that already exists",
+        "other": "Do the same for the {{count}} other folders that already exist"
+      },
+      "same": {
+        "one": "Do the same for the {{count}} other exact copy",
+        "other": "Do the same for the {{count}} other exact copies"
+      }
+    },
+    "allHint": "Kept files and renamed folders get the next free name, such as \"Report (2).pdf\"."
   }
 }

@@ -6,6 +6,32 @@ export type ConflictMode = 'move' | 'copy' | 'extract';
 /** The user's answer: replace, or place the items under the names in `names` (item id → name). */
 export type ConflictChoice = { resolution: 'replace' } | { resolution: 'rename'; names: Record<string, string> };
 
+/** A name clash while uploading: a file, a folder, or a file that is an exact copy of the one there. */
+export type UploadClashKind = 'file' | 'folder' | 'same';
+/** The answer; `all` applies it to the remaining clashes of the same kind in this upload. */
+export interface UploadClashChoice {
+  action: 'replace' | 'rename' | 'skip' | 'merge' | 'upload';
+  name?: string;
+  all: boolean;
+}
+export interface UploadClash {
+  kind: UploadClashKind;
+  name: string;
+  /** Where it clashes: the folder's name. */
+  folder: string;
+  /** The item already there. */
+  existing: FileItem;
+  /** Clashes of this kind still to come after this one. */
+  remaining: number;
+  suggestion: string;
+  /** Names already used in that folder, for checking a typed name. */
+  taken: string[];
+  canReplace: boolean;
+  canMerge: boolean;
+  /** Size of the file being uploaded (files only). */
+  incomingSize?: number;
+}
+
 export type DialogRequest =
   | { type: 'confirm'; title: string; message: string; confirmLabel?: string; danger?: boolean; detail?: string[]; resolve: (ok: boolean) => void }
   | { type: 'alert'; title: string; message: string; detail?: string[]; resolve: (ok: boolean) => void }
@@ -19,6 +45,7 @@ export type DialogRequest =
   | { type: 'duplicates'; name: string; resolve: (mode: DuplicateMode | null) => void }
   | { type: 'largeScan'; name: string; resolve: (minSize: number | null) => void }
   | { type: 'bulkRename'; items: FileItem[]; resolve: (names: Record<string, string> | null) => void }
+  | ({ type: 'uploadClash'; resolve: (r: UploadClashChoice | null) => void } & UploadClash)
   | { type: 'shortcuts'; resolve: (ok: boolean) => void };
 
 type Req = DialogRequest;
@@ -46,7 +73,7 @@ export const useDialogs = create<DialogStore>((set, get) => ({
   close: () => {
     const top = get().stack[get().stack.length - 1];
     if (!top) return;
-    (top.resolve as (v: unknown) => void)(top.type === 'prompt' || top.type === 'compress' || top.type === 'conflict' || top.type === 'duplicates' || top.type === 'bulkRename' || top.type === 'largeScan' ? null : top.type === 'folderPicker' ? undefined : false);
+    (top.resolve as (v: unknown) => void)(top.type === 'prompt' || top.type === 'compress' || top.type === 'conflict' || top.type === 'duplicates' || top.type === 'bulkRename' || top.type === 'uploadClash' || top.type === 'largeScan' ? null : top.type === 'folderPicker' ? undefined : false);
   },
 }));
 
@@ -68,5 +95,6 @@ export const dialogs = {
   /** Minimum size in bytes for a large files scan, or null when cancelled. */
   largeScan: (name: string) => open<number | null>({ type: 'largeScan', name }),
   bulkRename: (items: FileItem[]) => open<Record<string, string> | null>({ type: 'bulkRename', items }),
+  uploadClash: (c: UploadClash) => open<UploadClashChoice | null>({ type: 'uploadClash', ...c }),
   shortcuts: () => open<boolean>({ type: 'shortcuts' }),
 };
