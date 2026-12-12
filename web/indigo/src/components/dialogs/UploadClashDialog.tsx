@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CopyCheck, CopyPlus, FolderInput, Replace, SkipForward, TriangleExclamationPoint, Upload } from 'lucide-react';
+import { CopyCheck, CopyPlus, FolderInput, Replace, SkipForward, Trash2, TriangleExclamationPoint, Upload } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button, Input, Switch } from '../common/ui';
 import type { DialogRequest } from '../../stores/dialogStore';
@@ -18,28 +18,35 @@ export function UploadClashDialog({ r }: { r: R }) {
   const [name, setName] = useState(r.suggestion);
   const [all, setAll] = useState(false);
   const same = r.kind === 'same';
+  const op = r.op ?? 'upload';
+  const k = (key: string) => (op === 'upload' ? `dialogs.uploadClash.${key}` : `dialogs.uploadClash.${op}.${key}`);
   const taken = new Set(r.taken.map((n) => n.toLowerCase()));
   const v = name.trim();
   const nameError = same || all ? null : validateName(v) ?? (taken.has(v.toLowerCase()) ? t('dialogs.uploadClash.nameTaken') : null);
-  const pick = (action: 'replace' | 'rename' | 'skip' | 'merge' | 'upload') => r.resolve({ action, name: action === 'rename' && !all ? v : undefined, all });
+  const pick = (action: 'replace' | 'rename' | 'skip' | 'merge' | 'upload' | 'trashSource') => r.resolve({ action, name: action === 'rename' && !all ? v : undefined, all });
   const ex = r.existing;
   const icon = same ? <CopyCheck className="size-4" /> : <TriangleExclamationPoint className="size-4" />;
   return (
     <Modal
       title={t(`dialogs.uploadClash.title.${r.kind}`, { name: r.name })}
       icon={<div className="flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--c-warning)_15%,transparent)] text-warning">{icon}</div>}
-      description={t(`dialogs.uploadClash.description.${r.kind}`, { folder: r.folder })}
+      description={t(same ? k('description.same') : `dialogs.uploadClash.description.${r.kind}`, { folder: r.folder })}
       onClose={() => r.resolve(null)}
       onSubmit={() => (same ? pick('skip') : r.kind === 'folder' && r.canMerge ? pick('merge') : !nameError && pick('rename'))}
       size="md"
       footer={
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
           <Button variant="ghost" className="mr-auto" onClick={() => r.resolve(null)}>
-            {t('dialogs.uploadClash.cancelUpload')}
+            {t(k('cancelUpload'))}
           </Button>
           {same ? (
             <>
-              <Button icon={<Upload className="size-3.5" />} onClick={() => pick('upload')}>{t('dialogs.uploadClash.uploadAnyway')}</Button>
+              {op === 'move' && (
+                <Button variant="outline" icon={<Trash2 className="size-3.5" />} title={t('dialogs.uploadClash.move.trashSourceHint')} onClick={() => pick('trashSource')}>
+                  {t('dialogs.uploadClash.move.trashSource')}
+                </Button>
+              )}
+              <Button icon={<Upload className="size-3.5" />} onClick={() => pick('upload')}>{t(k('uploadAnyway'))}</Button>
               <Button type="submit" variant="primary" icon={<SkipForward className="size-3.5" />}>{t('dialogs.uploadClash.skip')}</Button>
             </>
           ) : (
@@ -75,7 +82,7 @@ export function UploadClashDialog({ r }: { r: R }) {
         </dd>
         {r.incomingSize !== undefined && (
           <>
-            <dt className="text-faint">{t('dialogs.uploadClash.incoming')}</dt>
+            <dt className="text-faint">{t(k('incoming'))}</dt>
             <dd className="break-words [overflow-wrap:anywhere]">
               {r.name}
               <span className="text-muted"> · {formatBytes(r.incomingSize)}</span>
@@ -87,7 +94,7 @@ export function UploadClashDialog({ r }: { r: R }) {
       {!same && !all && (
         <div className="mb-3">
           <label htmlFor="upload-clash-name" className="mb-1 block text-[12.5px] font-medium text-muted">
-            {t(r.kind === 'file' ? 'dialogs.uploadClash.keepBothName' : 'dialogs.uploadClash.renameName')}
+            {t(r.kind === 'file' ? k('keepBothName') : k('renameName'))}
           </label>
           <Input
             id="upload-clash-name"

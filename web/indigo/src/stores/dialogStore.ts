@@ -10,7 +10,7 @@ export type ConflictChoice = { resolution: 'replace' } | { resolution: 'rename';
 export type UploadClashKind = 'file' | 'folder' | 'same';
 /** The answer; `all` applies it to the remaining clashes of the same kind in this upload. */
 export interface UploadClashChoice {
-  action: 'replace' | 'rename' | 'skip' | 'merge' | 'upload';
+  action: 'replace' | 'rename' | 'skip' | 'merge' | 'upload' | 'trashSource';
   name?: string;
   all: boolean;
 }
@@ -28,8 +28,10 @@ export interface UploadClash {
   taken: string[];
   canReplace: boolean;
   canMerge: boolean;
-  /** Size of the file being uploaded (files only). */
+  /** Size of the file being uploaded, moved or copied (files only). */
   incomingSize?: number;
+  /** What brings the item: an upload (default), a move or a copy. */
+  op?: 'upload' | 'move' | 'copy';
 }
 
 export type DialogRequest =

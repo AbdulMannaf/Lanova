@@ -1,9 +1,10 @@
 import { fileService } from '../services';
 import { planUpload } from './uploadPlan';
+import { planTransfer } from './transferPlan';
 import { describeTransfer, type InfoPart, type InfoRef } from '../stores/taskInfo';
 import { ConflictError, ServiceError, UploadBatchError, errorMessage } from '../services/errors';
 import { useBrowser } from '../stores/browserStore';
-import { dialogs, type ConflictChoice } from '../stores/dialogStore';
+import { dialogs } from '../stores/dialogStore';
 import { useSettings } from '../stores/settingsStore';
 import { toast } from '../stores/toastStore';
 import { startScan } from '../stores/duplicateStore';
@@ -449,32 +450,42 @@ export const fileActions = {
       return false;
     }
     const count = ids.length;
-    const doneTitle = () => (mode === 'move' ? t('actions.transfer.moved', { count }) : t('actions.transfer.copied', { count }));
     const failTitle = () => (mode === 'move' ? t('actions.transfer.failedMove') : t('actions.transfer.failedCopy'));
     if (v.errors.length) {
       await dialogs.alert({ title: mode === 'move' ? t('actions.transfer.cantMove', { count }) : t('actions.transfer.cantCopy', { count }), message: v.errors.length === 1 ? v.errors[0] : t('actions.transfer.someInvalid'), detail: v.errors.length > 1 ? v.errors : undefined });
       return false;
     }
-    // A background task with progress. Name clashes (found up front, or by the host when the
-    // task starts) ask for new names or replacing, as often as needed.
+    // A background task with progress. Each name clash (found up front, or by the host when the task
+    // starts) is asked about one by one: merge, rename, replace, keep both or skip; exact copies too.
     let conflicts = v.conflicts;
-    let choice: ConflictChoice | undefined;
-    for (;;) {
-      if (conflicts.length) {
-        const r = await dialogs.conflict({ conflicts, destinationName: destName, mode, suggestions: await suggestNames(conflicts, destinationId) });
-        if (!r) return false;
-        choice = r;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const plan = conflicts.length ? await planTransfer(ids, conflicts, destName, mode) : { itemIds: ids, items: {}, trashAfter: [] as FileItem[] };
+      if (!plan) return false;
+      // Exact copies the user chose to drop from a move: to Trash once the move is done.
+      const trashCopies = () =>
+        plan.trashAfter.length && void runTask({ type: 'trash', ids: plan.trashAfter.map((i) => i.id) }, label(plan.trashAfter), () => toast.success(t('actions.trash.moved', itemParams(plan.trashAfter))));
+      if (!plan.itemIds.length) {
+        if (plan.trashAfter.length) {
+          trashCopies();
+          clearSelections();
+          return true;
+        }
+        toast.info(t('actions.transfer.nothingLeft'));
+        return false;
       }
-      const res = choice;
+      const chosen = Object.keys(plan.items).length ? plan.items : undefined;
+      const replaced = Object.values(plan.items).some((c) => c.action === 'replace' || Object.values(c.files ?? {}).some((f) => f.action === 'replace'));
+      const n = plan.itemIds.length;
       try {
         const started = await runTask(
-          { type: mode, itemIds: ids, destinationFolderId: destinationId, resolution: res?.resolution, names: res?.resolution === 'rename' ? res.names : undefined },
-          t(mode === 'move' ? 'tasks.title.moveTo' : 'tasks.title.copyTo', { count, destination: destName }),
+          { type: mode, itemIds: plan.itemIds, destinationFolderId: destinationId, items: chosen },
+          t(mode === 'move' ? 'tasks.title.moveTo' : 'tasks.title.copyTo', { count: n, destination: destName }),
           () => {
-            if (mode === 'move' && USE_MOCK_API) useUi.getState().flash(ids);
-            toast.success(doneTitle(), t(res?.resolution === 'replace' ? 'actions.transfer.toReplaced' : 'actions.transfer.to', { destination: destName }));
+            if (mode === 'move' && USE_MOCK_API) useUi.getState().flash(plan.itemIds);
+            toast.success(mode === 'move' ? t('actions.transfer.moved', { count: n }) : t('actions.transfer.copied', { count: n }), t(replaced ? 'actions.transfer.toReplaced' : 'actions.transfer.to', { destination: destName }));
+            trashCopies();
           },
-          [{ label: 'from', refs: ids.map((id) => ({ id, name: '' })) }, { label: 'to', refs: [{ id: destinationId, name: destName }] }],
+          [{ label: 'from', refs: plan.itemIds.map((id) => ({ id, name: '' })) }, { label: 'to', refs: [{ id: destinationId, name: destName }] }],
         );
         if (started) clearSelections();
         return !!started;
@@ -483,9 +494,11 @@ export const fileActions = {
           report(e, failTitle());
           return false;
         }
+        // Something changed in the meantime: ask again about what clashes now.
         conflicts = e.conflicts;
       }
     }
+    return false;
   },
 
   async moveTo(items: FileItem[], mode: 'move' | 'copy' = 'move') {

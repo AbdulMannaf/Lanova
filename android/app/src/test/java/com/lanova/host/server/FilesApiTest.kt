@@ -265,6 +265,30 @@ class FilesApiTest {
         assertEquals("report (2).txt", kb[0].jsonObject["name"]!!.jsonPrimitive.content)
     }
 
+    @Test fun perItemChoicesAndMerge() = run { c, csrf ->
+        fun w(rel: String, t: String) = File(root, rel).also { it.parentFile!!.mkdirs() }.writeText(t)
+        fun r(rel: String) = File(root, rel).takeIf { it.exists() }?.readText()
+        w("src/Photos/1.jpg", "new-1"); w("src/Photos/2.jpg", "new-2"); w("src/Photos/3.jpg", "new-3")
+        w("src/Photos/sub/4.jpg", "new-4"); w("src/Photos/sub/5.jpg", "only-src")
+        w("dst/Photos/1.jpg", "old-1"); w("dst/Photos/2.jpg", "old-2"); w("dst/Photos/3.jpg", "old-3"); w("dst/Photos/sub/4.jpg", "old-4")
+        w("src/a.txt", "new-a"); w("dst/a.txt", "old-a"); w("src/b.txt", "new-b"); w("dst/b.txt", "old-b")
+        val ids = """["${id("src/Photos")}","${id("src/a.txt")}","${id("src/b.txt")}"]"""
+        // An unanswered clash is still a conflict.
+        val partial = c.send("/api/files/move", csrf, """{"itemIds":$ids,"destinationFolderId":"${id("dst")}","items":{"${id("src/Photos")}":{"action":"merge"}}}""")
+        assertEquals(HttpStatusCode.Conflict, partial.status)
+        val items = """{"${id("src/Photos")}":{"action":"merge","files":{"1.jpg":{"action":"replace"},"2.jpg":{"action":"skip"},"3.jpg":{"action":"rename","name":"3 copy.jpg"}}},""" +
+            """"${id("src/a.txt")}":{"action":"replace"},"${id("src/b.txt")}":{"action":"rename","name":"b2.txt"}}"""
+        assertEquals(HttpStatusCode.NoContent, c.send("/api/files/move", csrf, """{"itemIds":$ids,"destinationFolderId":"${id("dst")}","items":$items}""").status)
+        assertEquals("new-1", r("dst/Photos/1.jpg")); assertEquals("old-2", r("dst/Photos/2.jpg")); assertEquals("new-2", r("src/Photos/2.jpg"))
+        assertEquals("old-3", r("dst/Photos/3.jpg")); assertEquals("new-3", r("dst/Photos/3 copy.jpg"))
+        assertEquals("old-4", r("dst/Photos/sub/4.jpg")); assertEquals("new-4", r("dst/Photos/sub/4 (2).jpg")); assertEquals("only-src", r("dst/Photos/sub/5.jpg"))
+        assertEquals("new-a", r("dst/a.txt")); assertEquals("old-b", r("dst/b.txt")); assertEquals("new-b", r("dst/b2.txt"))
+        assertEquals(false, File(root, "src/Photos/sub").exists())
+        // Merging a file is refused.
+        w("src/f", "x"); w("dst/f", "y")
+        assertEquals(HttpStatusCode.BadRequest, c.send("/api/files/copy", csrf, """{"itemIds":["${id("src/f")}"],"destinationFolderId":"${id("dst")}","items":{"${id("src/f")}":{"action":"merge"}}}""").status)
+    }
+
     @Test fun revealAndTrashLocations() = run { c, csrf ->
         val notes = id("Documents/notes.md")
         val r = c.post("/api/files/$notes/reveal") { header(CSRF_HEADER, csrf) }

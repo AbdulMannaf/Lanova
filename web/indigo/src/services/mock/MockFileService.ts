@@ -1,5 +1,5 @@
 import { Sha256, sha256Blob } from '../../utils/sha256';
-import type { FileHash, ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import type { ItemChoice, FileHash, ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -265,6 +265,58 @@ export class MockFileService implements FileService {
     if (itemIds.length === 1) db.log('move', db.get(itemIds[0])!, `Moved to ${destName}`);
     else db.log('move', { id: itemIds[0], name: `${itemIds.length} items`, type: 'file' }, `Moved to ${destName}`);
     commit();
+  }
+
+  /**
+   * Demo of per-item choices: merges folders (with the answers for clashing files inside), moves replaced
+   * items' counterparts to Trash, and returns the items left for a plain move/copy plus their new names.
+   */
+  applyChoices(itemIds: string[], destId: string | null, mode: 'move' | 'copy', items: Record<string, ItemChoice>) {
+    const t = now();
+    const rest: string[] = [];
+    const names: Record<string, string> = {};
+    const there = (parent: string | null, name: string) => db.children(parent).find((c) => c.name.toLowerCase() === name.toLowerCase());
+    const trash = (it: FileItem) => {
+      it.isTrashed = true;
+      it.trashedAt = t;
+    };
+    const place = (src: FileItem, parent: string | null, name: string) => {
+      if (mode === 'move') {
+        src.parentId = parent;
+        setName(src, name);
+      } else deepCopy(src, parent, name).forEach((c) => db.items.set(c.id, c));
+    };
+    const merge = (src: FileItem, target: FileItem, rel: string, files: NonNullable<ItemChoice['files']>) => {
+      for (const c of db.children(src.id)) {
+        const r = rel ? `${rel}/${c.name}` : c.name;
+        const ex = there(target.id, c.name);
+        if (!ex) place(c, target.id, c.name);
+        else if (c.type === 'folder' && ex.type === 'folder') merge(c, ex, r, files);
+        else {
+          const f = files[r];
+          if (f?.action === 'skip') continue;
+          if (f?.action === 'replace') {
+            trash(ex);
+            place(c, target.id, c.name);
+          } else place(c, target.id, uniqueName(f?.action === 'rename' && f.name ? f.name : c.name, siblingNames(target.id)));
+        }
+      }
+      if (mode === 'move' && !db.children(src.id).length) trash(src);
+      touch(target.id);
+    };
+    for (const id of itemIds) {
+      const ch = items[id];
+      const src = db.get(id)!;
+      const ex = there(destId, src.name);
+      if (ch?.action === 'merge' && ex?.type === 'folder' && src.type === 'folder') merge(src, ex, '', ch.files ?? {});
+      else {
+        if (ch?.action === 'replace' && ex && ex.id !== id) trash(ex);
+        if (ch?.action === 'rename' && ch.name) names[id] = ch.name;
+        rest.push(id);
+      }
+    }
+    commit();
+    return { rest, names };
   }
 
   async copyFile(id: string, destinationId: string | null, resolution?: ConflictResolution) {

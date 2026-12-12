@@ -268,8 +268,19 @@ export interface AppSettings {
 // ---------- Background tasks (docs/API.md) ----------
 export type TaskType = 'move' | 'copy' | 'trash' | 'delete' | 'emptyTrash' | 'extract' | 'compress';
 
+/**
+ * Per-item answer to a name clash in a move or copy (docs/API.md "Per-item choices"): replace (the old item
+ * goes to Trash), rename to `name`, or merge a folder into the existing one. `files` answers clashing files
+ * inside a merged folder by path relative to it; unanswered ones keep both.
+ */
+export interface ItemChoice {
+  action: 'replace' | 'rename' | 'merge';
+  name?: string;
+  files?: Record<string, { action: 'replace' | 'rename' | 'skip'; name?: string }>;
+}
+
 export type TaskRequest =
-  | { type: 'move' | 'copy'; itemIds: string[]; destinationFolderId: string | null; resolution?: ConflictResolution; names?: Record<string, string> }
+  | { type: 'move' | 'copy'; itemIds: string[]; destinationFolderId: string | null; resolution?: ConflictResolution; names?: Record<string, string>; items?: Record<string, ItemChoice> }
   | { type: 'trash' | 'delete'; ids: string[] }
   | { type: 'emptyTrash' }
   | { type: 'extract'; itemId: string; destinationFolderId?: string | null; name?: string }

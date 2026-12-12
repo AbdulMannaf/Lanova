@@ -6,6 +6,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Move and copy ask about each name clash like uploads: a folder can be merged (clashing files inside are asked about too), renamed or skipped; a file replaced (old one to Trash), kept under a new name or skipped, each with "do the same for the rest". A file kept next to one of the same size is compared by SHA-256 on the host; an exact copy can be skipped, transferred anyway, or for a move left in place while the moved file goes to Trash. Applies to Move to…, Copy to…, paste and drag and drop.
+- API: per-item choices (`items`) with folder merge on `/files/move`, `/files/copy` and the move/copy tasks, on the desktop and Android hosts.
 - The browser tab is titled "Lanova - <device name>" after sign-in, so tabs of several hosts can be told apart.
 - Uploads ask before overwriting or mixing: an existing folder can be merged, renamed or skipped; an existing file replaced (the old one goes to Trash), kept under a new name, or skipped, each with "do the same for the rest". A file kept next to one of the same size is hashed in the browser (SHA-256 in a worker, any size, plain HTTP included) and compared with the host's hash, so an exact copy can be skipped before it is sent.
 - API: `replace` per file in `POST /uploads` and `GET /files/{id}/hash`, on the desktop and Android hosts.

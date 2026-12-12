@@ -81,7 +81,7 @@ class FileOperations(private val files: FilesService, private val trash: TrashSe
     /** Move or copy with the route's rules; replaced items go to the trash; every finished item is logged. */
     suspend fun transfer(
         user: User, actor: Actor, ids: List<String>, destId: String?, mode: String, resolution: String?, names: Map<String, String> = emptyMap(),
-        ctl: OpControl = OpControl.NONE,
+        ctl: OpControl = OpControl.NONE, choices: Map<String, ItemChoice> = emptyMap(),
     ): List<Transferred> {
         val destName = destId?.let { d ->
             runCatching { files.resolve(user, d).let { r -> r.entry.name.ifEmpty { r.provider.info.name } } }.getOrNull()
@@ -94,6 +94,7 @@ class FileOperations(private val files: FilesService, private val trash: TrashSe
             },
             ctl = ctl,
             names = names,
+            choices = choices,
             onDone = { t ->
                 log.record(
                     if (mode == "copy") Act.COPY else Act.MOVE, actor, item = t.to, isDir = t.item.type == "folder",

@@ -90,7 +90,8 @@
     "to": "\"{{destination}}\" में",
     "toReplaced": "\"{{destination}}\" में · बदले गए आइटम ट्रैश में ले जाए गए",
     "failedMove": "ले जाया नहीं जा सका",
-    "failedCopy": "कॉपी नहीं किया जा सका"
+    "failedCopy": "कॉपी नहीं किया जा सका",
+    "nothingLeft": "ले जाने या कॉपी करने को कुछ नहीं: सभी आइटम छोड़ दिए गए।"
   },
   "moveTo": {
     "titleMove": {

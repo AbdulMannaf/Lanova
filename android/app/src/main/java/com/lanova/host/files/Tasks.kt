@@ -242,14 +242,17 @@ class Tasks(
     // ── task types ──
 
     /** `move` / `copy`: same checks as the synchronous routes. */
-    fun startTransfer(user: User, actor: Actor, mode: String, ids: List<String>, destId: String?, resolution: String?, names: Map<String, String> = emptyMap()): TaskJson {
-        val (dest, sources) = files.checkTransfer(user, ids, destId, mode, resolution, names)
+    fun startTransfer(
+        user: User, actor: Actor, mode: String, ids: List<String>, destId: String?, resolution: String?, names: Map<String, String> = emptyMap(),
+        choices: Map<String, ItemChoice> = emptyMap(),
+    ): TaskJson {
+        val (dest, sources) = files.checkTransfer(user, ids, destId, mode, resolution, names, choices)
         val renames = mode == "move" && sources.all { it.provider === dest.provider && it.provider.info.nativeRenameMove }
         val unit = if (renames) "items" else "bytes"
         val name = describe(sources.map { it.entry.name.ifEmpty { it.provider.info.name } })
         return submit(user.id, mode, name, unit, if (renames) sources.size.toLong() else 0) { t ->
             if (!renames) t.total = sources.sumOf { FilesService.io { files.treeBytes(it.provider, it.loc, it.entry, t) } }
-            ops.transfer(user, actor, ids, destId, mode, resolution, names, t).map { it.item.id }
+            ops.transfer(user, actor, ids, destId, mode, resolution, names, t, choices).map { it.item.id }
         }
     }
 

@@ -270,9 +270,10 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             if (ids.isEmpty()) return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
             val resolution = b.str("resolution")
             // Replaced items go to the trash, so a replace stays recoverable (desktop host behaviour).
-            if (resolution == "replace" && !need(c, Perm.TRASH)) return@authed
+            val choices = b.choices()
+            if ((resolution == "replace" || choices.replaces()) && !need(c, Perm.TRASH)) return@authed
             files {
-                val done = h.ops.transfer(c.user, c.actor(), ids, b.str("destinationFolderId"), mode, resolution, b.names())
+                val done = h.ops.transfer(c.user, c.actor(), ids, b.str("destinationFolderId"), mode, resolution, b.names(), choices = choices)
                 if (mode == "copy") respondItems(done.map { it.item }) else respond(HttpStatusCode.NoContent)
             }
         }

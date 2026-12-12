@@ -204,6 +204,28 @@
         "other": "Do the same for the {{count}} other exact copies"
       }
     },
-    "allHint": "Kept files and renamed folders get the next free name, such as \"Report (2).pdf\"."
+    "allHint": "Kept files and renamed folders get the next free name, such as \"Report (2).pdf\".",
+    "move": {
+      "cancelUpload": "Cancel move",
+      "uploadAnyway": "Move anyway",
+      "incoming": "Moving",
+      "keepBothName": "Name for the moved file",
+      "renameName": "Name for the moved folder",
+      "description": {
+        "same": "The file you are moving is an exact copy (same SHA-256) of this file in {{folder}}."
+      },
+      "trashSource": "Keep the one there, move mine to Trash",
+      "trashSourceHint": "The file you are moving goes to Trash (it can be restored); the one already there stays."
+    },
+    "copy": {
+      "cancelUpload": "Cancel copy",
+      "uploadAnyway": "Copy anyway",
+      "incoming": "Copying",
+      "keepBothName": "Name for the copy",
+      "renameName": "Name for the copied folder",
+      "description": {
+        "same": "The file you are copying is an exact copy (same SHA-256) of this file in {{folder}}."
+      }
+    }
   }
 }

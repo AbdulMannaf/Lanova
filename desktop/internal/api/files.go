@@ -336,11 +336,53 @@ func (a *API) deleteItems(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 }
 
 type transferBody struct {
-	ItemIDs             []string          `json:"itemIds"`
-	DestinationFolderID *string           `json:"destinationFolderId"`
-	Resolution          string            `json:"resolution"`
-	Names               map[string]string `json:"names"`
-	Mode                string            `json:"mode"`
+	ItemIDs             []string              `json:"itemIds"`
+	DestinationFolderID *string               `json:"destinationFolderId"`
+	Resolution          string                `json:"resolution"`
+	Names               map[string]string     `json:"names"`
+	Mode                string                `json:"mode"`
+	Items               map[string]itemChoice `json:"items"`
+}
+
+// itemChoice is the JSON per-item choice (docs/API.md "Per-item choices").
+type itemChoice struct {
+	Action string `json:"action"`
+	Name   string `json:"name"`
+	Files  map[string]struct {
+		Action string `json:"action"`
+		Name   string `json:"name"`
+	} `json:"files"`
+}
+
+// transferChoices maps per-item choices (item id -> choice) to source paths and
+// reports whether any of them replaces something (which needs files.trash).
+func transferChoices(c *reqCtx, byID map[string]itemChoice) (map[string]files.Choice, bool, error) {
+	if len(byID) == 0 {
+		return nil, false, nil
+	}
+	out := make(map[string]files.Choice, len(byID))
+	replaces := false
+	for id, ch := range byID {
+		p, err := c.sb.Resolve(id)
+		if err != nil {
+			return nil, false, err
+		}
+		if ch.Action == "rename" && !fsx.ValidName(ch.Name) {
+			return nil, false, &files.OpError{Code: "invalid_name", Message: fmt.Sprintf("%q is not a valid name", ch.Name)}
+		}
+		fc := map[string]files.FileChoice{}
+		for rel, f := range ch.Files {
+			if f.Action == "replace" {
+				replaces = true
+			}
+			fc[rel] = files.FileChoice{Action: f.Action, Name: f.Name}
+		}
+		if ch.Action == "replace" {
+			replaces = true
+		}
+		out[p] = files.Choice{Action: ch.Action, Name: ch.Name, Files: fc}
+	}
+	return out, replaces, nil
 }
 
 // transferNames maps resolution "rename" names (item id -> new name) to source
@@ -427,7 +469,12 @@ func (a *API) transfer(w http.ResponseWriter, r *http.Request, c *reqCtx, mode s
 			return
 		}
 	}
-	if body.Resolution == "replace" && !c.user.Can(auth.PermTrash) {
+	choices, replaces, err := transferChoices(c, body.Items)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if (body.Resolution == "replace" || replaces) && !c.user.Can(auth.PermTrash) {
 		need(w, c, auth.PermTrash)
 		return
 	}
@@ -436,7 +483,7 @@ func (a *API) transfer(w http.ResponseWriter, r *http.Request, c *reqCtx, mode s
 		fail(w, err)
 		return
 	}
-	done, err := files.TransferP(c.sb, srcs, dest, mode, body.Resolution, names, func(p string) error {
+	done, err := files.TransferC(c.sb, srcs, dest, mode, body.Resolution, names, choices, func(p string) error {
 		return a.Trash.Move(r.Context(), c.user.ID, p) // replaced items stay recoverable
 	}, nil)
 	typ := activity.FileMove

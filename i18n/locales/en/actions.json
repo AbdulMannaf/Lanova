@@ -90,7 +90,8 @@
     "to": "To \"{{destination}}\"",
     "toReplaced": "To \"{{destination}}\" · replaced items moved to Trash",
     "failedMove": "Could not move",
-    "failedCopy": "Could not copy"
+    "failedCopy": "Could not copy",
+    "nothingLeft": "Nothing to move or copy: every item was skipped."
   },
   "moveTo": {
     "titleMove": {

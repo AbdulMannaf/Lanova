@@ -125,3 +125,70 @@ func TestRevealAndTrashLocations(t *testing.T) {
 		t.Fatalf("locations = %v", loc.Paths)
 	}
 }
+
+func TestPerItemChoicesAndMerge(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	p := func(x ...string) string { return filepath.Join(append([]string{e.root}, x...)...) }
+	id := func(x ...string) string { return fsx.EncodeID(p(x...)) }
+	write := func(text string, x ...string) {
+		os.MkdirAll(filepath.Dir(p(x...)), 0o755)
+		os.WriteFile(p(x...), []byte(text), 0o644)
+	}
+	read := func(x ...string) string { b, _ := os.ReadFile(p(x...)); return string(b) }
+	// src/Photos merges into dst/Photos; src/a.txt replaces dst/a.txt; src/b.txt is renamed.
+	write("new-1", "src", "Photos", "1.jpg")
+	write("new-2", "src", "Photos", "2.jpg")
+	write("new-3", "src", "Photos", "3.jpg")
+	write("new-4", "src", "Photos", "sub", "4.jpg")
+	write("only-src", "src", "Photos", "sub", "5.jpg")
+	write("old-1", "dst", "Photos", "1.jpg")
+	write("old-2", "dst", "Photos", "2.jpg")
+	write("old-3", "dst", "Photos", "3.jpg")
+	write("old-4", "dst", "Photos", "sub", "4.jpg")
+	write("new-a", "src", "a.txt")
+	write("old-a", "dst", "a.txt")
+	write("new-b", "src", "b.txt")
+	write("old-b", "dst", "b.txt")
+
+	// An unanswered clash is still a conflict: nothing changes.
+	body := map[string]any{"itemIds": []string{id("src", "Photos"), id("src", "a.txt"), id("src", "b.txt")}, "destinationFolderId": id("dst"),
+		"items": map[string]any{id("src", "Photos"): map[string]any{"action": "merge"}}}
+	if res := c.do("POST", "/api/files/move", body); res.Code != 409 {
+		t.Fatalf("unanswered: %d %s", res.Code, res.Body.String())
+	}
+	body["items"] = map[string]any{
+		id("src", "Photos"): map[string]any{"action": "merge", "files": map[string]any{
+			"1.jpg": map[string]any{"action": "replace"}, "2.jpg": map[string]any{"action": "skip"},
+			"3.jpg": map[string]any{"action": "rename", "name": "3 copy.jpg"},
+		}},
+		id("src", "a.txt"): map[string]any{"action": "replace"},
+		id("src", "b.txt"): map[string]any{"action": "rename", "name": "b2.txt"},
+	}
+	if res := c.do("POST", "/api/files/move", body); res.Code != 204 {
+		t.Fatalf("move: %d %s", res.Code, res.Body.String())
+	}
+	for _, chk := range []struct{ got, want string }{
+		{read("dst", "Photos", "1.jpg"), "new-1"}, {read("dst", "Photos", "2.jpg"), "old-2"}, {read("src", "Photos", "2.jpg"), "new-2"},
+		{read("dst", "Photos", "3.jpg"), "old-3"}, {read("dst", "Photos", "3 copy.jpg"), "new-3"},
+		{read("dst", "Photos", "sub", "4.jpg"), "old-4"}, {read("dst", "Photos", "sub", "4 (2).jpg"), "new-4"}, {read("dst", "Photos", "sub", "5.jpg"), "only-src"},
+		{read("dst", "a.txt"), "new-a"}, {read("dst", "b.txt"), "old-b"}, {read("dst", "b2.txt"), "new-b"},
+	} {
+		if chk.got != chk.want {
+			t.Errorf("got %q, want %q", chk.got, chk.want)
+		}
+	}
+	// The skipped file keeps its folder; the merged sub folder is gone from the source.
+	if _, err := os.Stat(p("src", "Photos", "sub")); !os.IsNotExist(err) {
+		t.Error("emptied source folder left behind")
+	}
+	if res := c.do("GET", "/api/trash", nil); !strings.Contains(res.Body.String(), "1.jpg") || !strings.Contains(res.Body.String(), "a.txt") {
+		t.Errorf("replaced files not in Trash: %s", res.Body.String())
+	}
+	// Merging a file is refused.
+	write("x", "src", "f")
+	write("y", "dst", "f")
+	if res := c.do("POST", "/api/files/copy", map[string]any{"itemIds": []string{id("src", "f")}, "destinationFolderId": id("dst"), "items": map[string]any{id("src", "f"): map[string]any{"action": "merge"}}}); res.Code != 400 {
+		t.Fatalf("merge a file: %d %s", res.Code, res.Body.String())
+	}
+}

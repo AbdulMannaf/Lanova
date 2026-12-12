@@ -102,6 +102,18 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 - Copying an item into the folder it is already in is a conflict with itself: `{ itemId, name, existingId: itemId, self: true }`. `replace` cannot resolve it (400 "An item cannot replace itself.").
 - `rename` takes `names: { [itemId]: newName }` (move, copy, and the `move`/`copy` tasks): conflicting items are written under the new name. An invalid name → 400 `invalid_name`; a name that is also taken → 409 with `conflicts`.
 
+### Per-item choices (desktop and Android hosts)
+
+Move, copy and the `move`/`copy` tasks also take `items: { [itemId]: ItemChoice }`, one answer per clashing item, instead of one `resolution` for all:
+
+`ItemChoice` = `{ action: 'replace' | 'rename' | 'merge', name?, files? }`
+- `replace`: the item already there goes to Trash (needs `files.trash`, else 403); never an item's clash with itself.
+- `rename`: placed under `name`, checked like `resolution: "rename"` (valid, free, not used twice).
+- `merge`: only a folder into an existing folder of the same name (else 400 `invalid_move`). Free names go straight in, folders on both sides are merged recursively, and clashing files follow `files: { [relativePath]: { action: 'replace' | 'rename' | 'skip', name? } }` (path relative to the merged folder, `/`-separated; `rename` keeps the file in its folder under `name`, or `name (2)` if that is taken by then). Unanswered clashes inside a merge keep both (`name (2)`). After a move, emptied source folders are removed; folders that still hold skipped files stay.
+- A clashing item without a choice follows `resolution`; with no `resolution` it is still a 409 conflict, so nothing changes. A skipped item is simply left out of `itemIds`.
+
+The web UI asks about each clash one by one (merge, rename or skip for folders; replace, keep both or skip for files, with "do the same for the rest"), walks merged folders to ask about the files inside, and compares files kept next to one of the same size with `GET /files/{id}/hash` on both; an exact copy can be skipped, transferred anyway, or (move) left in place while the moved one goes to Trash.
+
 ## Host paths (desktop and Android hosts)
 
 Real paths on the host, in its own format, for "Copy path" and typed paths. Ids stay opaque: clients never build or parse paths to get an id.

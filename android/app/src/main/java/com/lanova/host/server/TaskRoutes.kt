@@ -30,6 +30,22 @@ private fun JsonObject.ids(k: String): List<String>? =
 internal fun JsonObject.names(): Map<String, String> =
     (this["names"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.let { k to it.content } }?.toMap().orEmpty()
 
+/** `items`: item id → per-item choice (docs/API.md "Per-item choices"); malformed entries are left out. */
+internal fun JsonObject.choices(): Map<String, com.lanova.host.files.ItemChoice> =
+    (this["items"] as? JsonObject)?.mapNotNull { (id, v) ->
+        val o = v as? JsonObject ?: return@mapNotNull null
+        val action = o.str("action") ?: return@mapNotNull null
+        val files = (o["files"] as? JsonObject)?.mapNotNull { (rel, f) ->
+            val fo = f as? JsonObject ?: return@mapNotNull null
+            rel to com.lanova.host.files.FileChoice(fo.str("action") ?: return@mapNotNull null, fo.str("name"))
+        }?.toMap().orEmpty()
+        id to com.lanova.host.files.ItemChoice(action, o.str("name"), files)
+    }?.toMap().orEmpty()
+
+/** Whether any per-item choice replaces something (moved to Trash, so it needs `files.trash`). */
+internal fun Map<String, com.lanova.host.files.ItemChoice>.replaces() =
+    values.any { c -> c.action == "replace" || c.files.values.any { it.action == "replace" } }
+
 /** Background tasks (docs/API.md "Background tasks"). Permissions as for the matching synchronous routes. */
 fun Route.taskRoutes(auth: AuthService, h: HostServices) {
     val tasks = h.tasks
@@ -41,7 +57,7 @@ fun Route.taskRoutes(auth: AuthService, h: HostServices) {
         val type = b?.str("type")
         if (b == null || type !in com.lanova.host.files.Tasks.TYPES) return@authed respondError(HttpStatusCode.BadRequest, "Invalid request.", "invalid")
         val perms = when (type) {
-            "move", "copy" -> listOfNotNull(if (type == "copy") Perm.COPY else Perm.MOVE, Perm.TRASH.takeIf { b.str("resolution") == "replace" })
+            "move", "copy" -> listOfNotNull(if (type == "copy") Perm.COPY else Perm.MOVE, Perm.TRASH.takeIf { b.str("resolution") == "replace" || b.choices().replaces() })
             "trash" -> listOf(Perm.TRASH)
             "delete", "emptyTrash" -> listOf(Perm.DELETE_PERMANENT)
             "extract" -> listOf(Perm.EXTRACT)
@@ -56,7 +72,7 @@ fun Route.taskRoutes(auth: AuthService, h: HostServices) {
                         val ids = b.ids("itemIds")?.takeIf { it.isNotEmpty() } ?: return@withContext null
                         val res = b.str("resolution")?.takeIf { it.isNotEmpty() }
                         if (res != null && res != "replace" && res != "keepBoth" && res != "rename") return@withContext null
-                        tasks.startTransfer(c.user, actor, type, ids, b.str("destinationFolderId"), res, b.names())
+                        tasks.startTransfer(c.user, actor, type, ids, b.str("destinationFolderId"), res, b.names(), b.choices())
                     }
                     "trash", "delete" -> {
                         val ids = b.ids("ids")?.takeIf { it.isNotEmpty() } ?: return@withContext null

@@ -231,15 +231,16 @@ func (r *taskRunner) Shutdown() {
 // ---------- HTTP ----------
 
 type taskBody struct {
-	Type                string            `json:"type"`
-	IDs                 []string          `json:"ids"`
-	ItemIDs             []string          `json:"itemIds"`
-	ItemID              string            `json:"itemId"`
-	DestinationFolderID *string           `json:"destinationFolderId"`
-	Resolution          string            `json:"resolution"`
-	Names               map[string]string `json:"names"`
-	Name                string            `json:"name"`
-	Format              string            `json:"format"`
+	Type                string                `json:"type"`
+	IDs                 []string              `json:"ids"`
+	ItemIDs             []string              `json:"itemIds"`
+	ItemID              string                `json:"itemId"`
+	DestinationFolderID *string               `json:"destinationFolderId"`
+	Resolution          string                `json:"resolution"`
+	Names               map[string]string     `json:"names"`
+	Name                string                `json:"name"`
+	Format              string                `json:"format"`
+	Items               map[string]itemChoice `json:"items"`
 }
 
 func (a *API) startTask(w http.ResponseWriter, r *http.Request, c *reqCtx) {
@@ -374,7 +375,12 @@ func (a *API) startTransfer(w http.ResponseWriter, c *reqCtx, b taskBody) {
 		}
 		srcs = append(srcs, p)
 	}
-	if b.Resolution == "replace" && !c.user.Can(auth.PermTrash) {
+	choices, replaces, err := transferChoices(c, b.Items)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if (b.Resolution == "replace" || replaces) && !c.user.Can(auth.PermTrash) {
 		need(w, c, auth.PermTrash)
 		return
 	}
@@ -389,7 +395,7 @@ func (a *API) startTransfer(w http.ResponseWriter, c *reqCtx, b taskBody) {
 	}
 	writeJSON(w, http.StatusAccepted, a.runTask(c, mode, itemsName(srcs), "bytes", func(t *task) ([]string, error) {
 		t.setTotal(files.TreeSize(srcs))
-		done, err := files.TransferP(c.sb, srcs, dest, mode, b.Resolution, names, func(p string) error {
+		done, err := files.TransferC(c.sb, srcs, dest, mode, b.Resolution, names, choices, func(p string) error {
 			return a.Trash.Move(context.Background(), c.user.ID, p)
 		}, t.progress())
 		typ := activity.FileMove

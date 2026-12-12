@@ -146,8 +146,51 @@ func Transfer(sb *fsx.Sandbox, sources []string, dest, mode, resolution string, 
 // names (source path -> new name) is used with resolution "rename" only: those
 // items are placed under the chosen name; items without an entry keep theirs.
 func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string, names map[string]string, onReplace func(path string) error, pr *Progress) ([]Pair, error) {
+	return TransferC(sb, sources, dest, mode, resolution, names, nil, onReplace, pr)
+}
+
+// Choice is the answer for one clashing item (docs/API.md "Per-item choices"):
+// "replace", "rename" (to Name) or "merge" (a folder into the existing folder;
+// Files holds answers for clashing files inside, by slash-separated path
+// relative to the folder).
+type Choice struct {
+	Action string
+	Name   string
+	Files  map[string]FileChoice
+}
+
+// FileChoice answers a clash inside a merged folder: "replace", "rename" (to
+// Name, in the same folder) or "skip". Unanswered clashes keep both.
+type FileChoice struct {
+	Action string
+	Name   string
+}
+
+// TransferC is TransferP with per-item choices (source path -> Choice). Items
+// without a choice follow resolution; with resolution "" an unanswered clash
+// is still a conflict, so nothing changes.
+func TransferC(sb *fsx.Sandbox, sources []string, dest, mode, resolution string, names map[string]string, choices map[string]Choice, onReplace func(path string) error, pr *Progress) ([]Pair, error) {
 	if resolution != "rename" {
 		names = nil
+	}
+	if len(choices) > 0 {
+		if names == nil {
+			names = map[string]string{}
+		}
+		for src, ch := range choices {
+			switch ch.Action {
+			case "rename":
+				names[src] = ch.Name
+			case "replace", "merge":
+			default:
+				return nil, opErr("invalid", "unknown choice %q", ch.Action)
+			}
+			for _, fc := range ch.Files {
+				if fc.Action == "rename" && !fsx.ValidName(fc.Name) {
+					return nil, opErr("invalid_name", "%q is not a valid name", fc.Name)
+				}
+			}
+		}
 	}
 	if err := sb.Check(dest); err != nil {
 		return nil, err
@@ -166,7 +209,34 @@ func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string,
 	if len(v.Errors) > 0 {
 		return nil, opErr("invalid_move", "%s", strings.Join(v.Errors, " "))
 	}
-	if resolution == "rename" {
+	if len(choices) > 0 {
+		conflicts, err := renameConflicts(sb, sources, dest, mode, names, v.Conflicts)
+		if err != nil {
+			return nil, err
+		}
+		left := []Conflict{}
+		for _, c := range conflicts {
+			p, _ := fsx.DecodeID(c.ItemID)
+			ch, ok := choices[p]
+			if ok && (ch.Action == "replace" || ch.Action == "merge") {
+				if c.Self {
+					return nil, opErr("invalid_move", "An item cannot replace or merge into itself.")
+				}
+				if ch.Action == "merge" {
+					si, e1 := os.Stat(p)
+					ti, e2 := os.Stat(filepath.Join(dest, filepath.Base(p)))
+					if e1 != nil || e2 != nil || !si.IsDir() || !ti.IsDir() {
+						return nil, opErr("invalid_move", "Only a folder can be merged into a folder of the same name.")
+					}
+				}
+				continue
+			}
+			left = append(left, c)
+		}
+		if len(left) > 0 && (resolution == "" || resolution == "rename") {
+			return nil, &ConflictError{Conflicts: left}
+		}
+	} else if resolution == "rename" {
 		conflicts, err := renameConflicts(sb, sources, dest, mode, names, v.Conflicts)
 		if err != nil {
 			return nil, err
@@ -200,8 +270,19 @@ func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string,
 		if err := sb.Check(target); err != nil {
 			return out, err
 		}
+		ch := choices[src]
+		if ch.Action == "merge" {
+			if err := mergeInto(sb, src, target, "", mode, ch.Files, onReplace, pr, &out); err != nil {
+				return out, err
+			}
+			continue
+		}
+		how := resolution
+		if ch.Action == "replace" {
+			how = "replace"
+		}
 		if _, err := os.Lstat(target); err == nil && (!samePath(target, src) || mode == "copy") {
-			switch resolution {
+			switch how {
 			case "replace":
 				if err := fsx.CheckModify(target); err != nil {
 					return out, err
@@ -225,6 +306,75 @@ func TransferP(sb *fsx.Sandbox, sources []string, dest, mode, resolution string,
 		out = append(out, Pair{From: src, To: target})
 	}
 	return out, nil
+}
+
+// mergeInto moves or copies the contents of folder src into the existing folder
+// dst. Free names go straight in, folders on both sides are merged, clashing
+// files follow files (by path relative to the merged folder): replace (the old
+// one goes to onReplace), rename, skip, or keep both when unanswered. A merged
+// source folder is removed after a move once it is empty (skipped items stay).
+func mergeInto(sb *fsx.Sandbox, src, dst, rel, mode string, files map[string]FileChoice, onReplace func(string) error, pr *Progress, out *[]Pair) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Name() == TrashDirName {
+			continue
+		}
+		if err := pr.check(); err != nil {
+			return err
+		}
+		s, t := filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())
+		r := e.Name()
+		if rel != "" {
+			r = rel + "/" + e.Name()
+		}
+		if ti, err := os.Lstat(t); err == nil {
+			si, serr := os.Stat(s)
+			if serr == nil && si.IsDir() && ti.IsDir() {
+				if err := mergeInto(sb, s, t, r, mode, files, onReplace, pr, out); err != nil {
+					return err
+				}
+				continue
+			}
+			switch fc := files[r]; fc.Action {
+			case "skip":
+				pr.add(TreeSize([]string{s}))
+				continue
+			case "replace":
+				if err := fsx.CheckModify(t); err != nil {
+					return err
+				}
+				if err := onReplace(t); err != nil {
+					return err
+				}
+			case "rename":
+				t = filepath.Join(dst, fc.Name)
+				if _, err := os.Lstat(t); err == nil {
+					t = UniqueName(t)
+				}
+			default:
+				t = UniqueName(t)
+			}
+		}
+		if err := sb.Check(t); err != nil {
+			return err
+		}
+		if mode == "move" {
+			err = MoveP(s, t, pr)
+		} else {
+			err = CopyP(s, t, pr)
+		}
+		if err != nil {
+			return err
+		}
+		*out = append(*out, Pair{From: s, To: t})
+	}
+	if mode == "move" {
+		_ = os.Remove(src) // only succeeds when nothing was skipped
+	}
+	return nil
 }
 
 // renameConflicts checks resolution "rename" before anything changes: chosen
