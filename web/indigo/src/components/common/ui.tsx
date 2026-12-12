@@ -203,7 +203,7 @@ export function PageHeader({ title, description, icon, actions, stackActions }: 
           {description && <p className="text-[13px] text-muted">{description}</p>}
         </div>
       </div>
-      {actions && <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2', stackActions && 'max-sm:self-end')}>{actions}</div>}
+      {actions && <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2', stackActions && 'max-sm:shrink max-sm:self-stretch')}>{actions}</div>}
     </div>
   );
 }

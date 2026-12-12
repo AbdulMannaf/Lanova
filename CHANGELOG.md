@@ -84,6 +84,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[desktop][android]** While the built-in administrator still has its default password, the host app shows the first sign-in credentials; the login page says where to find them.
 
 ### Fixed
+- Trash on phones: with items selected, the Restore, Delete and Empty Trash buttons move below the title, so the item count and size stay readable.
+- Sidebar: the whole sidebar scrolls when the menu grows (Clean up open), so Recent tasks keep a usable height.
 - Phones: the Browse files (Overview) and Duplicate files (Volumes) buttons sit below the page heading, aligned right.
 - Duplicates results toolbar: on phones the selection count with Clear, then the selection tools, then Move to Trash with the view toggle on the right; on wider screens the view toggle sits at the far right. Select by folder no longer overflows the page; long folder paths wrap.
 - QuickTime (.mov) videos play in the preview like MP4 where the browser supports their codecs (previously refused by the support check).

@@ -115,6 +115,7 @@ export default function TrashPage() {
         icon={<Trash className="size-4" />}
         title={t('pages.trash.title')}
         description={t('pages.trash.summary', { count: all.length, size: formatBytes(totalBytes) })}
+        stackActions={selected.length > 0}
         actions={
           <>
             {selected.length > 0 && (
