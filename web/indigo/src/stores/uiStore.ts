@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { TaskType, DateFilter, FileItem, FileKind, PanelId, SortDirection, SortField, ViewMode } from '../types';
+import type { DuplicateMode, TaskType, DateFilter, FileItem, FileKind, PanelId, SortDirection, SortField, ViewMode } from '../types';
 import { useSettings } from './settingsStore';
 
 export type PreviewSource = 'duplicates' | 'trash';
@@ -9,6 +9,8 @@ export interface Transfer {
   /** 'scan' = duplicate scan on the host: total is 100 and loaded a percentage. */
   kind: 'upload' | 'download' | 'scan' | 'task';
   scanId?: string;
+  /** Scans: what the scan looks for (the panel names and icons follow it). */
+  scanMode?: DuplicateMode;
   /** Background file task on the host (taskStore): only cancel applies. */
   taskId?: string;
   taskType?: TaskType;
@@ -30,6 +32,16 @@ export interface Transfer {
   finalized?: number;
   filesDone?: number;
   fileCount?: number;
+  /** Where the task reads from and writes to, shown on request in the task list. */
+  info?: TaskInfo[];
+}
+
+/** One line of a task's details: a label and its values (paths, names or a size). */
+export interface TaskInfo {
+  label: 'from' | 'to' | 'items' | 'folders' | 'archive' | 'minSize' | 'lookFor';
+  values: string[];
+  /** Values left out of a long list. */
+  more?: number;
 }
 
 /** Newest first: the task list, panel and sidebar all show this order. */
@@ -80,6 +92,7 @@ interface UiStore {
   toggleSort: (f: SortField) => void;
   flash: (ids: string[]) => void;
   upsertTransfer: (t: Transfer) => void;
+  setTransferInfo: (id: string, info: TaskInfo[]) => void;
   clearTransfers: () => void;
   /** Pause / resume / cancel the given task ids (only tasks in a compatible state change). */
   controlTransfers: (ids: string[], action: 'pause' | 'resume' | 'cancel') => void;
@@ -125,9 +138,11 @@ export const useUi = create<UiStore>((set, get) => ({
       const i = s.transfers.findIndex((x) => x.id === t.id);
       if (i === -1) return { transfers: [{ ...t, startedAt: t.startedAt ?? Date.now() }, ...s.transfers].sort(byNewest).slice(0, KEEP) };
       const next = [...s.transfers];
-      next[i] = { ...t, startedAt: t.startedAt ?? next[i].startedAt };
+      // Details are set once (setTransferInfo); updates that don't carry them keep them.
+      next[i] = { ...t, info: next[i].info ?? t.info, startedAt: t.startedAt ?? next[i].startedAt };
       return { transfers: next };
     }),
+  setTransferInfo: (id, info) => set((s) => ({ transfers: s.transfers.map((x) => (x.id === id ? { ...x, info } : x)) })),
   clearTransfers: () => {
     const active = (t: Transfer) => t.status === 'running' || t.status === 'paused';
     const removed = get().transfers.filter((t) => !active(t));

@@ -14,6 +14,7 @@ import { useBrowser } from './browserStore';
 import { useAuth } from './authStore';
 import { toast } from './toastStore';
 import { t } from '../i18n';
+import { resolveInfo, type InfoPart } from './taskInfo';
 
 const taskId = (id: string) => `task:${id}`;
 const active = (s: HostTask) => s.status === 'queued' || s.status === 'running';
@@ -85,11 +86,14 @@ async function poll() {
  * Starts a task. Returns once it is accepted by the host (not when it finishes), so the caller can
  * clear the selection and the user can keep working. onDone replaces the default "done" toast.
  */
-export async function runTask(req: TaskRequest, title: string, onDone?: (task: HostTask) => void): Promise<HostTask | null> {
+export async function runTask(req: TaskRequest, title: string, onDone?: (task: HostTask) => void, info?: InfoPart[]): Promise<HostTask | null> {
+  // Paths are read first: once a move or delete runs they change or are gone.
+  const details = info?.length ? await resolveInfo(info) : null;
   try {
     const s = await taskService.startTask(req);
     tracked.set(s.id, { task: { ...s, status: 'queued' }, title, onDone });
     apply(s);
+    if (details) useUi.getState().setTransferInfo(taskId(s.id), details);
     schedule();
     return s;
   } catch (e) {

@@ -1,29 +1,26 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, ListTodo, Pause, Play, X } from 'lucide-react';
-import { ReviewScan, canPause, TaskKindIcon, TaskStatus, isActive, taskDetail, taskPercent } from './TaskListPanel';
+import { canPause, taskCategory, TaskKindIcon, TaskStatus, isActive, taskDetail, taskPercent } from './TaskListPanel';
 import { useUi } from '../../stores/uiStore';
 import { IconButton, Progress } from '../common/ui';
 import { USE_MOCK_API } from '../../services';
 import { useT } from '../../i18n';
 
-/** Floating list of simulated uploads/downloads with progress. */
+/** Floating list of the tasks still running or paused, with progress. */
 export function TransfersPanel() {
   const { t: tr } = useT();
   const transfers = useUi((s) => s.transfers);
   const control = useUi((s) => s.controlTransfers);
   const tasksOpen = useUi((s) => s.tasksOpen);
   const setUi = useUi((s) => s.set);
-  const clear = useUi((s) => s.clearTransfers);
   const [min, setMin] = useState(false);
-  if (!transfers.length || tasksOpen) return null;
+  // Only tasks still running or paused; finished ones stay in the task list.
   const active = transfers.filter(isActive);
+  if (!active.length || tasksOpen) return null;
   const running = active.length;
-  const scans = active.filter((x) => x.kind === 'scan').length;
-  const hostTasks = active.filter((x) => x.kind === 'task').length;
-  // "1 duplicate scan running", "2 transfers in progress" or "3 tasks in progress".
-  const title = !running
-    ? transfers.every((x) => x.kind === 'scan') ? tr('layout.transfers.scansComplete') : transfers.some((x) => x.kind === 'scan' || x.kind === 'task') ? tr('layout.transfers.tasksComplete') : tr('layout.transfers.complete')
-    : scans === running ? tr('layout.transfers.scansRunning', { count: running }) : scans || hostTasks ? tr('layout.transfers.tasksRunning', { count: running }) : tr('layout.transfers.inProgress', { count: running });
+  // Named after what runs ("2 large file scans running", "1 upload in progress"), or "3 tasks in progress" when mixed.
+  const kinds = new Set(active.map(taskCategory));
+  const title = kinds.size === 1 ? tr(`layout.transfers.running.${[...kinds][0]}`, { count: running }) : tr('layout.transfers.tasksRunning', { count: running });
 
   return (
     <div className="fixed bottom-3 left-3 z-[65] w-[300px] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-line bg-elevated shadow-xl shadow-black/20 animate-slide-up">
@@ -37,15 +34,10 @@ export function TransfersPanel() {
         <IconButton size="sm" label={min ? tr('layout.transfers.expand') : tr('layout.transfers.minimize')} onClick={() => setMin(!min)} className="size-6">
           {min ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
         </IconButton>
-        {!running && (
-          <IconButton size="sm" label={tr('layout.transfers.clear')} onClick={clear} className="size-6">
-            <X className="size-3.5" />
-          </IconButton>
-        )}
       </div>
       {!min && (
         <ul className="max-h-60 overflow-auto p-1.5">
-          {transfers.map((t) => {
+          {active.map((t) => {
             const pct = taskPercent(t);
             return (
               <li key={t.id} className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5">
@@ -60,7 +52,6 @@ export function TransfersPanel() {
                     {taskDetail(t)}
                   </p>
                 </div>
-                <ReviewScan t={t} />
                 {t.status === 'running' && canPause(t) && (
                   <IconButton size="sm" label={tr('layout.tasks.pause')} className="size-6" onClick={() => control([t.id], 'pause')}>
                     <Pause className="size-3.5" />

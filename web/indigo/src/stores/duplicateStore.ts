@@ -10,7 +10,8 @@ import { formatBytes } from '../utils/files';
 import type { DuplicateMode, DuplicateScan, EmptyKind } from '../types';
 import { goTo } from '../utils/navigation';
 import { toast } from './toastStore';
-import { setScanControl, useUi, type Transfer } from './uiStore';
+import { setScanControl, useUi, type TaskInfo, type Transfer } from './uiStore';
+import { resolveInfo } from './taskInfo';
 import { t } from '../i18n';
 
 interface DuplicateStore {
@@ -45,7 +46,16 @@ function progress(s: DuplicateScan): number {
 
 function toTask(s: DuplicateScan): Transfer {
   const status = s.status === 'queued' ? 'running' : s.status;
-  return { id: taskId(s.id), kind: 'scan', scanId: s.id, name: t(`duplicates.task.${s.mode}`, { name: scanFolderName(s) }), detail: scanDetail(s), total: 100, loaded: progress(s), status, startedAt: Date.parse(s.startedAt), error: s.error ?? undefined };
+  return { id: taskId(s.id), kind: 'scan', scanId: s.id, scanMode: s.mode, info: scanInfo(s), name: t(`duplicates.task.${s.mode}`, { name: scanFolderName(s) }), detail: scanDetail(s), total: 100, loaded: progress(s), status, startedAt: Date.parse(s.startedAt), error: s.error ?? undefined };
+}
+
+/** Details for the task list: the folders scanned and, per mode, what is looked for. */
+function scanInfo(s: DuplicateScan): TaskInfo[] {
+  const names = (s.folderNames?.length ? s.folderNames : [s.folderName]).filter(Boolean);
+  const info: TaskInfo[] = [{ label: 'folders', values: names.length ? names : [t('duplicates.allLocations')] }];
+  if (s.mode === 'large' && s.minSize) info.push({ label: 'minSize', values: [formatBytes(s.minSize)] });
+  if (s.mode === 'empty' && s.empty?.length) info.push({ label: 'lookFor', values: s.empty.map((k) => t(`layout.tasks.info.empty.${k}`)) });
+  return info;
 }
 
 export function scanDetail(s: DuplicateScan): string {
@@ -122,6 +132,12 @@ export async function startScan(folderIds: string[] | null, mode: DuplicateMode,
   try {
     const s = await duplicateService.startScan(folderIds, mode, empty, minSize);
     apply(s);
+    // The scanned folders as host paths; every location stays as it is.
+    const ids = (folderIds ?? []).filter((x) => x && x !== 'root');
+    if (ids.length) {
+      const base = scanInfo(s);
+      void resolveInfo([{ label: 'folders', refs: ids.map((id, i) => ({ id, name: s.folderNames?.[i] ?? '' })) }]).then(([folders]) => useUi.getState().setTransferInfo(taskId(s.id), [folders, ...base.slice(1)]));
+    }
     toast.info(t('duplicates.started', { name: scanFolderName(s) }), t('duplicates.startedHint'), { label: t('duplicates.showTasks'), onClick: () => useUi.getState().set({ tasksOpen: true }) });
     schedule();
   } catch (e) {

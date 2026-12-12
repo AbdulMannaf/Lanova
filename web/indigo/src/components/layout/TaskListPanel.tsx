@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { openScan } from '../../stores/duplicateStore';
-import { ArrowDownToLine, ArrowUpFromLine, Copy, CopyCheck, FileArchive, FolderInput, PackageOpen, Trash2, ListTodo, Pause, Play, Trash, X, Power } from 'lucide-react';
+import { ArrowDownToLine, ArrowDownWideNarrow, ArrowUpFromLine, ChevronRight, Copy, CopyCheck, FileArchive, FolderInput, FolderX, Images, PackageOpen, Trash2, ListTodo, Pause, Play, Trash, X, Power } from 'lucide-react';
 import { useUi, type Transfer } from '../../stores/uiStore';
 import { Modal } from '../common/Modal';
 import { Badge, Button, EmptyState, IconButton, Progress } from '../common/ui';
@@ -35,7 +35,10 @@ export function TaskStatus({ t }: { t: Transfer }) {
 }
 
 export function TaskKindIcon({ t, className }: { t: Transfer; className?: string }) {
-  if (t.kind === 'scan') return <CopyCheck className={cn('size-3.5 shrink-0 text-accent', className)} />;
+  if (t.kind === 'scan') {
+    const I = { exact: CopyCheck, visual: Images, empty: FolderX, large: ArrowDownWideNarrow }[t.scanMode ?? 'exact'];
+    return <I className={cn('size-3.5 shrink-0 text-accent', className)} />;
+  }
   if (t.kind === 'task') {
     const I = { move: FolderInput, copy: Copy, trash: Trash, delete: X, emptyTrash: Trash2, extract: PackageOpen, compress: FileArchive }[t.taskType ?? 'move'];
     return <I className={cn('size-3.5 shrink-0', t.taskType === 'delete' || t.taskType === 'emptyTrash' ? 'text-danger' : 'text-accent', className)} />;
@@ -44,7 +47,32 @@ export function TaskKindIcon({ t, className }: { t: Transfer; className?: string
 }
 
 /** Badge text: the operation for host tasks (Move, Extract…), otherwise the kind. */
-export const taskBadge = (t: Transfer) => (t.kind === 'task' && t.taskType ? tr0(`layout.tasks.type.${t.taskType}`) : tr0(`layout.tasks.kind.${t.kind}`));
+export const taskBadge = (t: Transfer) =>
+  t.kind === 'task' && t.taskType ? tr0(`layout.tasks.type.${t.taskType}`) : t.kind === 'scan' && t.scanMode ? tr0(`layout.tasks.scanType.${t.scanMode}`) : tr0(`layout.tasks.kind.${t.kind}`);
+
+/** What a task is, for grouping in the floating panel: the scan mode, host operation or transfer direction. */
+export const taskCategory = (t: Transfer) => (t.kind === 'scan' ? (t.scanMode ?? 'exact') : t.kind === 'task' ? (t.taskType ?? 'move') : t.kind);
+
+/** Where a task reads from and writes to; folded away until asked for. */
+function TaskInfoList({ t }: { t: Transfer }) {
+  const { t: tr } = useT();
+  if (!t.info?.length) return null;
+  return (
+    <dl className="mt-1.5 grid gap-1.5 rounded-md border border-line bg-surface-2 px-2.5 py-2 text-[11.5px]">
+      {t.info.map((i) => (
+        <div key={i.label} className="min-w-0">
+          <dt className="text-faint">{tr(`layout.tasks.info.${i.label}`)}</dt>
+          <dd className="max-h-32 overflow-y-auto">
+            {i.values.map((v, n) => (
+              <p key={n} className="font-mono text-[11px] break-words text-fg [overflow-wrap:anywhere]">{v}</p>
+            ))}
+            {!!i.more && <p className="text-faint">{tr('layout.tasks.info.more', { count: i.more })}</p>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** Host tasks can only be cancelled. */
 export const canPause = (t: Transfer) => t.kind !== 'task' && t.pausable !== false;
@@ -120,6 +148,13 @@ export function TaskListPanel() {
   const set = useUi((s) => s.set);
   const [filter, setFilter] = useState<Filter>('all');
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [openInfo, setOpenInfo] = useState<Set<string>>(new Set());
+  const toggleInfo = (id: string) =>
+    setOpenInfo((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
 
   const shown = useMemo(() => transfers.filter((t) => (filter === 'all' ? true : filter === 'active' ? isActive(t) : !isActive(t))), [transfers, filter]);
   if (!open) return null;
@@ -221,10 +256,17 @@ export function TaskListPanel() {
                       <span className="shrink-0 text-[12px]"><TaskStatus t={t} /></span>
                     </div>
                     <Progress value={pct} className="mt-1 h-1" tone={t.status === 'paused' ? 'warning' : 'accent'} />
-                    <p className="mt-0.5 flex gap-2 text-[11px] text-faint tabular-nums">
+                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-faint tabular-nums">
                       <span className="min-w-0 truncate">{taskDetail(t)}</span>
                       <Badge className="py-0">{taskBadge(t)}</Badge>
-                    </p>
+                      {!!t.info?.length && (
+                        <button type="button" aria-expanded={openInfo.has(t.id)} onClick={() => toggleInfo(t.id)} className="ml-auto flex shrink-0 items-center gap-0.5 rounded px-1 text-muted hover:text-accent">
+                          <ChevronRight className={cn('size-3 transition-transform', openInfo.has(t.id) && 'rotate-90')} />
+                          {tr(openInfo.has(t.id) ? 'layout.tasks.info.hide' : 'layout.tasks.info.show')}
+                        </button>
+                      )}
+                    </div>
+                    {openInfo.has(t.id) && <TaskInfoList t={t} />}
                   </div>
                   <div className="flex shrink-0 items-center">
                     <ReviewScan t={t} />

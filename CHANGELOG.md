@@ -6,6 +6,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Added
+- Task list: each task has a collapsible "Details" section with its source and destination (host paths for moves, copies, duplicates, compress, extract, Trash and delete, read before the task starts; uploaded files and the target folder; downloaded items; the folders a scan covers, with its minimum size or what an empty-items scan looks for).
+- Floating task panel: shows only tasks still running or paused and is named after what runs ("1 large files scan running", "2 uploads in progress", "1 move in progress"); scans show an icon and badge for their kind.
 - Duplicate Files: "Select by folder group" lists duplicates grouped by the set of folders their copies are in (largest first, with the space each can free); ticking a folder selects its copies in that folder group only. The "Always keep one copy" switch applies here too.
 - Large Files page under Clean up (and "Find large files" in the folder and drive menus): lists files of at least a chosen size (MB or GB, 500 MB by default, the last size is remembered), largest first, for review and removal through the Trash. API: duplicate scan mode `large` with `minSize`, group kind `largeFile` (both hosts).
 - Rename several files and folders at once (context menu, selection bar or F2): a name template with `{name}` and a numbered `{n}` (start and digits), or a prefix and suffix; files keep their extension, a live preview shows every new name and blocks clashes. Uses the existing rename endpoint, no API change.

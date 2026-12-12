@@ -144,29 +144,96 @@
       "emptyTrash": "Empty Trash",
       "extract": "Extract",
       "compress": "Compress"
+    },
+    "scanType": {
+      "exact": "Duplicates",
+      "visual": "Similar images",
+      "empty": "Empty items",
+      "large": "Large files"
+    },
+    "info": {
+      "show": "Details",
+      "hide": "Hide details",
+      "from": "From",
+      "to": "To",
+      "items": "Items",
+      "folders": "Folders scanned",
+      "archive": "Archive",
+      "minSize": "Minimum size",
+      "lookFor": "Looking for",
+      "more": {
+        "one": "and {{count}} more",
+        "other": "and {{count}} more"
+      },
+      "empty": {
+        "files": "Empty files",
+        "folders": "Empty folders"
+      }
     }
   },
   "transfers": {
-    "inProgress": {
-      "one": "{{count}} transfer in progress",
-      "other": "{{count}} transfers in progress"
-    },
-    "complete": "Transfers complete",
     "simulated": "· simulated",
     "openTaskList": "Open task list",
     "expand": "Expand",
     "minimize": "Minimize",
-    "clear": "Clear",
-    "scansRunning": {
-      "one": "{{count}} duplicate scan running",
-      "other": "{{count}} duplicate scans running"
-    },
     "tasksRunning": {
       "one": "{{count}} task in progress",
       "other": "{{count}} tasks in progress"
     },
-    "scansComplete": "Duplicate scans finished",
-    "tasksComplete": "Tasks finished"
+    "running": {
+      "exact": {
+        "one": "{{count}} duplicate scan running",
+        "other": "{{count}} duplicate scans running"
+      },
+      "visual": {
+        "one": "{{count}} similar image scan running",
+        "other": "{{count}} similar image scans running"
+      },
+      "empty": {
+        "one": "{{count}} empty files and folders scan running",
+        "other": "{{count}} empty files and folders scans running"
+      },
+      "large": {
+        "one": "{{count}} large files scan running",
+        "other": "{{count}} large files scans running"
+      },
+      "move": {
+        "one": "{{count}} move in progress",
+        "other": "{{count}} moves in progress"
+      },
+      "copy": {
+        "one": "{{count}} copy in progress",
+        "other": "{{count}} copies in progress"
+      },
+      "trash": {
+        "one": "{{count}} move to Trash in progress",
+        "other": "{{count}} moves to Trash in progress"
+      },
+      "delete": {
+        "one": "{{count}} permanent delete in progress",
+        "other": "{{count}} permanent deletes in progress"
+      },
+      "emptyTrash": {
+        "one": "Emptying Trash",
+        "other": "Emptying Trash"
+      },
+      "extract": {
+        "one": "{{count}} extraction in progress",
+        "other": "{{count}} extractions in progress"
+      },
+      "compress": {
+        "one": "{{count}} archive being created",
+        "other": "{{count}} archives being created"
+      },
+      "upload": {
+        "one": "{{count}} upload in progress",
+        "other": "{{count}} uploads in progress"
+      },
+      "download": {
+        "one": "{{count}} download in progress",
+        "other": "{{count}} downloads in progress"
+      }
+    }
   },
   "live": {
     "storage": {

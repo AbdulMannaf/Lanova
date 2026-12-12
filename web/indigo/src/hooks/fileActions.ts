@@ -1,4 +1,5 @@
 import { fileService } from '../services';
+import { describeTransfer, type InfoPart, type InfoRef } from '../stores/taskInfo';
 import { ConflictError, ServiceError, UploadBatchError, errorMessage } from '../services/errors';
 import { useBrowser } from '../stores/browserStore';
 import { dialogs, type ConflictChoice } from '../stores/dialogStore';
@@ -68,12 +69,13 @@ function report(e: unknown, title = t('actions.failed')) {
 }
 
 /** Simulated transfer progress at LAN-like speeds. */
-function simulateTransfer(kind: 'upload' | 'download', name: string, total: number): Promise<boolean> {
+function simulateTransfer(kind: 'upload' | 'download', name: string, total: number, info?: InfoPart[]): Promise<boolean> {
   const id = makeId('t');
   const ui = useUi.getState();
   const bytesPerTick = Math.max(total / 40, 3_000_000); // ≥ 30 MB/s at 100 ms ticks
   let loaded = 0;
   ui.upsertTransfer({ id, kind, name, total, loaded, status: 'running', startedAt: Date.now() });
+  if (info) describeTransfer(id, info);
   return new Promise((resolve) => {
     const timer = window.setInterval(() => {
       const t = useUi.getState().transfers.find((x) => x.id === id);
@@ -94,19 +96,23 @@ function simulateTransfer(kind: 'upload' | 'download', name: string, total: numb
   });
 }
 
+/** An item in task details: shown by name until the host reports its path. */
+const ref = (i: Pick<FileItem, 'id' | 'name'>): InfoRef => ({ id: i.id, name: i.name });
+
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
 /**
  * A real upload or download in the task list: progress from the browser, cancel through an
  * AbortController (no pause). `total` 0 means unknown until the response says.
  */
-function trackTransfer(kind: 'upload' | 'download', name: string, total: number, fileCount?: number) {
+function trackTransfer(kind: 'upload' | 'download', name: string, total: number, fileCount?: number, info?: InfoPart[]) {
   const id = makeId('t');
   const ctrl = new AbortController();
   const ui = () => useUi.getState();
   const current = () => ui().transfers.find((x) => x.id === id);
   ui().upsertTransfer({ id, kind, name, total, loaded: 0, status: 'running', startedAt: Date.now(), pausable: false, ...(kind === 'upload' ? { phase: 'uploading' as const, finalized: 0, filesDone: 0, fileCount } : {}) });
   setTransferAbort(id, () => ctrl.abort());
+  if (info) describeTransfer(id, info);
   let last = 0;
   return {
     signal: ctrl.signal,
@@ -205,7 +211,7 @@ export const fileActions = {
         name = r.names[item.id];
       }
       try {
-        await runTask({ type: 'extract', itemId: item.id, name }, item.name);
+        await runTask({ type: 'extract', itemId: item.id, name }, item.name, undefined, [{ label: 'archive', refs: [ref(item)] }, { label: 'to', refs: [{ id: item.parentId, name: '' }] }, { label: 'items', values: [name ?? folder] }]);
         return;
       } catch (e) {
         if (!(e instanceof ConflictError)) return report(e, t('actions.failed'));
@@ -222,7 +228,7 @@ export const fileActions = {
     const picked = await dialogs.compress({ title: t('actions.compress.title', itemParams(items)), base: suggested });
     if (!picked) return;
     const { name, format } = picked;
-    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name, format }, name);
+    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name, format }, name, undefined, [{ label: 'from', refs: items.map(ref) }, { label: 'to', refs: [{ id: items[0].parentId, name: '' }] }, { label: 'archive', values: [name] }]);
     if (started) clearSelections();
   },
 
@@ -405,6 +411,7 @@ export const fileActions = {
         label: t('actions.trash.undo'),
         onClick: () => fileService.restoreItems(items.map((i) => i.id)).then(() => toast.info(t('actions.trash.restored'), label(items))),
       }),
+      [{ label: 'items', refs: items.map(ref) }],
     );
     if (started) clearSelections();
     return !!started;
@@ -423,7 +430,7 @@ export const fileActions = {
       detail: items.length > 1 ? items.slice(0, 8).map((i) => i.name).concat(items.length > 8 ? [t('actions.deletePermanently.more', { count: items.length - 8 })] : []) : undefined,
     });
     if (!ok) return false;
-    const started = await runTask({ type: 'delete', ids: items.map((i) => i.id) }, label(items), () => toast.success(t('actions.deletePermanently.done'), label(items)));
+    const started = await runTask({ type: 'delete', ids: items.map((i) => i.id) }, label(items), () => toast.success(t('actions.deletePermanently.done'), label(items)), [{ label: 'items', refs: items.map(ref) }]);
     if (started) clearSelections();
     return !!started;
   },
@@ -466,6 +473,7 @@ export const fileActions = {
             if (mode === 'move' && USE_MOCK_API) useUi.getState().flash(ids);
             toast.success(doneTitle(), t(res?.resolution === 'replace' ? 'actions.transfer.toReplaced' : 'actions.transfer.to', { destination: destName }));
           },
+          [{ label: 'from', refs: ids.map((id) => ({ id, name: '' })) }, { label: 'to', refs: [{ id: destinationId, name: destName }] }],
         );
         if (started) clearSelections();
         return !!started;
@@ -550,6 +558,7 @@ export const fileActions = {
               const made = Object.values(names);
               toast.success(t('actions.duplicate.done', { count: task.resultIds.length || made.length }), made.length === 1 ? t('actions.duplicate.doneBody', { name: made[0] }) : undefined);
             },
+            [{ label: 'from', refs: items.map(ref) }, { label: 'to', refs: [{ id: parentId, name: '' }] }],
           );
           if (started) clearSelections();
           break;
@@ -572,7 +581,7 @@ export const fileActions = {
       // Real mode: streamed with progress, then saved (very large ones go to the browser).
       const known = items.every((i) => i.type === 'file' || typeof i.size === 'number');
       const expected = items.reduce((s, i) => s + (i.size || 0), 0);
-      const tr = trackTransfer('download', name, known ? expected : 0);
+      const tr = trackTransfer('download', name, known ? expected : 0, undefined, [{ label: 'from', refs: items.map(ref) }]);
       try {
         const how = await fileService.recordDownload(items.map((i) => i.id), { onProgress: tr.progress, signal: tr.signal, expectedBytes: expected });
         tr.finish('done');
@@ -588,7 +597,7 @@ export const fileActions = {
       return;
     }
     toast.info(t('actions.download.started'), t('actions.download.startedBody', { name, size: formatBytes(total) }));
-    const ok = await simulateTransfer('download', name, total);
+    const ok = await simulateTransfer('download', name, total, [{ label: 'from', refs: items.map(ref) }]);
     if (!ok) return toast.info(t('actions.download.cancelled'), name);
     try {
       await fileService.recordDownload(items.map((i) => i.id));
@@ -610,9 +619,10 @@ export const fileActions = {
     }));
     const total = files.reduce((s, f) => s + f.size, 0);
     const name = files.length === 1 ? files[0].name : t('actions.upload.files', { count: files.length });
+    const info: InfoPart[] = [{ label: 'from', values: descriptors.map((d) => d.relativePath || d.name) }, { label: 'to', refs: [{ id: parentId, name: '' }] }];
     // Mock mode simulates transfer progress; real hosts report the bytes sent.
-    if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1)))) return toast.info(t('actions.upload.cancelled'), name);
-    const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total, files.length);
+    if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1), info))) return toast.info(t('actions.upload.cancelled'), name);
+    const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total, files.length, info);
     try {
       const created = await fileService.uploadFiles(descriptors, parentId, tr ? { onUpload: tr.upload, signal: tr.signal } : undefined);
       tr?.finish('done');
