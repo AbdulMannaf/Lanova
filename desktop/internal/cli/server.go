@@ -82,37 +82,41 @@ func control(inst *app.Instance, path string) error {
 }
 
 // printAddresses prints addresses the way Vite does in host mode.
-func printAddresses(s server.Status) {
-	fmt.Printf("  Status:   %s\n", s.State)
+func printAddresses(s server.Status) { fprintAddresses(os.Stdout, s) }
+
+func fprintAddresses(out io.Writer, s server.Status) {
+	fmt.Fprintf(out, "  Status:   %s\n", s.State)
 	if s.Error != "" {
-		fmt.Printf("  Error:    %s\n", s.Error)
+		fmt.Fprintf(out, "  Error:    %s\n", s.Error)
 	}
 	if s.State != server.Running {
 		return
 	}
 	for _, a := range s.Addresses {
-		label := "Local:  "
-		if a.Kind == "ipv4" {
-			label = "Network:"
-		}
-		fmt.Printf("  ➜ %s %s/\n", label, a.URL)
+		fmt.Fprintf(out, "  ➜ %s %s/\n", addrLabel(a.Kind), a.URL)
 	}
 	if !s.WebUI {
-		fmt.Println("  ! This build has no web interface embedded (build with scripts/build).")
+		fmt.Fprintln(out, "  ! This build has no web interface embedded (build with scripts/build).")
 	}
 }
 
-// addressWatch prints the addresses that appear or disappear while the headless server runs, so
-// the console always shows where Lanova can be reached.
+// stopHint ends the connection block of the headless console.
+const stopHint = "\nPress Ctrl+C to stop."
+
+// addressWatch keeps the console showing where Lanova can be reached while the headless server
+// runs. In a terminal a network change clears the screen and prints the connection details again
+// (with what changed); when the output is redirected (a log file) the change is appended instead.
 type addressWatch struct {
 	mu   sync.Mutex
 	out  io.Writer
 	now  func() time.Time
 	seen map[string]bool
+	// clear empties the terminal; nil when the output is not a terminal.
+	clear func()
 }
 
 func newAddressWatch(s server.Status) *addressWatch {
-	w := &addressWatch{out: os.Stdout, now: time.Now, seen: map[string]bool{}}
+	w := &addressWatch{out: os.Stdout, now: time.Now, seen: map[string]bool{}, clear: terminalClear(os.Stdout)}
 	for _, a := range networkAddresses(s) {
 		w.seen[a.URL] = true
 	}
@@ -156,6 +160,19 @@ func (w *addressWatch) update(s server.Status) {
 		return
 	}
 	sort.Strings(removed)
+	if w.clear != nil {
+		w.clear()
+		fprintAddresses(w.out, s)
+		fmt.Fprintf(w.out, "\n  Network changed at %s:\n", w.now().Format("15:04:05"))
+		for _, a := range added {
+			fmt.Fprintf(w.out, "  + %s %s/%s\n", addrLabel(a.Kind), a.URL, ifaceSuffix(a.Interface))
+		}
+		for _, u := range removed {
+			fmt.Fprintf(w.out, "  - Removed:  %s/\n", u)
+		}
+		fmt.Fprintln(w.out, stopHint)
+		return
+	}
 	fmt.Fprintf(w.out, "\n[%s] Network addresses changed\n", w.now().Format("15:04:05"))
 	for _, a := range added {
 		fmt.Fprintf(w.out, "  + %s %s/%s\n", addrLabel(a.Kind), a.URL, ifaceSuffix(a.Interface))
