@@ -1,12 +1,15 @@
-import { CopyCheck, FolderOpen, HardDrive, Lock, PanelRight, Usb, Cpu, Network } from 'lucide-react';
+import { ArrowDownWideNarrow, ChevronDown, CopyCheck, FolderOpen, FolderX, Wrench, HardDrive, Lock, PanelRight, Usb, Cpu, Network } from 'lucide-react';
 import { useServerInfo, useStorageInfo } from '../hooks/useAppData';
 import { canWrite, fileActions } from '../hooks/fileActions';
 import { Badge, Button, Card, LoadingState, PageHeader, Progress } from '../components/common/ui';
+import { DropdownMenu } from '../components/common/Menu';
 import { AccessBadge } from './DevicesPage';
 import type { Volume } from '../types';
 import { formatBytes } from '../utils/files';
 import { goTo } from '../utils/navigation';
 import { useT } from '../i18n';
+
+const root = (v: Volume) => ({ id: v.rootFolderId as string, name: v.name });
 
 const ICON = { internal: HardDrive, removable: Usb, sdcard: Usb, system: Cpu, network: Network };
 
@@ -31,22 +34,23 @@ export default function VolumesPage() {
             const pct = (v.usedBytes / v.totalBytes) * 100;
             const I = ICON[v.kind] ?? HardDrive;
             return (
-              <Card key={v.id} className="flex flex-col p-4">
+              <Card key={v.id} className="flex min-w-0 flex-col p-4">
                 <div className="flex items-start gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-surface-2 text-muted">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
                     <I className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 font-semibold">
-                      {v.name} {v.access === 'read-only' && <Lock className="size-3.5 text-warning" />}
+                    {/* Long names and paths wrap instead of widening the page on phones. */}
+                    <p className="font-semibold [overflow-wrap:anywhere]">
+                      {v.name} {v.access === 'read-only' && <Lock className="inline size-3.5 align-[-2px] text-warning" />}
                     </p>
-                    <p className="truncate font-mono text-[12px] text-muted">{v.mountPath}</p>
+                    <p className="font-mono text-[12px] text-muted [overflow-wrap:anywhere]">{v.mountPath}</p>
                   </div>
-                  <Badge>{t(`pages.volumes.kind.${v.kind}`)}</Badge>
+                  <Badge className="shrink-0">{t(`pages.volumes.kind.${v.kind}`)}</Badge>
                 </div>
                 <div className="mt-4">
                   <Progress value={pct} tone={pct > 90 ? 'danger' : pct > 75 ? 'warning' : 'accent'} />
-                  <div className="mt-1.5 flex justify-between text-[12px] tabular-nums">
+                  <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-[12px] tabular-nums">
                     <span className="text-muted">{t('pages.volumes.used', { size: formatBytes(v.usedBytes) })}</span>
                     <span className="text-faint">{t('pages.volumes.freeOf', { free: formatBytes(v.totalBytes - v.usedBytes), total: formatBytes(v.totalBytes) })}</span>
                   </div>
@@ -59,7 +63,19 @@ export default function VolumesPage() {
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
                   <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => fileActions.openFolderInMain(v.rootFolderId)}>{t('pages.volumes.open')}</Button>
                   <Button size="sm" variant="ghost" icon={<PanelRight className="size-3.5" />} onClick={() => fileActions.openInDropZone(v.rootFolderId)}>{t('pages.volumes.openInDropZone')}</Button>
-                  <Button size="sm" variant="ghost" icon={<CopyCheck className="size-3.5" />} disabled={!v.rootFolderId || !canWrite('files.read')} onClick={() => v.rootFolderId && fileActions.findDuplicates({ id: v.rootFolderId, name: v.name })}>{t('duplicates.find')}</Button>
+                  <DropdownMenu
+                    trigger={({ onClick, open }) => (
+                      <Button size="sm" variant="ghost" icon={<Wrench className="size-3.5" />} aria-expanded={open} disabled={!v.rootFolderId || !canWrite('files.read')} onClick={onClick}>
+                        {t('layout.nav.tools')}
+                        <ChevronDown className="size-3.5" />
+                      </Button>
+                    )}
+                    items={[
+                      { key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, onSelect: () => v.rootFolderId && fileActions.findDuplicates(root(v)) },
+                      { key: 'empty', label: t('duplicates.emptyItems.find'), icon: <FolderX />, onSelect: () => v.rootFolderId && fileActions.findEmpty(root(v)) },
+                      { key: 'large', label: t('duplicates.largeItems.find'), icon: <ArrowDownWideNarrow />, onSelect: () => v.rootFolderId && fileActions.findLarge(root(v)) },
+                    ]}
+                  />
                 </div>
               </Card>
             );

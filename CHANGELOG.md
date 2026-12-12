@@ -54,6 +54,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Uploads and downloads on real hosts show their actual progress in Pending and Recent Tasks and can be cancelled. Downloads over 1 GB go to the browser's own download manager.
 
 ### Changed
+- Volumes: each drive has a "Clean up" menu (find duplicates, empty files and folders, large files) instead of only Find duplicates; long drive names and mount paths wrap on phones instead of making the page scroll sideways.
 - Headless desktop host: when a network interface connects or disconnects, the console prints the new addresses, the removed ones and the current list instead of only noting that the network changed.
 - Reloading or closing the page while an upload or download is in progress now asks first: those transfers run in the page and stop on leaving. Host tasks and scans keep running and reappear after a reload.
 - Navigation: Duplicate Files and Empty Files & Folders are grouped under a collapsible "Clean up" item (opens on a tool page, remembered per browser); the Meridian rail shows one Clean up entry.
