@@ -1,5 +1,5 @@
 import { startServerEvents, stopServerEvents } from '../../services/serverEvents';
-import { useAppName } from '../../hooks/useAppData';
+import { useWindowTitle } from '../../hooks/useAppData';
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Topbar } from './Topbar';
@@ -43,10 +43,10 @@ export function AppLayout() {
     return stopServerEvents;
   }, []);
 
-  const appName = useAppName();
+  const title = useWindowTitle();
   useEffect(() => {
-    document.title = appName;
-  }, [appName]);
+    document.title = title;
+  }, [title]);
 
   // Global shortcuts
   useEffect(() => {

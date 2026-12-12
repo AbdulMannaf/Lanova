@@ -107,5 +107,6 @@
     "nameTooLong": "Name is too long (max {{max}} characters).",
     "nameInvalidChars": "Name cannot contain {{chars}}",
     "nameReserved": "That name is reserved."
-  }
+  },
+  "windowTitle": "{{app}} - {{device}}"
 }

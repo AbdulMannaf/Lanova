@@ -32,3 +32,11 @@ export function useAppName(): string {
   const server = useServerInfo().data;
   return server?.appName?.trim() || tt('common.appName');
 }
+
+/** Browser tab title: "Lanova - NOVA-DESKTOP", so tabs of several hosts can be told apart. */
+export function useWindowTitle(): string {
+  const { t: tt } = useT();
+  const app = useAppName();
+  const device = useServerInfo().data?.hostName?.trim();
+  return device ? tt('common.windowTitle', { app, device }) : app;
+}

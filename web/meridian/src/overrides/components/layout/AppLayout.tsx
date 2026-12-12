@@ -1,6 +1,6 @@
 /** Meridian app shell (overrides web/indigo/src/components/layout/AppLayout.tsx; same exports and behaviour). */
 import { startServerEvents, stopServerEvents } from '@indigo/services/serverEvents';
-import { useAppName } from '@indigo/hooks/useAppData';
+import { useWindowTitle } from '@indigo/hooks/useAppData';
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Topbar } from '@indigo/components/layout/Topbar';
@@ -46,10 +46,10 @@ export function AppLayout() {
     return stopServerEvents;
   }, []);
 
-  const appName = useAppName();
+  const title = useWindowTitle();
   useEffect(() => {
-    document.title = appName;
-  }, [appName]);
+    document.title = title;
+  }, [title]);
 
   // Global shortcuts
   useEffect(() => {
