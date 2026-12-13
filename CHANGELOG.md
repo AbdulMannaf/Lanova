@@ -5,6 +5,9 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 
 ## [Unreleased]
 
+### Changed
+- **[all]** Version 1.1.0 for the desktop and Android hosts and the web themes (builds go to `dist/<os>/1.1.0/`).
+
 ### Added
 - Move and copy ask about each name clash like uploads: a folder can be merged (clashing files inside are asked about too), renamed or skipped; a file replaced (old one to Trash), kept under a new name or skipped, each with "do the same for the rest". A file kept next to one of the same size is compared by SHA-256 on the host; an exact copy can be skipped, transferred anyway, or for a move left in place while the moved file goes to Trash. Applies to Move to…, Copy to…, paste and drag and drop.
 - API: per-item choices (`items`) with folder merge on `/files/move`, `/files/copy` and the move/copy tasks, on the desktop and Android hosts.
