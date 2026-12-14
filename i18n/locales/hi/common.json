@@ -108,5 +108,6 @@
     "nameInvalidChars": "नाम में {{chars}} नहीं हो सकते",
     "nameReserved": "यह नाम आरक्षित है।"
   },
-  "windowTitle": "{{app}} - {{device}}"
+  "windowTitle": "{{app}} - {{device}}",
+  "loadingMore": "और लोड हो रहे हैं…"
 }

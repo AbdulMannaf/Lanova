@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AutoLoadMore } from '../components/common/AutoLoadMore';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowDownWideNarrow, CheckCheck, FolderTree, ChevronDown, SlidersHorizontal, CopyCheck, FolderCheck, FolderX, Ellipsis, Eye, GalleryHorizontal, FolderPlus, FolderSymlink, Globe, HardDrive, Images, LayoutGrid, List, Pause, Play, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { duplicateService, fileService } from '../services';
@@ -657,11 +658,7 @@ function Results({ scan }: { scan: DuplicateScan }) {
           )}
         </Card>
       ))}
-      {shown.length > limit && (
-        <Button className="mx-auto" onClick={() => setLimit(limit + PAGE)}>
-          {t('duplicates.more', { count: shown.length - limit })}
-        </Button>
-      )}
+      {shown.length > limit && <AutoLoadMore onMore={() => setLimit((l) => l + PAGE)} label={t('duplicates.more', { count: shown.length - limit })} />}
     </>
   );
 }

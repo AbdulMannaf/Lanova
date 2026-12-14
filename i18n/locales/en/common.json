@@ -108,5 +108,6 @@
     "nameInvalidChars": "Name cannot contain {{chars}}",
     "nameReserved": "That name is reserved."
   },
-  "windowTitle": "{{app}} - {{device}}"
+  "windowTitle": "{{app}} - {{device}}",
+  "loadingMore": "Loading more…"
 }

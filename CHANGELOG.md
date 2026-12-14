@@ -5,6 +5,9 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 
 ## [Unreleased]
 
+### Changed (1.1.0 line)
+- **[frontend]** Duplicate Files, Empty Files & Folders and Large Files load the next results automatically while scrolling instead of a "Show more" button (a small button stays for keyboards).
+
 ### Changed
 - **[all]** Version 1.1.0 for the desktop and Android hosts and the web themes (builds go to `dist/<os>/1.1.0/`).
 
