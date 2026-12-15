@@ -8,6 +8,9 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ### Changed (1.1.0 line)
 - **[frontend]** Duplicate Files, Empty Files & Folders and Large Files load the next results automatically while scrolling instead of a "Show more" button (a small button stays for keyboards).
 
+### Fixed (1.1.0 line)
+- **[frontend]** Folder picker: drive and volume roots can be chosen as the destination again; Recent destinations is now an entry in the folder list that opens all of them; a long destination name wraps on its own line instead of pushing the buttons apart.
+
 ### Changed
 - **[all]** Version 1.1.0 for the desktop and Android hosts and the web themes (builds go to `dist/<os>/1.1.0/`).
 

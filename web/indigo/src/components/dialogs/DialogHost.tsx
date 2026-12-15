@@ -278,6 +278,8 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
   // Lazy: only the open folder's children and its ancestors are loaded (a real disk has no cheap full tree).
   const [current, setCurrent] = useState<string | null>(r.initialFolderId);
   const [selected, setSelected] = useState<string | null>(r.initialFolderId);
+  // The "Recent destinations" entry at the top level opens a list of every remembered destination.
+  const [showRecent, setShowRecent] = useState(false);
   const list = useServiceQuery(() => fileService.getFiles(current), [current], ['files']);
   const pathQ = useServiceQuery(() => fileService.getFolderPath(current), [current], ['files']);
   const children = useMemo(() => (list.data ?? []).filter((f) => f.type === 'folder').sort((a, b) => a.name.localeCompare(b.name)), [list.data]);
@@ -287,7 +289,7 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
   const insideExcluded = path.some((p) => r.excludeIds.includes(p.id));
   const excluded = (id: string) => insideExcluded || r.excludeIds.includes(id);
   // Folders chosen in earlier pickers (this browser), newest first.
-  const recentQ = useServiceQuery(() => loadFolderHistory('destinations', 8), []);
+  const recentQ = useServiceQuery(() => loadFolderHistory('destinations'), []);
   const recent = (recentQ.data ?? []).filter((f) => !r.excludeIds.includes(f.id));
   const sel = selected === null ? null : children.find((f) => f.id === selected) ?? path.find((f) => f.id === selected) ?? recent.find((f) => f.id === selected) ?? null;
   const pick = () => {
@@ -295,8 +297,8 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
     r.resolve(selected);
   };
   const selReadOnly = !!sel?.readOnly;
-  const open = (f: FileItem) => (setCurrent(f.id), setSelected(f.id));
-  const pickDisabled = selReadOnly || !!sel?.protected || (selected !== null && excluded(selected));
+  const open = (f: FileItem) => (setShowRecent(false), setCurrent(f.id), setSelected(f.id));
+  const pickDisabled = (showRecent && selected === null) || selReadOnly || sel?.protected === 'tree' || (selected !== null && excluded(selected));
   const here = path[path.length - 1];
   // New folders go into the open folder; drives and folders at the top level can't be created.
   const canCreateAtTop = false;
@@ -335,19 +337,29 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
       size="md"
       footer={
         <>
-          <span className="mr-auto truncate text-[12.5px] text-muted">{t('dialogs.folderPicker.destination')} <b className="text-fg">{sel?.name ?? t('dialogs.folderPicker.home')}</b></span>
-          <Button onClick={() => r.resolve(undefined)}>{t('common.actions.cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={pickDisabled}>
-            {r.confirmLabel}
-          </Button>
+          <p className="w-full min-w-0 text-[12.5px] break-words text-muted">
+            {t('dialogs.folderPicker.destination')} <b className="text-fg">{sel?.name ?? t('dialogs.folderPicker.home')}</b>
+          </p>
+          <div className="ml-auto flex shrink-0 gap-2">
+            <Button onClick={() => r.resolve(undefined)}>{t('common.actions.cancel')}</Button>
+            <Button type="submit" variant="primary" disabled={pickDisabled}>
+              {r.confirmLabel}
+            </Button>
+          </div>
         </>
       }
     >
       <div className="mb-2 flex flex-wrap items-center gap-0.5 text-[12.5px]">
-        <button className="flex items-center gap-1 rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" onClick={() => (setCurrent(null), setSelected(null))}>
+        <button className="flex items-center gap-1 rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" onClick={() => (setShowRecent(false), setCurrent(null), setSelected(null))}>
           <House className="size-3.5" /> {t('dialogs.folderPicker.home')}
         </button>
-        {path.map((p) => (
+        {showRecent && (
+          <span className="flex items-center">
+            <ChevronRight className="size-3 text-faint" />
+            <span className="px-1.5 py-0.5 text-fg">{t('dialogs.folderPicker.recent')}</span>
+          </span>
+        )}
+        {!showRecent && path.map((p) => (
           <span key={p.id} className="flex items-center">
             <ChevronRight className="size-3 text-faint" />
             <button className="rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" onClick={() => open(p)}>
@@ -356,38 +368,52 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
           </span>
         ))}
       </div>
-      {recent.length > 0 && (
-        <div className="mb-2" role="group" aria-label={t('dialogs.folderPicker.recent')}>
-          <p className="mb-1 flex items-center gap-1 text-[11.5px] font-medium text-faint">
-            <History className="size-3.5" /> {t('dialogs.folderPicker.recent')}
-          </p>
-          <div className="flex gap-1 overflow-x-auto pb-1">
-            {recent.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                title={f.location ? `${f.location} › ${f.name}` : f.name}
-                disabled={f.readOnly}
-                onClick={() => setSelected(f.id)}
-                onDoubleClick={() => open(f)}
-                className={cn('flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[12.5px] disabled:opacity-40', selected === f.id ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:bg-hover')}
-              >
-                <Folder className="size-3.5 shrink-0 text-sky-500" />
-                <span className="truncate">{f.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <div className="h-72 overflow-auto rounded-lg border border-line bg-surface p-1">
-        {list.initialLoading ? (
+        {showRecent ? (
+          recent.map((f) => (
+            <button
+              key={f.id}
+              disabled={f.readOnly}
+              onClick={() => setSelected(f.id)}
+              onDoubleClick={() => open(f)}
+              className={cn('flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] disabled:opacity-40', selected === f.id ? 'bg-accent-soft text-accent' : 'hover:bg-hover')}
+            >
+              <Folder className="size-4 shrink-0 text-sky-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{f.name}</span>
+                {f.location && <span className="block truncate text-[11.5px] text-faint">{f.location}</span>}
+              </span>
+              <span
+                role="button"
+                tabIndex={-1}
+                aria-label={t('dialogs.folderPicker.openFolder')}
+                onClick={(e) => (e.stopPropagation(), open(f))}
+                className="rounded p-0.5 text-faint hover:bg-surface-2 hover:text-fg"
+              >
+                <ChevronRight className="size-4" />
+              </span>
+            </button>
+          ))
+        ) : list.initialLoading ? (
           <LoadingState />
         ) : list.error ? (
           <p className="p-6 text-center text-[12.5px] text-danger">{list.error}</p>
-        ) : !children.length ? (
+        ) : !children.length && !(current === null && recent.length) ? (
           <p className="p-6 text-center text-[12.5px] text-muted">{t('dialogs.folderPicker.noSubfolders', { name: path[path.length - 1]?.name ?? t('dialogs.folderPicker.home') })}</p>
         ) : (
-          children.map((f) => {
+          <>
+          {current === null && recent.length > 0 && (
+            <button
+              onClick={() => (setShowRecent(true), setSelected(null))}
+              className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover"
+            >
+              <History className="size-4 text-muted" />
+              <span className="flex-1 truncate">{t('dialogs.folderPicker.recent')}</span>
+              <span className="text-[11px] text-faint">{recent.length}</span>
+              <ChevronRight className="size-4 text-faint" />
+            </button>
+          )}
+          {children.map((f) => {
             const ex = excluded(f.id);
             return (
               <button
@@ -417,11 +443,12 @@ function FolderPickerDialog({ r }: { r: R<'folderPicker'> }) {
                 )}
               </button>
             );
-          })
+          })}
+          </>
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <Button size="sm" variant="outline" icon={<FolderPlus className="size-3.5" />} disabled={!current && !canCreateAtTop} onClick={() => void newFolder()}>
+        <Button size="sm" variant="outline" icon={<FolderPlus className="size-3.5" />} disabled={showRecent || (!current && !canCreateAtTop)} onClick={() => void newFolder()}>
           {t('dialogs.folderPicker.newFolder')}
         </Button>
         <Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} disabled={!sel || !renamable} onClick={() => void renameSelected()}>
