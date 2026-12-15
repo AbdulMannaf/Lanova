@@ -6,6 +6,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Changed (1.1.0 line)
+- **[frontend]** Photo preview: pinch with two fingers or turn the mouse wheel to zoom towards that point; drag to move a zoomed photo; double-tap or double-click to zoom in and back.
+- **[frontend]** Video player on phones: the 10 s back/forward buttons and the volume slider are shown in portrait too (the time moves above the seek bar). Double-tap the left or right half to seek 10 s back or forward (more taps add 10 s each); slide up or down on the left half for brightness and on the right half for volume.
 - **[frontend]** Duplicate Files, Empty Files & Folders and Large Files load the next results automatically while scrolling instead of a "Show more" button (a small button stays for keyboards).
 
 ### Fixed (1.1.0 line)

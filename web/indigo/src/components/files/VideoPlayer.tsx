@@ -3,11 +3,13 @@
  * play/pause, seek bar with buffered range and hover time, elapsed/total time, ±10 s, volume and
  * mute, playback speed, loop, picture-in-picture and full screen. Keyboard: Space/K play-pause,
  * ←/→ 5 s (J/L 10 s), ↑/↓ volume, M mute, F full screen, 0-9 jump to 0-90 %, < > speed.
- * Controls hide while playing and come back on pointer movement or focus; tapping the video
- * toggles play, double-click toggles full screen.
+ * Controls hide while playing and come back on pointer movement or focus; clicking the video
+ * toggles play, double-click toggles full screen. Touch: tap toggles play, double tap on the left or
+ * right half seeks 10 s back or forward (more taps add 10 s each), and sliding up or down changes
+ * the brightness on the left half and the volume on the right half.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Gauge, LoaderCircle, Maximize, Minimize, Pause, PictureInPicture2, Play, Repeat, RotateCcw, RotateCw, TriangleAlert, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { Gauge, LoaderCircle, Sun, Maximize, Minimize, Pause, PictureInPicture2, Play, Repeat, RotateCcw, RotateCw, TriangleAlert, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { DropdownMenu } from '../common/Menu';
 import { cn } from '../../utils/format';
 import { useT } from '../../i18n';
@@ -50,6 +52,17 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
   const [shown, setShown] = useState(true);
   const [hover, setHover] = useState<{ x: number; t: number } | null>(null);
   const hideTimer = useRef(0);
+  // Brightness of the picture (a CSS filter: a page cannot change the screen's brightness).
+  const [bright, setBright] = useState(1);
+  // What a touch gesture is changing, shown in the middle of the video while it lasts.
+  const [level, setLevel] = useState<{ kind: 'volume' | 'brightness'; value: number } | null>(null);
+  const [skip, setSkip] = useState<{ side: 'back' | 'forward'; secs: number } | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number; side: 'left' | 'right'; mode: 'volume' | 'brightness' | null; start: number } | null>(null);
+  const tapTimer = useRef(0);
+  const lastTap = useRef({ at: 0, side: 'left' as 'left' | 'right', chain: 0 });
+  const levelTimer = useRef(0);
+  const skipTimer = useRef(0);
+  const lastType = useRef('mouse');
 
   const v = () => video.current!;
   const toggle = useCallback(() => {
@@ -108,10 +121,78 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
       offs.forEach((off) => off());
       document.removeEventListener('fullscreenchange', fs);
       window.clearTimeout(hideTimer.current);
+      window.clearTimeout(tapTimer.current);
+      window.clearTimeout(levelTimer.current);
+      window.clearTimeout(skipTimer.current);
     };
     // The element and its source are fixed for this component's lifetime (keyed by src).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const showLevel = (kind: 'volume' | 'brightness', value: number, hideAfter?: number) => {
+    setLevel({ kind, value });
+    window.clearTimeout(levelTimer.current);
+    if (hideAfter) levelTimer.current = window.setTimeout(() => setLevel(null), hideAfter);
+  };
+  const onVideoPointerDown = (e: React.PointerEvent<HTMLVideoElement>) => {
+    lastType.current = e.pointerType;
+    if (e.pointerType !== 'touch' || touch.current) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, side: e.clientX < r.left + r.width / 2 ? 'left' : 'right', mode: null, start: 0 };
+  };
+  const onVideoPointerMove = (e: React.PointerEvent<HTMLVideoElement>) => {
+    const g = touch.current;
+    const el = video.current;
+    if (!g || !el || g.id !== e.pointerId) return;
+    const dy = g.y - e.clientY;
+    if (!g.mode) {
+      if (Math.abs(dy) < 14 || Math.abs(dy) < Math.abs(e.clientX - g.x)) return;
+      g.mode = g.side === 'left' ? 'brightness' : 'volume';
+      g.start = g.mode === 'volume' ? (el.muted ? 0 : el.volume) : bright;
+      g.y = e.clientY;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* the pointer is already gone */
+      }
+      return;
+    }
+    // A slide over 60 % of the video's height goes from nothing to full.
+    const delta = dy / (e.currentTarget.getBoundingClientRect().height * 0.6);
+    if (g.mode === 'volume') {
+      const x = Math.max(0, Math.min(1, g.start + delta));
+      setVol(x);
+      showLevel('volume', x);
+    } else {
+      const x = Math.max(0.2, Math.min(2, g.start + delta * 1.8));
+      setBright(x);
+      showLevel('brightness', x);
+    }
+  };
+  const onVideoPointerUp = (e: React.PointerEvent<HTMLVideoElement>) => {
+    const g = touch.current;
+    if (!g || g.id !== e.pointerId) return;
+    touch.current = null;
+    if (g.mode) return showLevel(g.mode, g.mode === 'volume' ? video.current?.volume ?? 0 : bright, 700);
+    if (e.type !== 'pointerup' || Math.hypot(e.clientX - g.x, e.clientY - g.y) > 14) return;
+    const now = Date.now();
+    const prev = lastTap.current;
+    // A second tap soon after on the same side seeks; while a seek is showing, every tap adds to it.
+    if (now - prev.at < (prev.chain ? 700 : 300) && prev.side === g.side) {
+      window.clearTimeout(tapTimer.current);
+      const chain = prev.chain + 1;
+      lastTap.current = { at: now, side: g.side, chain };
+      const back = g.side === 'left';
+      seek((video.current?.currentTime ?? 0) + (back ? -10 : 10));
+      setSkip({ side: back ? 'back' : 'forward', secs: chain * 10 });
+      window.clearTimeout(skipTimer.current);
+      skipTimer.current = window.setTimeout(() => setSkip(null), 700);
+      return;
+    }
+    lastTap.current = { at: now, side: g.side, chain: 0 };
+    window.clearTimeout(tapTimer.current);
+    tapTimer.current = window.setTimeout(() => (toggle(), poke()), 300);
+  };
 
   const onKey = (e: React.KeyboardEvent) => {
     const el = video.current;
@@ -157,10 +238,31 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
           loop={loop}
           playsInline
           preload="metadata"
-          onClick={toggle}
-          onDoubleClick={toggleFull}
-          className="max-h-full max-w-full"
+          onClick={() => lastType.current !== 'touch' && toggle()}
+          onDoubleClick={() => lastType.current !== 'touch' && toggleFull()}
+          onPointerDown={onVideoPointerDown}
+          onPointerMove={onVideoPointerMove}
+          onPointerUp={onVideoPointerUp}
+          onPointerCancel={onVideoPointerUp}
+          style={bright !== 1 ? { filter: `brightness(${bright})` } : undefined}
+          className="max-h-full max-w-full touch-none"
         />
+        {level && (
+          <div className="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full bg-black/70 px-3 py-2 text-white" role="status">
+            {level.kind === 'volume' ? level.value === 0 ? <VolumeX className="size-5" /> : <Volume2 className="size-5" /> : <Sun className="size-5" />}
+            <span className="h-1 w-24 overflow-hidden rounded-full bg-white/25">
+              <span className="block h-full bg-white" style={{ width: `${level.kind === 'volume' ? level.value * 100 : ((level.value - 0.2) / 1.8) * 100}%` }} />
+            </span>
+            <span className="w-10 text-right text-[12px] tabular-nums">{Math.round(level.value * 100)}%</span>
+            <span className="sr-only">{t(level.kind === 'volume' ? 'files.video.volume' : 'files.video.brightness')}</span>
+          </div>
+        )}
+        {skip && (
+          <div className={cn('pointer-events-none absolute top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full bg-black/55 px-4 py-3 text-white', skip.side === 'back' ? 'left-[12%]' : 'right-[12%]')} role="status">
+            {skip.side === 'back' ? <RotateCcw className="size-6" /> : <RotateCw className="size-6" />}
+            <span className="text-[12px] tabular-nums">{t(skip.side === 'back' ? 'files.video.skippedBack' : 'files.video.skippedForward', { n: skip.secs })}</span>
+          </div>
+        )}
         {waiting && !failed && <LoaderCircle className="pointer-events-none absolute size-10 animate-spin text-white/80" aria-hidden />}
         {failed && (
           <p className="absolute mx-4 flex max-w-md items-center gap-2 rounded-md bg-black/70 px-3 py-2 text-[13px] text-white" role="alert">
@@ -174,6 +276,10 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
         )}
 
         <div className={cn('absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pt-8 pb-1.5 transition-opacity duration-200 sm:px-3', shown || !playing ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+          {/* Phones: the time sits above the seek bar, so the buttons below fit one row. */}
+          <span className="block px-1 text-[11.5px] whitespace-nowrap text-white/85 tabular-nums sm:hidden">
+            {clock(time)} <span className="text-white/50">/ {clock(duration)}</span>
+          </span>
           {/* Seek bar */}
           <div
             className="group/seek relative flex h-5 cursor-pointer items-center"
@@ -210,10 +316,10 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
             <Btn label={playing ? t('files.video.pause') : t('files.video.play')} onClick={toggle}>
               {playing ? <Pause className="fill-white" /> : <Play className="fill-white" />}
             </Btn>
-            <Btn label={t('files.video.back10')} onClick={() => seek(v().currentTime - 10)} className="max-sm:hidden">
+            <Btn label={t('files.video.back10')} onClick={() => seek(v().currentTime - 10)}>
               <RotateCcw />
             </Btn>
-            <Btn label={t('files.video.forward10')} onClick={() => seek(v().currentTime + 10)} className="max-sm:hidden">
+            <Btn label={t('files.video.forward10')} onClick={() => seek(v().currentTime + 10)}>
               <RotateCw />
             </Btn>
             <div className="group/vol flex items-center">
@@ -228,10 +334,10 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
                 value={muted ? 0 : volume}
                 onChange={(e) => setVol(Number(e.target.value))}
                 aria-label={t('files.video.volume')}
-                className="h-1 w-0 cursor-pointer accent-sky-400 opacity-0 transition-all group-hover/vol:w-20 group-hover/vol:opacity-100 focus:w-20 focus:opacity-100 max-sm:hidden"
+                className="h-1 w-16 cursor-pointer accent-sky-400 transition-all sm:w-0 sm:opacity-0 sm:group-hover/vol:w-20 sm:group-hover/vol:opacity-100 sm:focus:w-20 sm:focus:opacity-100"
               />
             </div>
-            <span className="ml-1 text-[12px] whitespace-nowrap text-white/85 tabular-nums">
+            <span className="ml-1 text-[12px] whitespace-nowrap text-white/85 tabular-nums max-sm:hidden">
               {clock(time)} <span className="text-white/50">/ {clock(duration)}</span>
             </span>
             <div className="ml-auto flex items-center gap-0.5">

@@ -316,7 +316,10 @@
     "fullscreen": "Full screen (F)",
     "exitFullscreen": "Exit full screen (F)",
     "cannotPlay": "This browser can't play this video. Download it to watch it.",
-    "cannotPlayFormat": "This browser can't play {{ext}} videos. Download the file to watch it in a video player."
+    "cannotPlayFormat": "This browser can't play {{ext}} videos. Download the file to watch it in a video player.",
+    "brightness": "Brightness",
+    "skippedBack": "−{{n}} s",
+    "skippedForward": "+{{n}} s"
   },
   "archive": {
     "show": "Show contents",

@@ -107,8 +107,94 @@ function PdfBody({ item, url }: { item: FileItem; url: string }) {
 
 function ImageViewer({ url, name }: { url: string; name: string }) {
   const { t } = useT();
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoomRaw] = useState(1);
   const [rot, setRot] = useState(0);
+  // Pan offset in screen pixels from the centred position; reset whenever the photo fits again.
+  const [off, setOff] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const area = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(1);
+  const offRef = useRef({ x: 0, y: 0 });
+  zoomRef.current = zoom;
+  offRef.current = off;
+  /** Zooms to z, keeping the point (screen coordinates; default: the centre) where it is. */
+  const zoomTo = useCallback((z: number, at?: { x: number; y: number }) => {
+    const next = Math.max(0.2, Math.min(8, z));
+    const r = area.current?.getBoundingClientRect();
+    const o = offRef.current;
+    const k = next / zoomRef.current;
+    const p = r && at ? { x: at.x - r.left - r.width / 2, y: at.y - r.top - r.height / 2 } : { x: 0, y: 0 };
+    const o2 = next <= 1 ? { x: 0, y: 0 } : { x: p.x - (p.x - o.x) * k, y: p.y - (p.y - o.y) * k };
+    zoomRef.current = next;
+    offRef.current = o2;
+    setZoomRaw(next);
+    setOff(o2);
+  }, []);
+  const setZoom = (f: (z: number) => number) => zoomTo(f(zoomRef.current));
+  // Pointers on the photo: one drags (when zoomed), two pinch. Double tap / double click zooms in or back.
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ dist: number; zoom: number; mid: { x: number; y: number } } | null>(null);
+  const lastTap = useRef(0);
+  const lastType = useRef('mouse');
+  // Where the current touch began and whether it became a pinch or a drag (then it is no tap).
+  const tapStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    lastType.current = e.pointerType;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size === 1) tapStart.current = { x: e.clientX, y: e.clientY, moved: false };
+    else if (tapStart.current) tapStart.current.moved = true;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* the pointer is already gone */
+    }
+    if (pts.current.size === 2) {
+      const [a, b] = [...pts.current.values()];
+      gesture.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: zoomRef.current, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    }
+    setDragging(true);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const prev = pts.current.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    pts.current.set(e.pointerId, cur);
+    const ts = tapStart.current;
+    if (ts && Math.hypot(cur.x - ts.x, cur.y - ts.y) > 10) ts.moved = true;
+    const g = gesture.current;
+    if (pts.current.size >= 2 && g) {
+      const [a, b] = [...pts.current.values()];
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      zoomTo(g.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / g.dist), mid);
+      // Moving both fingers also moves the photo.
+      if (zoomRef.current > 1) {
+        const o = { x: offRef.current.x + mid.x - g.mid.x, y: offRef.current.y + mid.y - g.mid.y };
+        offRef.current = o;
+        setOff(o);
+      }
+      g.mid = mid;
+    } else if (pts.current.size === 1 && zoomRef.current > 1) {
+      const o = { x: offRef.current.x + cur.x - prev.x, y: offRef.current.y + cur.y - prev.y };
+      offRef.current = o;
+      setOff(o);
+    }
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (!pts.current.has(e.pointerId)) return;
+    pts.current.delete(e.pointerId);
+    const tap = !pts.current.size && tapStart.current && !tapStart.current.moved;
+    if (!pts.current.size) tapStart.current = null;
+    if (pts.current.size < 2) gesture.current = null;
+    if (!pts.current.size) setDragging(false);
+    if (e.pointerType === 'touch' && tap && e.type === 'pointerup') {
+      const now = Date.now();
+      if (now - lastTap.current < 300) {
+        lastTap.current = 0;
+        zoomTo(zoomRef.current > 1 ? 1 : 2.5, { x: e.clientX, y: e.clientY });
+      } else lastTap.current = now;
+    }
+  };
   // HEIC: shown as is where the browser can (Safari), otherwise decoded here into a JPEG.
   // HEIC: shown as is where the browser can (Safari), otherwise decoded here and drawn on a canvas
   // pixel for pixel (no JPEG step).
@@ -116,7 +202,7 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
   const [state, setState] = useState<'ok' | 'converting' | 'failed'>('ok');
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    setZoom(1);
+    zoomTo(1);
     setRot(0);
     setBitmap(null);
     setState('ok');
@@ -139,25 +225,40 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
       () => setState('failed'),
     );
   };
-  const look = { className: 'max-h-full max-w-full rounded shadow-2xl transition-transform duration-150', style: { transform: `scale(${zoom}) rotate(${rot}deg)` } };
+  const look = { className: cn('max-h-full max-w-full rounded shadow-2xl select-none', !dragging && 'transition-transform duration-150'), style: { transform: `translate(${off.x}px, ${off.y}px) scale(${zoom}) rotate(${rot}deg)` } };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(6, z * 1.25));
       if (e.key === '-') setZoom((z) => Math.max(0.2, z / 1.25));
-      if (e.key === '0') setZoom(1);
+      if (e.key === '0') zoomTo(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The wheel zooms towards the pointer. A native listener, because React's wheel listener is passive.
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomTo(zoomRef.current * Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.0025), { x: e.clientX, y: e.clientY });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
   return (
     <div className="relative flex h-full flex-col">
       <div
-        className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4"
-        onWheel={(e) => {
-          if (!e.ctrlKey) return;
-          e.preventDefault();
-          setZoom((z) => Math.max(0.2, Math.min(6, z * (e.deltaY < 0 ? 1.1 : 0.9))));
-        }}
+        ref={area}
+        // Zoomed in, a swipe moves the photo instead of going to the next file.
+        data-noswipe={zoom !== 1 || undefined}
+        className={cn('flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden p-4', zoom > 1 && (dragging ? 'cursor-grabbing' : 'cursor-grab'))}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={(e) => lastType.current !== 'touch' && zoomTo(zoomRef.current > 1 ? 1 : 2.5, { x: e.clientX, y: e.clientY })}
       >
         {state === 'converting' ? (
           <div className="text-white/70">
@@ -177,14 +278,14 @@ function ImageViewer({ url, name }: { url: string; name: string }) {
         <IconButton label={t('files.preview.zoomOut')} onClick={() => setZoom((z) => Math.max(0.2, z / 1.25))} className="text-white/80 hover:bg-white/10 hover:text-white">
           <Minus className="size-4" />
         </IconButton>
-        <button className="w-14 text-center text-[12px] tabular-nums" onClick={() => setZoom(1)} title={t('files.preview.resetZoom')}>
+        <button className="w-14 text-center text-[12px] tabular-nums" onClick={() => zoomTo(1)} title={t('files.preview.resetZoom')}>
           {Math.round(zoom * 100)}%
         </button>
         <IconButton label={t('files.preview.zoomIn')} onClick={() => setZoom((z) => Math.min(6, z * 1.25))} className="text-white/80 hover:bg-white/10 hover:text-white">
           <Plus className="size-4" />
         </IconButton>
         <div className="mx-1 h-4 w-px bg-white/20" />
-        <IconButton label={t('files.preview.fit')} onClick={() => setZoom(1)} className="text-white/80 hover:bg-white/10 hover:text-white">
+        <IconButton label={t('files.preview.fit')} onClick={() => zoomTo(1)} className="text-white/80 hover:bg-white/10 hover:text-white">
           <Maximize className="size-4" />
         </IconButton>
         <IconButton label={t('files.preview.rotate')} onClick={() => setRot((r) => r + 90)} className="text-white/80 hover:bg-white/10 hover:text-white">
@@ -523,7 +624,7 @@ export function FilePreview() {
         onTouchEnd={(e) => {
           const s0 = swipe.current;
           swipe.current = null;
-          if (!s0 || (e.target as HTMLElement).closest('input, [role=slider], .cm-editor')) return;
+          if (!s0 || e.touches.length || (e.target as HTMLElement).closest('input, [role=slider], .cm-editor, [data-noswipe]')) return;
           const dx = e.changedTouches[0].clientX - s0.x;
           const dy = e.changedTouches[0].clientY - s0.y;
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
