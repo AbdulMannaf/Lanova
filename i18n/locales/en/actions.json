@@ -141,7 +141,21 @@
       "one": "Checking {{count}} file for an exact copy…",
       "other": "Checking {{count}} files for exact copies…"
     },
-    "nothingLeft": "Nothing to upload: every file was skipped."
+    "nothingLeft": "Nothing to upload: every file was skipped.",
+    "resume": {
+      "title": {
+        "one": "An upload did not finish",
+        "other": "{{count}} uploads did not finish"
+      },
+      "body": "Choose the same files again to continue where they stopped.",
+      "progress": "{{received}} of {{size}}",
+      "more": "and {{count}} more",
+      "choose": "Choose files",
+      "discard": "Discard",
+      "later": "Later",
+      "noMatch": "Not the same files",
+      "noMatchBody": "Choose the files that were being uploaded: same name and size."
+    }
   },
   "star": {
     "added": "Added to Starred",

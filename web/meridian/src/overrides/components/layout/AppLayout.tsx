@@ -7,6 +7,7 @@ import { Topbar } from '@indigo/components/layout/Topbar';
 import { BottomNav, Sidebar } from './Sidebar';
 import { DropZonePanel } from '@indigo/components/drop-zone/DropZonePanel';
 import { Toaster } from '@indigo/components/common/Toaster';
+import { ResumeUploads } from '@indigo/components/layout/ResumeUploads';
 import { DialogHost } from '@indigo/components/dialogs/DialogHost';
 import { TransfersPanel } from '@indigo/components/layout/TransfersPanel';
 import { TaskListPanel } from '@indigo/components/layout/TaskListPanel';
@@ -106,6 +107,7 @@ export function AppLayout() {
       {!dropZoneOpen && <BottomNav />}
       <TransfersPanel />
       <TaskListPanel />
+      <ResumeUploads />
       <Toaster />
       <DialogHost />
       {preview && <FilePreview />}

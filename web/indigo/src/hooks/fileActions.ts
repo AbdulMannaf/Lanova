@@ -12,6 +12,7 @@ import { clearSelections, runTask } from '../stores/taskStore';
 import { setTransferAbort, useUi, type PreviewSource } from '../stores/uiStore';
 import type { FileItem, MoveConflict, PanelId, UploadDescriptor } from '../types';
 import type { UploadProgress } from '../services/types';
+import type { PendingUpload } from '../utils/pendingUploads';
 import { formatBytes, isShortcut, makeId, splitName, uniqueName, validateName } from '../utils/files';
 import { goTo } from '../utils/navigation';
 import { byName } from '../utils/bulkRename';
@@ -131,7 +132,7 @@ function trackTransfer(kind: 'upload' | 'download', name: string, total: number,
       const done = p.phase === 'finalizing' && p.finalized >= p.total;
       if (!t || t.status !== 'running' || (Date.now() - last < 100 && !done && p.phase === t.phase)) return;
       last = Date.now();
-      ui().upsertTransfer({ ...t, loaded: p.received, total: p.total, phase: p.received >= p.total ? 'finalizing' : 'uploading', finalized: p.finalized, filesDone: p.filesDone, fileCount: p.files });
+      ui().upsertTransfer({ ...t, loaded: p.received, total: p.total, phase: p.phase === 'waiting' ? 'waiting' : p.received >= p.total ? 'finalizing' : 'uploading', finalized: p.finalized, filesDone: p.filesDone, fileCount: p.files });
     },
     finish(status: 'done' | 'error' | 'cancelled', error?: string) {
       setTransferAbort(id, null);
@@ -621,7 +622,8 @@ export const fileActions = {
     }
   },
 
-  async upload(files: File[], parentId: string | null, relativePaths = false) {
+  /** Uploads files into a folder; resolves with the files that arrived (undefined when nothing was sent). */
+  async upload(files: File[], parentId: string | null, relativePaths = false): Promise<FileItem[] | undefined> {
     if (!files.length || !guardWrite('files.upload')) return;
     const descriptors: UploadDescriptor[] = files.map((f) => ({
       name: f.name,
@@ -633,15 +635,15 @@ export const fileActions = {
     }));
     // Names already taken in the destination: merge, rename, replace or skip; exact copies are found here.
     const planned = await planUpload(descriptors, parentId, await folderName(parentId));
-    if (!planned) return toast.info(t('actions.upload.cancelled'), t('actions.upload.files', { count: files.length }));
-    if (!planned.length) return toast.info(t('actions.upload.nothingLeft'));
+    if (!planned) return void toast.info(t('actions.upload.cancelled'), t('actions.upload.files', { count: files.length }));
+    if (!planned.length) return void toast.info(t('actions.upload.nothingLeft'));
     descriptors.splice(0, descriptors.length, ...planned);
     files = planned.map((d) => d.file!);
     const total = files.reduce((s, f) => s + f.size, 0);
     const name = files.length === 1 ? (descriptors[0].relativePath ?? descriptors[0].name) : t('actions.upload.files', { count: files.length });
     const info: InfoPart[] = [{ label: 'from', values: descriptors.map((d) => d.relativePath || d.name) }, { label: 'to', refs: [{ id: parentId, name: '' }] }];
     // Mock mode simulates transfer progress; real hosts report the bytes sent.
-    if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1), info))) return toast.info(t('actions.upload.cancelled'), name);
+    if (USE_MOCK_API && !(await simulateTransfer('upload', name, Math.max(total, 1), info))) return void toast.info(t('actions.upload.cancelled'), name);
     const tr = USE_MOCK_API ? null : trackTransfer('upload', name, total, files.length, info);
     try {
       const created = await fileService.uploadFiles(descriptors, parentId, tr ? { onUpload: tr.upload, signal: tr.signal } : undefined);
@@ -649,17 +651,46 @@ export const fileActions = {
       useUi.getState().flash(created.map((c) => c.id));
       if (USE_MOCK_API) toast.success(t('actions.upload.complete'), t('actions.upload.completeBody', { name, size: formatBytes(total) }));
       else toast.success(t('actions.upload.done'), t('actions.upload.doneBody', { count: files.length, size: formatBytes(total) }));
+      return created;
     } catch (e) {
       // One notification for the whole batch; files that made it stay and are highlighted.
       if (e instanceof UploadBatchError) useUi.getState().flash(e.uploaded.map((c) => c.id));
       if (isAbort(e) || (e instanceof UploadBatchError && e.outcome === 'cancelled')) {
         tr?.finish('cancelled', e instanceof UploadBatchError ? e.message : undefined);
-        return toast.info(t('actions.upload.cancelled'), e instanceof UploadBatchError ? e.message : name);
+        toast.info(t('actions.upload.cancelled'), e instanceof UploadBatchError ? e.message : name);
+        return e instanceof UploadBatchError ? e.uploaded : undefined;
       }
       tr?.finish('error', errorMessage(e));
       // The batch result names every file that failed.
       if (e instanceof UploadBatchError) void dialogs.alert({ title: t('actions.upload.failed'), message: e.message, detail: e.details });
       else report(e, t('actions.upload.failed'));
+      return e instanceof UploadBatchError ? e.uploaded : undefined;
+    }
+  },
+
+  /** Continues uploads that stopped when the page was closed, with the same files picked again. */
+  async resumeUploads(pairs: { upload: PendingUpload; file: File }[]) {
+    if (!pairs.length) return [];
+    const total = pairs.reduce((s, p) => s + p.file.size, 0);
+    const name = pairs.length === 1 ? pairs[0].upload.name : t('actions.upload.files', { count: pairs.length });
+    const tr = trackTransfer('upload', name, total, pairs.length, [{ label: 'from', values: pairs.map((p) => p.upload.name) }, { label: 'to', refs: [{ id: pairs[0].upload.parentId, name: '' }] }]);
+    try {
+      const created = await fileService.resumeUploads(pairs, { onUpload: tr.upload, signal: tr.signal });
+      tr.finish('done');
+      useUi.getState().flash(created.map((c) => c.id));
+      toast.success(t('actions.upload.done'), t('actions.upload.doneBody', { count: pairs.length, size: formatBytes(total) }));
+      return created;
+    } catch (e) {
+      if (e instanceof UploadBatchError) useUi.getState().flash(e.uploaded.map((c) => c.id));
+      if (isAbort(e) || (e instanceof UploadBatchError && e.outcome === 'cancelled')) {
+        tr.finish('cancelled');
+        toast.info(t('actions.upload.cancelled'), name);
+        return e instanceof UploadBatchError ? e.uploaded : [];
+      }
+      tr.finish('error', errorMessage(e));
+      if (e instanceof UploadBatchError) void dialogs.alert({ title: t('actions.upload.failed'), message: e.message, detail: e.details });
+      else report(e, t('actions.upload.failed'));
+      return e instanceof UploadBatchError ? e.uploaded : [];
     }
   },
 

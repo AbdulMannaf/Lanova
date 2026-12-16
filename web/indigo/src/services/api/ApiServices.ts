@@ -35,6 +35,7 @@ import { HttpClient, qs } from './http';
 import { getFileKind } from '../../utils/files';
 import { LocalSettingsService } from '../localSettings';
 import { t } from '../../i18n';
+import { addPendingUploads, readPendingUploads, removePendingUploads, type PendingUpload } from '../../utils/pendingUploads';
 
 /** Ids are opaque (ADR-11): never parse them, but escape them for the URL path. */
 const enc = (v: string) => encodeURIComponent(v);
@@ -61,10 +62,34 @@ interface UploadBatch {
   chunkSize: number;
   uploads: UploadSession[];
 }
-const CHUNK_RETRIES = 5;
 const FINALIZE_POLL_MS = 400;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+/** A lost connection or a host that is briefly unavailable: worth trying again. */
+const retryable = (e: unknown) => e instanceof ServiceError && (e.code === 'NETWORK' || e.status === 502 || e.status === 503 || e.status === 504);
+/**
+ * Waits before the n-th retry (1 s, 2 s, 4 s … at most 15 s), or less when the browser says it is
+ * online again. Rejects when cancelled.
+ */
+function waitToRetry(n: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', done);
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', done);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = setTimeout(done, Math.min(15_000, 1000 * 2 ** Math.min(4, n - 1)));
+    window.addEventListener('online', done);
+    if (signal?.aborted) stop();
+    else signal?.addEventListener('abort', stop, { once: true });
+  });
+}
 /** Progress of the current file: bytes stored, bytes in place. */
 type FileReport = (received?: number, finalized?: number, phase?: UploadProgress['phase']) => void;
 
@@ -179,11 +204,64 @@ export class ApiFileService implements FileService {
       if (!(e instanceof ServiceError && (e.status === 404 || e.status === 405))) throw e;
     }
     const b = batch;
+    // Remembered in this browser, so the upload can be continued after the page was closed.
+    if (b) addPendingUploads(b.uploads.map((u, i) => ({ id: u.id, parentId, name: list[i].relativePath ?? list[i].name, size: list[i].file!.size, lastModified: list[i].file!.lastModified, chunkSize: b.chunkSize, at: Date.now() })));
     try {
       return await this.mutate(this.sendBatch(list, total, opts, (i, report) => (b ? this.sendChunked(list[i], b.uploads[i], b.chunkSize, report, opts.signal) : this.sendForm(list[i], parentId, report, opts.signal))));
     } finally {
       // Sessions not finished (cancelled or failed) are removed with their staged data.
-      if (b) for (const u of b.uploads) void this.http.del(`/uploads/${enc(u.id)}`).catch(() => undefined);
+      if (b) this.dropSessions(b.uploads.map((u) => u.id));
+    }
+  }
+
+  discardPendingUploads(ids: string[]) {
+    this.dropSessions(ids);
+  }
+
+  private dropSessions(ids: string[]) {
+    removePendingUploads(ids);
+    for (const id of ids) void this.http.del(`/uploads/${enc(id)}`).catch(() => undefined);
+  }
+
+  /** Uploads started earlier in this browser that the host still holds, with the bytes it has. */
+  async getPendingUploads() {
+    const found: { upload: PendingUpload; received: number }[] = [];
+    const gone: string[] = [];
+    for (const e of readPendingUploads()) {
+      try {
+        const s = await this.http.get<UploadSession>(`/uploads/${enc(e.id)}`);
+        if (s.state === 'uploading') found.push({ upload: e, received: s.received });
+        else gone.push(e.id);
+      } catch (err) {
+        // Unknown to the host (expired, host restarted, another user): nothing left to continue.
+        if (err instanceof ServiceError && (err.status === 404 || err.status === 403)) gone.push(e.id);
+      }
+    }
+    removePendingUploads(gone);
+    return found;
+  }
+
+  /** Continues pending uploads with the files the user picked again; same results as uploadFiles. */
+  async resumeUploads(pairs: { upload: PendingUpload; file: File }[], opts: UploadOptions = {}) {
+    const list: UploadDescriptor[] = pairs.map(({ upload, file }) => ({ name: file.name, size: file.size, type: file.type, lastModified: file.lastModified, relativePath: upload.name, file }));
+    const total = list.reduce((n, f) => n + f.size, 0);
+    try {
+      return await this.mutate(this.sendBatch(list, total, opts, (i, report) => this.sendChunked(list[i], { id: pairs[i].upload.id } as UploadSession, pairs[i].upload.chunkSize, report, opts.signal, true)));
+    } finally {
+      this.dropSessions(pairs.map((p) => p.upload.id));
+    }
+  }
+
+  /** The bytes the host has stored for an upload; waits while the connection is lost. */
+  private async receivedOf(id: string, report: FileReport, offset: number, signal?: AbortSignal) {
+    for (let n = 1; ; n++) {
+      try {
+        return (await this.http.get<UploadSession>(`/uploads/${enc(id)}`)).received;
+      } catch (e) {
+        if (isAbort(e) || !retryable(e)) throw e;
+        report(offset, 0, 'waiting');
+        await waitToRetry(n, signal);
+      }
     }
   }
 
@@ -213,12 +291,17 @@ export class ApiFileService implements FileService {
   }
 
   /** One file in chunks, then waits until the host has moved it into place. */
-  private async sendChunked(f: UploadDescriptor, up: UploadSession, chunkSize: number, report: FileReport, signal?: AbortSignal) {
+  /**
+   * One file in chunks, then waits until the host has moved it into place. A lost connection never
+   * fails the upload: it waits ("Waiting for connection") and continues from the bytes the host has,
+   * until it is cancelled or the host no longer knows the upload.
+   */
+  private async sendChunked(f: UploadDescriptor, up: UploadSession, chunkSize: number, report: FileReport, signal?: AbortSignal, resume = false) {
     const file = f.file!;
     const aborted = () => {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     };
-    let offset = 0;
+    let offset = resume ? await this.receivedOf(up.id, report, 0, signal) : 0;
     let failures = 0;
     while (offset < file.size) {
       aborted();
@@ -228,21 +311,44 @@ export class ApiFileService implements FileService {
         failures = 0;
         report(offset);
       } catch (e) {
-        if (isAbort(e) || ++failures > CHUNK_RETRIES || !(e instanceof ServiceError) || !(e.code === 'NETWORK' || e.apiCode === 'offset_mismatch')) throw e;
+        if (isAbort(e) || !(retryable(e) || (e instanceof ServiceError && e.apiCode === 'offset_mismatch'))) throw e;
         // Lost connection or response: continue from what the host actually stored.
-        await sleep(1000 * failures);
-        offset = (await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`)).received;
+        if (retryable(e)) {
+          if (++failures > 1) report(offset, 0, 'waiting');
+          await waitToRetry(failures, signal);
+        }
+        offset = await this.receivedOf(up.id, report, offset, signal);
       }
     }
     aborted();
-    let s = await this.http.post<UploadSession>(`/uploads/${enc(up.id)}/complete`);
-    while (s.state === 'finalizing') {
+    let s: UploadSession | null = null;
+    for (let n = 1; !s; n++) {
+      try {
+        s = await this.http.post<UploadSession>(`/uploads/${enc(up.id)}/complete`);
+      } catch (e) {
+        if (isAbort(e) || !retryable(e)) throw e;
+        report(file.size, 0, 'waiting');
+        await waitToRetry(n, signal);
+        // The request may have arrived before the connection was lost.
+        const now = await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`).catch(() => null);
+        if (now && now.state !== 'uploading') s = now;
+      }
+    }
+    for (let n = 1; s.state === 'finalizing'; ) {
       report(file.size, s.finalized, 'finalizing');
       await sleep(FINALIZE_POLL_MS);
       aborted();
-      s = await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`);
+      try {
+        s = await this.http.get<UploadSession>(`/uploads/${enc(up.id)}`);
+        n = 1;
+      } catch (e) {
+        if (isAbort(e) || !retryable(e)) throw e;
+        report(file.size, s.finalized, 'waiting');
+        await waitToRetry(n++, signal);
+      }
     }
     if (s.state !== 'done' || !s.item) throw new ServiceError('UNKNOWN', s.message ?? t('service.api.upload_failed'), undefined, { apiCode: s.code ?? 'upload_failed' });
+    removePendingUploads([up.id]);
     return s.item;
   }
 

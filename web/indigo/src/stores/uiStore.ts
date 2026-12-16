@@ -28,7 +28,7 @@ export interface Transfer {
    * Real uploads: `loaded` counts bytes stored on the host; once all are there the host moves the
    * files into place (`finalizing`, progress = `finalized`). Done only when every file is available.
    */
-  phase?: 'uploading' | 'finalizing';
+  phase?: 'uploading' | 'finalizing' | 'waiting';
   finalized?: number;
   filesDone?: number;
   fileCount?: number;

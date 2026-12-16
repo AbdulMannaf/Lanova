@@ -6,6 +6,7 @@ import { Topbar } from './Topbar';
 import { Sidebar } from './Sidebar';
 import { DropZonePanel } from '../drop-zone/DropZonePanel';
 import { Toaster } from '../common/Toaster';
+import { ResumeUploads } from './ResumeUploads';
 import { DialogHost } from '../dialogs/DialogHost';
 import { TransfersPanel } from './TransfersPanel';
 import { TaskListPanel } from './TaskListPanel';
@@ -100,6 +101,7 @@ export function AppLayout() {
       </div>
       <TransfersPanel />
       <TaskListPanel />
+      <ResumeUploads />
       <Toaster />
       <DialogHost />
       {preview && <FilePreview />}

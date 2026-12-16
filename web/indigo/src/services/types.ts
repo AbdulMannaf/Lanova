@@ -1,3 +1,4 @@
+import type { PendingUpload } from '../utils/pendingUploads';
 import type {
   FileKind,
   Activity,
@@ -44,7 +45,8 @@ export interface TransferOptions {
  * belong to files that are already in their folder; `filesDone` files are available.
  */
 export interface UploadProgress {
-  phase: 'uploading' | 'finalizing';
+  /** waiting = the connection was lost; the upload continues when it is back. */
+  phase: 'uploading' | 'finalizing' | 'waiting';
   received: number;
   finalized: number;
   total: number;
@@ -98,6 +100,12 @@ export interface FileService {
    * (hosts without chunked uploads get one form upload); resolves once every file is in place.
    */
   uploadFiles(files: UploadDescriptor[], parentId: string | null, opts?: UploadOptions): Promise<FileItem[]>;
+  /** Uploads started in this browser that the host still holds (can be continued), with the bytes it has. */
+  getPendingUploads(): Promise<{ upload: PendingUpload; received: number }[]>;
+  /** Continues pending uploads with the same files picked again. */
+  resumeUploads(pairs: { upload: PendingUpload; file: File }[], opts?: UploadOptions): Promise<FileItem[]>;
+  /** Gives up pending uploads: the host removes what it received. */
+  discardPendingUploads(ids: string[]): void;
   /** SHA-256 of a file on the host, to tell whether an upload would be an exact copy. */
   getFileHash(id: string): Promise<FileHash>;
   /** Records a download; mock mode does not transfer bytes. */

@@ -150,13 +150,15 @@ Large files are uploaded in chunks, so no request holds a whole file and the hos
 
 The web UI sends the files of one selection one after another, each in its own requests, and reports the batch as a whole: one result for all files, which lists any file that failed.
 
+**Resuming (web UI).** A lost connection never fails an upload: the client shows "Waiting for connection", retries with growing pauses (at most 15 s, at once when the browser is back online) and continues from `received`. A lost response to `complete` is checked with `GET /uploads/{id}` before it is sent again. The client keeps unfinished sessions in the browser (`localStorage`: session id, destination, name, size, modification time); after the page was closed or reloaded it asks `GET /uploads/{id}` which ones the host still has and offers to continue them: the user picks the same files again, matched by name and size (some phone browsers do not report the real modification time). Cancelling, a failed file or "Discard" deletes the session.
+
 Before sending, the web UI lists the destination and asks about names that are taken: a folder can be merged, renamed or skipped; a file replaced (`replace`), kept under a new name, or skipped, each with "do the same for the rest". A file kept next to an existing file **of the same size** is hashed in the browser (SHA-256, read in slices in a worker; `crypto.subtle` is unavailable on plain-HTTP pages) while the host hashes its file (`GET /files/{id}/hash`); an exact copy can then be skipped before any byte is sent.
 
 ## File hash (desktop and Android hosts)
 
 **`GET /files/{id}/hash`** (`files.read`) → `{ sha256, size }`: the SHA-256 of a file as lowercase hex, read in full on each request (not cached). 400 `not_file` for a folder. Closing the request stops the read.
 
-Sessions live in memory. They expire after 1 hour without activity, and are removed when the host stops; staged data never appears in folder listings. Finished sessions are kept for 10 minutes so a client can read the result.
+Sessions live in memory. They expire after 24 hours without activity (so an upload can be continued after the browser was closed), and are removed when the host stops; staged data never appears in folder listings. Finished sessions are kept for 10 minutes so a client can read the result.
 
 ## Shortcuts and links (desktop and Android hosts)
 

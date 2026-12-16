@@ -130,7 +130,8 @@
       "paused": "Paused · {{pct}}%",
       "percent": "{{pct}}%",
       "uploading": "Uploading · {{pct}}%",
-      "finalizing": "Finalizing · {{pct}}%"
+      "finalizing": "Finalizing · {{pct}}%",
+      "waiting": "Waiting for connection · {{pct}}%"
     },
     "filesOnHost": {
       "one": "{{done}} of {{count}} item uploaded",

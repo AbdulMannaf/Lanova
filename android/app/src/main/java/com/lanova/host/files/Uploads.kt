@@ -47,7 +47,8 @@ class Uploads(
 ) {
     companion object {
         const val CHUNK_SIZE = 8 * 1024 * 1024
-        const val IDLE_MS = 60 * 60 * 1000L
+        /** Long enough to continue an upload after the browser was closed; same as the desktop host. */
+        const val IDLE_MS = 24 * 60 * 60 * 1000L
         const val KEEP_DONE_MS = 10 * 60 * 1000L
         const val MAX_BATCH = 10_000
         /** Device key of the internal shared storage, which shares its partition with the app's cache. */

@@ -506,6 +506,17 @@ export class MockFileService implements FileService {
     emitChange('files');
   }
 
+  /** The demo keeps nothing between page loads, so there is never an upload to continue. */
+  async getPendingUploads() {
+    return [];
+  }
+
+  async resumeUploads(): Promise<FileItem[]> {
+    return [];
+  }
+
+  discardPendingUploads() {}
+
   async uploadFiles(files: UploadDescriptor[], parentId: string | null) {
     await delay(120);
     requireFolder(parentId);

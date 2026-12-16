@@ -23,7 +23,7 @@ import (
 
 const (
 	uploadChunkSize = 8 << 20
-	uploadIdle      = time.Hour
+	uploadIdle      = 24 * time.Hour // long enough to continue after the browser was closed
 	uploadKeepDone  = 10 * time.Minute
 	uploadMaxBatch  = 10000
 )
