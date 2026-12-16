@@ -269,3 +269,49 @@ func TestCompressFormatsAndArchiveListing(t *testing.T) {
 		t.Fatalf("bad format: %d", r.Code)
 	}
 }
+
+// Compression levels: "store" keeps files uncompressed, "max" makes the smallest archive,
+// and an unknown level is refused.
+func TestCompressLevels(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	id := func(p ...string) string { return fsx.EncodeID(filepath.Join(append([]string{e.root}, p...)...)) }
+	os.WriteFile(filepath.Join(e.root, "docs", "big.txt"), bytes.Repeat([]byte("lanova compresses text well. "), 4000), 0o644)
+
+	size := func(name string) int64 {
+		info, err := os.Stat(filepath.Join(e.root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
+	}
+	sizes := map[string]int64{}
+	for _, f := range []string{"zip", "tgz"} {
+		for _, lv := range []string{"store", "fast", "max"} {
+			r := startTask(t, c, map[string]any{"type": "compress", "itemIds": []string{id("docs")}, "name": f + "-" + lv, "format": f, "level": lv})
+			if r.Status != "done" {
+				t.Fatalf("compress %s %s = %+v", f, lv, r)
+			}
+			sizes[f+"-"+lv] = size(r.Name)
+		}
+		if !(sizes[f+"-store"] > sizes[f+"-fast"] && sizes[f+"-fast"] >= sizes[f+"-max"]) {
+			t.Fatalf("%s sizes = %v", f, sizes)
+		}
+	}
+	zr, err := zip.OpenReader(filepath.Join(e.root, "zip-store.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if !strings.HasSuffix(f.Name, "/") && f.Method != zip.Store {
+			t.Fatalf("%s stored with method %d", f.Name, f.Method)
+		}
+	}
+	zr.Close()
+	if r := startTask(t, c, map[string]any{"type": "extract", "itemId": id("zip-store.zip")}); r.Status != "done" {
+		t.Fatalf("extract stored zip = %+v", r)
+	}
+	if r := c.do("POST", "/api/tasks", map[string]any{"type": "compress", "itemIds": []string{id("docs")}, "name": "x", "level": "ultra"}); r.Code != 400 {
+		t.Fatalf("bad level: %d", r.Code)
+	}
+}

@@ -3,6 +3,7 @@ package files
 import (
 	"archive/tar"
 	"archive/zip"
+	"compress/flate"
 	"compress/gzip"
 	"errors"
 	"io"
@@ -242,6 +243,29 @@ const (
 	FormatTgz = "tgz"
 )
 
+// Compression levels Compress accepts. TAR is never compressed, whatever the level.
+const (
+	LevelStore  = "store"  // no compression
+	LevelFast   = "fast"   // fastest deflate
+	LevelNormal = "normal" // deflate's default (also "")
+	LevelMax    = "max"    // smallest output
+)
+
+// FlateLevel is the deflate level of a compression level, ok = false for an unknown level.
+func FlateLevel(level string) (lvl int, ok bool) {
+	switch level {
+	case LevelStore:
+		return flate.NoCompression, true
+	case LevelFast:
+		return flate.BestSpeed, true
+	case LevelNormal, "":
+		return flate.DefaultCompression, true
+	case LevelMax:
+		return flate.BestCompression, true
+	}
+	return 0, false
+}
+
 // FormatExt is the file extension of an archive format ("" = unknown format).
 func FormatExt(format string) string {
 	switch format {
@@ -262,7 +286,10 @@ type archiveWriter interface {
 	close() error
 }
 
-type zipOut struct{ zw *zip.Writer }
+type zipOut struct {
+	zw    *zip.Writer
+	store bool // files are stored without compression
+}
 
 func (z zipOut) dir(name string, info fs.FileInfo) error {
 	h := &zip.FileHeader{Name: name + "/", Modified: info.ModTime()}
@@ -277,6 +304,9 @@ func (z zipOut) file(name string, info fs.FileInfo) (io.Writer, error) {
 		return nil, err
 	}
 	h.Name, h.Method = name, zip.Deflate
+	if z.store {
+		h.Method = zip.Store
+	}
 	return z.zw.CreateHeader(h)
 }
 
@@ -307,10 +337,15 @@ func (t tarOut) close() error {
 }
 
 // Compress writes the given files and folders into a new archive (removed again on failure).
-// format is FormatZip (deflate), FormatTar or FormatTgz; names are UTF-8.
-func Compress(sources []string, outPath, format string, pr *Progress) (err error) {
+// format is FormatZip (deflate), FormatTar or FormatTgz; level is one of the Level values
+// ("" = normal) and applies to ZIP and TAR.GZ; names are UTF-8.
+func Compress(sources []string, outPath, format, level string, pr *Progress) (err error) {
 	if FormatExt(format) == "" {
 		return opErr("invalid", "unsupported archive format %q", format)
+	}
+	lvl, ok := FlateLevel(level)
+	if !ok {
+		return opErr("invalid", "unsupported compression level %q", level)
 	}
 	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -325,11 +360,18 @@ func Compress(sources []string, outPath, format string, pr *Progress) (err error
 	var aw archiveWriter
 	switch format {
 	case FormatZip:
-		aw = zipOut{zip.NewWriter(f)}
+		zw := zip.NewWriter(f)
+		if lvl != flate.DefaultCompression && lvl != flate.NoCompression {
+			zw.RegisterCompressor(zip.Deflate, func(w io.Writer) (io.WriteCloser, error) { return flate.NewWriter(w, lvl) })
+		}
+		aw = zipOut{zw: zw, store: lvl == flate.NoCompression}
 	case FormatTar:
 		aw = tarOut{tw: tar.NewWriter(f)}
 	default:
-		gz := gzip.NewWriter(f)
+		gz, gerr := gzip.NewWriterLevel(f, lvl)
+		if gerr != nil {
+			return gerr
+		}
 		aw = tarOut{tw: tar.NewWriter(gz), gz: gz}
 	}
 	for _, src := range sources {

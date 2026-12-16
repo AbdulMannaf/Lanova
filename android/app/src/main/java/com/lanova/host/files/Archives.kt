@@ -361,6 +361,19 @@ enum class CompressFormat(val id: String, val ext: String) {
     }
 }
 
+/** Compression level of ZIP and TAR.GZ (TAR is never compressed); same names as the desktop host. */
+enum class CompressLevel(val id: String, val deflate: Int) {
+    STORE("store", java.util.zip.Deflater.NO_COMPRESSION),
+    FAST("fast", java.util.zip.Deflater.BEST_SPEED),
+    NORMAL("normal", java.util.zip.Deflater.DEFAULT_COMPRESSION),
+    MAX("max", java.util.zip.Deflater.BEST_COMPRESSION),
+    ;
+
+    companion object {
+        fun of(id: String?): CompressLevel? = if (id.isNullOrEmpty()) NORMAL else entries.firstOrNull { it.id == id }
+    }
+}
+
 /** Lists an archive without extracting it: at most [limit] entries; unsafe names make it a [badArchive]. */
 object ArchiveListing {
     fun list(format: ArchiveFormat, name: String, size: Long, limit: Int, open: () -> InputStream): ArchiveListingJson {

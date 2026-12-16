@@ -295,7 +295,7 @@ class Tasks(
     }
 
     /** `compress`: a ZIP named [name] (".zip" added) in [destId] (default: the first item's folder). */
-    fun startCompress(user: User, actor: Actor, ids: List<String>, destId: String?, name: String, format: CompressFormat = CompressFormat.ZIP): TaskJson {
+    fun startCompress(user: User, actor: Actor, ids: List<String>, destId: String?, name: String, format: CompressFormat = CompressFormat.ZIP, level: CompressLevel = CompressLevel.NORMAL): TaskJson {
         val sources = ids.map { files.resolve(user, it) }
         var zipName = name.trim()
         if (!zipName.endsWith(format.ext, ignoreCase = true)) zipName += format.ext
@@ -305,7 +305,7 @@ class Tasks(
         val dest = destFolder(user, destId, sources.first().loc)
         files.checkWriteInto(dest.provider)
         if (PathRules.isForbidden(dest.loc.child(zipName).rel)) throw FileOpException(403, "protected", "This location is not accessible.")
-        return submit(user.id, "compress", zipName, "bytes") { t -> listOf(compress(user, actor, sources, dest, zipName, format, t)) }
+        return submit(user.id, "compress", zipName, "bytes") { t -> listOf(compress(user, actor, sources, dest, zipName, format, level, t)) }
     }
 
     /** [destId], or the folder containing [of]; the virtual top level is refused like other writes. */
@@ -411,7 +411,7 @@ class Tasks(
 
     private class ZipItem(val provider: StorageProvider, val loc: Location, val path: String, val isDir: Boolean, val size: Long, val modifiedAt: Long)
 
-    private suspend fun compress(user: User, actor: Actor, sources: List<Resolved>, dest: Resolved, zipName: String, format: CompressFormat, t: Task): String {
+    private suspend fun compress(user: User, actor: Actor, sources: List<Resolved>, dest: Resolved, zipName: String, format: CompressFormat, level: CompressLevel, t: Task): String {
         // Walk first (links and special files are skipped), so the total is known before writing.
         val items = ArrayList<ZipItem>()
         val used = HashSet<String>()
@@ -443,7 +443,7 @@ class Tasks(
         FilesService.io {
             dp.writeNew(dest.loc.rel, finalName) { out ->
                 if (format != CompressFormat.ZIP) {
-                    val gz = if (format == CompressFormat.TGZ) java.util.zip.GZIPOutputStream(out, 64 * 1024) else null
+                    val gz = if (format == CompressFormat.TGZ) object : java.util.zip.GZIPOutputStream(out, 64 * 1024) { init { def.setLevel(level.deflate) } } else null
                     writeTar(TarWriter((gz ?: out).buffered(64 * 1024)), items, t) // finish() flushes the buffer
                     gz?.finish()
                     out.flush()
@@ -451,6 +451,8 @@ class Tasks(
                 }
                 val zip = ZipOutputStream(out, Charsets.UTF_8)
                 zip.setMethod(ZipOutputStream.DEFLATED)
+                // "store" is deflate at level 0: no compression, without reading every file twice for its checksum.
+                zip.setLevel(level.deflate)
                 for (i in items) {
                     t.check()
                     if (i.isDir) {

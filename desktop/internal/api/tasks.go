@@ -240,6 +240,7 @@ type taskBody struct {
 	Names               map[string]string     `json:"names"`
 	Name                string                `json:"name"`
 	Format              string                `json:"format"`
+	Level               string                `json:"level"`
 	Items               map[string]itemChoice `json:"items"`
 }
 
@@ -640,6 +641,10 @@ func (a *API) startCompress(w http.ResponseWriter, c *reqCtx, b taskBody) {
 		writeErr(w, http.StatusBadRequest, "invalid", "Unsupported archive format.")
 		return
 	}
+	if _, ok := files.FlateLevel(b.Level); !ok {
+		writeErr(w, http.StatusBadRequest, "invalid", "Unsupported compression level.")
+		return
+	}
 	if !strings.HasSuffix(strings.ToLower(name), ext) {
 		name += ext
 	}
@@ -666,7 +671,7 @@ func (a *API) startCompress(w http.ResponseWriter, c *reqCtx, b taskBody) {
 		if _, err := os.Lstat(target); err == nil {
 			target = files.UniqueName(target)
 		}
-		if err := files.Compress(srcs, target, format, t.progress()); err != nil {
+		if err := files.Compress(srcs, target, format, b.Level, t.progress()); err != nil {
 			return nil, err
 		}
 		a.recordCtx(c, activity.FileUpload, target, false, map[string]any{"compressed": len(srcs)})

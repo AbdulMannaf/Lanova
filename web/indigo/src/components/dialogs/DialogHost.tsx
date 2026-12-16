@@ -10,7 +10,7 @@ import { LargeScanDialog } from './LargeScanDialog';
 import { Badge, Button, Input, Kbd, Select, LoadingState } from '../common/ui';
 import { fileService, shareService, USE_MOCK_API } from '../../services';
 import { useServiceQuery } from '../../hooks/useServiceQuery';
-import type { ArchiveFormat, DuplicateMode, FileItem, FolderSummary, SharePermission } from '../../types';
+import type { ArchiveFormat, CompressLevel, DuplicateMode, FileItem, FolderSummary, SharePermission } from '../../types';
 import { FileIcon } from '../files/FileIcon';
 import { formatBytes, splitName, typeLabel, validateName } from '../../utils/files';
 import { can } from '../../stores/authStore';
@@ -153,10 +153,18 @@ function PromptDialog({ r }: { r: R<'prompt'> }) {
 const ARCHIVE_EXT: Record<ArchiveFormat, string> = { zip: '.zip', tar: '.tar', tgz: '.tar.gz' };
 
 /** Archive name and format for Compress; the extension follows the format. */
+const COMPRESS_LEVELS: CompressLevel[] = ['store', 'fast', 'normal', 'max'];
+const LEVEL_KEY = 'lanova.compressLevel';
+
 function CompressDialog({ r }: { r: R<'compress'> }) {
   const { t } = useT();
   const [base, setBase] = useState(r.base);
   const [format, setFormat] = useState<ArchiveFormat>('zip');
+  // The level chosen last time in this browser.
+  const [level, setLevel] = useState<CompressLevel>(() => {
+    const v = localStorage.getItem(LEVEL_KEY);
+    return (COMPRESS_LEVELS as string[]).includes(v ?? '') ? (v as CompressLevel) : 'normal';
+  });
   const [touched, setTouched] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const name = base.trim() + ARCHIVE_EXT[format];
@@ -164,7 +172,13 @@ function CompressDialog({ r }: { r: R<'compress'> }) {
   useEffect(() => ref.current?.select(), []);
   const submit = () => {
     setTouched(true);
-    if (!err) r.resolve({ name, format });
+    if (err) return;
+    try {
+      localStorage.setItem(LEVEL_KEY, level);
+    } catch {
+      /* storage blocked: the default is used next time */
+    }
+    r.resolve({ name, format, level });
   };
   return (
     <Modal
@@ -192,6 +206,23 @@ function CompressDialog({ r }: { r: R<'compress'> }) {
           <option key={f} value={f}>{t(`actions.compress.formats.${f}`)}</option>
         ))}
       </Select>
+      <p id="compress-level-label" className="mt-3 mb-1.5 text-[12.5px] font-medium text-muted">{t('actions.compress.level')}</p>
+      <div role="radiogroup" aria-labelledby="compress-level-label" className={cn('grid grid-cols-4 gap-1 rounded-lg border border-line p-1', format === 'tar' && 'opacity-50')}>
+        {COMPRESS_LEVELS.map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={level === l}
+            disabled={format === 'tar'}
+            onClick={() => setLevel(l)}
+            className={cn('rounded-md px-1 py-1.5 text-[12.5px] disabled:cursor-not-allowed', level === l && format !== 'tar' ? 'bg-accent-soft font-medium text-accent' : 'text-muted enabled:hover:bg-hover enabled:hover:text-fg')}
+          >
+            {t(`actions.compress.levels.${l}`)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[12px] text-muted">{format === 'tar' ? t('actions.compress.levelTar') : t(`actions.compress.levelHints.${level}`)}</p>
     </Modal>
   );
 }

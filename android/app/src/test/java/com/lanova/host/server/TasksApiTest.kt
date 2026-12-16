@@ -516,6 +516,22 @@ class TasksApiTest {
         assertEquals(HttpStatusCode.BadRequest, s.post("/api/tasks", """{"type":"compress","itemIds":["${id("Docs")}"],"name":"a/b"}""").status)
     }
 
+    @Test fun compressLevels() = run { login ->
+        val s = login("root", "root")
+        File(root, "Docs/big.txt").writeText("lanova compresses text well. ".repeat(4000))
+        val sizes = HashMap<String, Long>()
+        for (fmt in listOf("zip" to ".zip", "tgz" to ".tar.gz")) for (lv in listOf("store", "fast", "max")) {
+            val t = s.start("""{"type":"compress","itemIds":["${id("Docs")}"],"name":"${fmt.first}-$lv","format":"${fmt.first}","level":"$lv"}""")
+            val done = s.await(t.s("id")!!)
+            assertEquals(done.toString(), "done", done.s("status"))
+            sizes["${fmt.first}-$lv"] = File(root, "${fmt.first}-$lv${fmt.second}").length()
+        }
+        for (f in listOf("zip", "tgz")) assertTrue(sizes.toString(), sizes["$f-store"]!! > sizes["$f-fast"]!! && sizes["$f-fast"]!! >= sizes["$f-max"]!!)
+        val x = s.await(s.start("""{"type":"extract","itemId":"${id("zip-store.zip")}","destinationFolderId":"${id("Dest")}"}""").s("id")!!)
+        assertEquals(x.toString(), "done", x.s("status"))
+        assertEquals(HttpStatusCode.BadRequest, s.post("/api/tasks", """{"type":"compress","itemIds":["${id("Docs")}"],"name":"x","level":"ultra"}""").status)
+    }
+
     @Test fun compressTarFormatsAndListing() = run { login ->
         val s = login("root", "root")
         for ((fmt, ext) in listOf("tar" to ".tar", "tgz" to ".tar.gz")) {

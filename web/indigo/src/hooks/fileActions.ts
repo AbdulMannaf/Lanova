@@ -229,8 +229,8 @@ export const fileActions = {
     const suggested = items.length === 1 ? splitName(items[0].name)[0] || items[0].name : t('actions.compress.defaultName');
     const picked = await dialogs.compress({ title: t('actions.compress.title', itemParams(items)), base: suggested });
     if (!picked) return;
-    const { name, format } = picked;
-    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name, format }, name, undefined, [{ label: 'from', refs: items.map(ref) }, { label: 'to', refs: [{ id: items[0].parentId, name: '' }] }, { label: 'archive', values: [name] }]);
+    const { name, format, level } = picked;
+    const started = await runTask({ type: 'compress', itemIds: items.map((i) => i.id), name, format, ...(format === 'tar' ? {} : { level }) }, name, undefined, [{ label: 'from', refs: items.map(ref) }, { label: 'to', refs: [{ id: items[0].parentId, name: '' }] }, { label: 'archive', values: [name] }]);
     if (started) clearSelections();
   },
 

@@ -180,7 +180,21 @@
       "zip": "ZIP (.zip) — opens everywhere",
       "tar": "TAR (.tar) — uncompressed, keeps Unix details",
       "tgz": "TAR.GZ (.tar.gz) — compressed TAR"
-    }
+    },
+    "level": "Compression",
+    "levels": {
+      "store": "None",
+      "fast": "Fast",
+      "normal": "Normal",
+      "max": "Maximum"
+    },
+    "levelHints": {
+      "store": "Files are only packed together. Fastest; best for photos, videos and other already compressed files.",
+      "fast": "Light compression: quick, with a slightly larger archive.",
+      "normal": "A balance of speed and size.",
+      "max": "The smallest archive, but slowest. Helps most with text and documents."
+    },
+    "levelTar": "TAR is never compressed. Choose TAR.GZ to compress."
   },
   "copyPath": {
     "done": {

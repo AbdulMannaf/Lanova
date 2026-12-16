@@ -284,7 +284,7 @@ export type TaskRequest =
   | { type: 'trash' | 'delete'; ids: string[] }
   | { type: 'emptyTrash' }
   | { type: 'extract'; itemId: string; destinationFolderId?: string | null; name?: string }
-  | { type: 'compress'; itemIds: string[]; destinationFolderId?: string | null; name: string; format?: ArchiveFormat };
+  | { type: 'compress'; itemIds: string[]; destinationFolderId?: string | null; name: string; format?: ArchiveFormat; level?: CompressLevel };
 
 /** Totals inside a folder, computed by the host only when asked (docs/API.md "Folder summary"). */
 export interface FolderSummary {
@@ -300,6 +300,9 @@ export interface FolderSummary {
 
 /** Formats hosts can write (compress); ZIP is the default. */
 export type ArchiveFormat = 'zip' | 'tar' | 'tgz';
+
+/** How hard ZIP and TAR.GZ compress (TAR never does); 'normal' is the default. */
+export type CompressLevel = 'store' | 'fast' | 'normal' | 'max';
 
 /** One entry of an archive listing (docs/API.md "Archive contents"). */
 export interface ArchiveEntry {
