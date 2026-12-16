@@ -332,7 +332,7 @@ function Body({ item, data, nav }: { item: FileItem; data: FilePreviewData; nav?
     case 'video':
       return data.url ? (
         <Suspense fallback={<div className="h-full text-white/70"><LoadingState /></div>}>
-          <VideoPlayer key={data.url} src={data.url} name={item.name} />
+          <VideoPlayer key={data.url} src={data.url} name={item.name} fileId={item.id} />
         </Suspense>
       ) : (
         <div className="flex h-full items-center justify-center p-4">

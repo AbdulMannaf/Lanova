@@ -131,6 +131,17 @@ Real paths on the host, in its own format, for "Copy path" and typed paths. Ids 
 
 The web UI shows the host path in the path box and tries it before the older name-based form (`/Documents/Reports`, relative names), which keeps working.
 
+## Video streaming
+
+A video the browser cannot play (AVI, WMV, MKV or HEVC in many browsers) is converted by the host while it is watched. Nothing is stored on the host; the conversion stops when the client stops reading. Both routes need `files.read` and, like `/content`, are authorized by the session cookie alone (a `<video>` element cannot send headers).
+
+| Method | Path | Body / query → response |
+|---|---|---|
+| GET | `/files/:id/stream/info` | → `VideoStreamInfo { duration, videoCodec, audioCodec }` (seconds; ffmpeg codec names such as `hevc`, `h264`, `ac3`). |
+| GET | `/files/:id/stream` | `?start=` seconds (default 0) → `video/mp4` (fragmented MP4, H.264 + AAC) from that point, sent while it is produced: no `Content-Length`, no Range (`Accept-Ranges: none`), `Cache-Control: no-store`. To seek outside what has arrived, the client requests the stream again with a new `start` and adds `start` to the player's time. |
+
+H.264 video and AAC audio are copied, anything else is encoded (H.264 at most 1920 px wide, AAC stereo), so H.264 in an unsupported container costs almost nothing. Errors: no converter on this host → `501 not_supported` (the desktop host needs `ffmpeg` on `PATH`; the Android host has none); no video stream → `400 no_video`; three conversions already running on the host → `409 too_many_streams`; a trashed item → `400 invalid`. The web UI first plays the original file and asks for the stream only when the browser reports an error or a video without a picture; with `501` it shows that the format cannot be played.
+
 ## Chunked uploads (desktop and Android hosts)
 
 Large files are uploaded in chunks, so no request holds a whole file and the host checks space before any byte is sent. All routes need `files.upload`; a session belongs to the user who created it.

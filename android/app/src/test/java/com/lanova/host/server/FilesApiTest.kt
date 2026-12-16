@@ -147,6 +147,11 @@ class FilesApiTest {
         assertTrue(names(c.get("/api/folders/tree").bodyAsText()).contains("Documents"))
         assertEquals(HttpStatusCode.BadRequest, c.get("/api/files/pGARBAGE").status)
         assertEquals(HttpStatusCode.NotFound, c.get("/api/files/${id("nope.txt")}").status)
+        // No video converter on this host.
+        val info = c.get("/api/files/${id("Documents/notes.md")}/stream/info")
+        assertEquals(HttpStatusCode.NotImplemented, info.status)
+        assertEquals("not_supported", json(info.bodyAsText()).jsonObject["code"]!!.jsonPrimitive.content)
+        assertEquals(HttpStatusCode.NotImplemented, c.get("/api/files/${id("Documents/notes.md")}/stream?start=5").status)
     }
 
     @Test fun createRenameStarDelete() = run { c, csrf ->

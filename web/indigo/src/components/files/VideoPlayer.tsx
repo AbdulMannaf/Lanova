@@ -7,12 +7,19 @@
  * toggles play, double-click toggles full screen. Touch: tap toggles play, double tap on the left or
  * right half seeks 10 s back or forward (more taps add 10 s each), and sliding up or down changes
  * the brightness on the left half and the volume on the right half.
+ *
+ * A video the browser cannot play (an error, or sound without a picture, as with HEVC in many
+ * browsers) is played again converted by the host (docs/API.md "Video streaming") when it can.
+ * The converted stream starts at a given second, so the player keeps that offset: the times shown
+ * and the seek bar are for the whole video, and a seek past what has loaded restarts the stream.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Gauge, LoaderCircle, Sun, Maximize, Minimize, Pause, PictureInPicture2, Play, Repeat, RotateCcw, RotateCw, TriangleAlert, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { DropdownMenu } from '../common/Menu';
 import { cn } from '../../utils/format';
 import { useT } from '../../i18n';
+import { fileService } from '../../services';
+import type { VideoStreamInfo } from '../../types';
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const VOLUME_KEY = 'lanova.videoVolume';
@@ -34,7 +41,7 @@ function Btn({ label, onClick, children, active, className }: { label: string; o
   );
 }
 
-export default function VideoPlayer({ src, name, autoPlay = true }: { src: string; name: string; autoPlay?: boolean }) {
+export default function VideoPlayer({ src, name, fileId, autoPlay = true }: { src: string; name: string; fileId?: string; autoPlay?: boolean }) {
   const { t } = useT();
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -46,6 +53,8 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
   const [muted, setMuted] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState(false);
+  const loopRef = useRef(false);
+  loopRef.current = loop;
   const [full, setFull] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -63,18 +72,63 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
   const levelTimer = useRef(0);
   const skipTimer = useRef(0);
   const lastType = useRef('mouse');
+  // Converted playback: the host's stream info, and the second of the whole video the current stream starts at.
+  const [stream, setStream] = useState<VideoStreamInfo | null>(null);
+  const [current, setCurrent] = useState(src);
+  const streamRef = useRef<VideoStreamInfo | null>(null);
+  const offset = useRef(0);
+  const triedStream = useRef(false);
 
   const v = () => video.current!;
+  /** Position and length in the whole video (also while a converted stream plays from an offset). */
+  const position = () => offset.current + (video.current?.currentTime ?? 0);
+  const total = () => streamRef.current?.duration ?? video.current?.duration ?? 0;
+  const loadedEnd = (el: HTMLVideoElement) => (el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0);
+  /** The browser cannot show this video: ask the host to convert it (once). */
+  const tryStream = useCallback(() => {
+    if (!fileId || triedStream.current) return false;
+    triedStream.current = true;
+    fileService.getVideoStreamInfo(fileId).then(
+      (info) => {
+        streamRef.current = info;
+        offset.current = 0;
+        setStream(info);
+        setDuration(info.duration);
+        setFailed(false);
+        setWaiting(true);
+        setCurrent(fileService.getVideoStreamUrl(fileId, 0));
+      },
+      () => (setFailed(true), setWaiting(false)),
+    );
+    return true;
+  }, [fileId]);
   const toggle = useCallback(() => {
     const el = video.current;
     if (!el) return;
     if (el.paused || el.ended) void el.play().catch(() => {});
     else el.pause();
   }, []);
-  const seek = useCallback((to: number) => {
-    const el = video.current;
-    if (el && Number.isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, to));
-  }, []);
+  const seek = useCallback(
+    (to: number) => {
+      const el = video.current;
+      if (!el) return;
+      const info = streamRef.current;
+      if (!info) {
+        if (Number.isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration, to));
+        return;
+      }
+      to = Math.max(0, Math.min(Math.max(0, info.duration - 0.5), to));
+      const rel = to - offset.current;
+      // Inside what this stream has loaded: a normal seek; anywhere else: the host starts again there.
+      if (rel >= 0 && rel <= loadedEnd(el)) return void (el.currentTime = rel);
+      offset.current = to;
+      setTime(to);
+      setBuffered(to);
+      setWaiting(true);
+      setCurrent(fileService.getVideoStreamUrl(fileId!, to));
+    },
+    [fileId],
+  );
   const setVol = useCallback((x: number) => {
     const el = video.current;
     if (!el) return;
@@ -100,10 +154,16 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
     const offs = [
       on('play', () => (setPlaying(true), poke())),
       on('pause', () => (setPlaying(false), setShown(true))),
-      on('timeupdate', () => setTime(el.currentTime)),
-      on('durationchange', () => setDuration(el.duration)),
-      on('loadedmetadata', () => setDuration(el.duration)),
-      on('progress', () => el.buffered.length && setBuffered(el.buffered.end(el.buffered.length - 1))),
+      on('timeupdate', () => setTime(offset.current + el.currentTime)),
+      on('durationchange', () => !streamRef.current && setDuration(el.duration)),
+      on('loadedmetadata', () => {
+        if (streamRef.current) return;
+        setDuration(el.duration);
+        // Sound without a picture: the browser cannot decode this video codec (HEVC, often).
+        if (el.videoWidth === 0 && tryStream()) el.pause();
+      }),
+      on('progress', () => el.buffered.length && setBuffered(offset.current + loadedEnd(el))),
+      on('ended', () => streamRef.current && loopRef.current && seek(0)),
       on('volumechange', () => {
         setMuted(el.muted);
         setVolume(el.volume);
@@ -113,7 +173,11 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
       on('waiting', () => setWaiting(true)),
       on('canplay', () => setWaiting(false)),
       on('playing', () => setWaiting(false)),
-      on('error', () => (setFailed(true), setWaiting(false))),
+      on('error', () => {
+        if (!streamRef.current && tryStream()) return;
+        setFailed(true);
+        setWaiting(false);
+      }),
     ];
     const fs = () => setFull(document.fullscreenElement === box.current);
     document.addEventListener('fullscreenchange', fs);
@@ -183,7 +247,7 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
       const chain = prev.chain + 1;
       lastTap.current = { at: now, side: g.side, chain };
       const back = g.side === 'left';
-      seek((video.current?.currentTime ?? 0) + (back ? -10 : 10));
+      seek(position() + (back ? -10 : 10));
       setSkip({ side: back ? 'back' : 'forward', secs: chain * 10 });
       window.clearTimeout(skipTimer.current);
       skipTimer.current = window.setTimeout(() => setSkip(null), 700);
@@ -200,17 +264,17 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
     const k = e.key;
     const handled = () => (e.preventDefault(), e.stopPropagation(), poke());
     if (k === ' ' || k === 'k' || k === 'K') return handled(), toggle();
-    if (k === 'ArrowLeft') return handled(), seek(el.currentTime - 5);
-    if (k === 'ArrowRight') return handled(), seek(el.currentTime + 5);
-    if (k === 'j' || k === 'J') return handled(), seek(el.currentTime - 10);
-    if (k === 'l' || k === 'L') return handled(), seek(el.currentTime + 10);
+    if (k === 'ArrowLeft') return handled(), seek(position() - 5);
+    if (k === 'ArrowRight') return handled(), seek(position() + 5);
+    if (k === 'j' || k === 'J') return handled(), seek(position() - 10);
+    if (k === 'l' || k === 'L') return handled(), seek(position() + 10);
     if (k === 'ArrowUp') return handled(), setVol(el.volume + 0.1);
     if (k === 'ArrowDown') return handled(), setVol(el.volume - 0.1);
     if (k === 'm' || k === 'M') return handled(), (el.muted = !el.muted);
     if (k === 'f' || k === 'F') return handled(), toggleFull();
     if (k === 'Home') return handled(), seek(0);
-    if (k === 'End') return handled(), seek(el.duration);
-    if (/^[0-9]$/.test(k)) return handled(), seek((Number(k) / 10) * el.duration);
+    if (k === 'End') return handled(), seek(total());
+    if (/^[0-9]$/.test(k)) return handled(), seek((Number(k) / 10) * total());
     if (k === '>' || k === '.') return handled(), (el.playbackRate = SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(el.playbackRate) + 1)] ?? 1);
     if (k === '<' || k === ',') return handled(), (el.playbackRate = SPEEDS[Math.max(0, SPEEDS.indexOf(el.playbackRate) - 1)] ?? 1);
   };
@@ -233,9 +297,9 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
       >
         <video
           ref={video}
-          src={src}
-          autoPlay={autoPlay}
-          loop={loop}
+          src={current}
+          autoPlay={autoPlay || !!stream}
+          loop={loop && !stream}
           playsInline
           preload="metadata"
           onClick={() => lastType.current !== 'touch' && toggle()}
@@ -262,6 +326,11 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
             {skip.side === 'back' ? <RotateCcw className="size-6" /> : <RotateCw className="size-6" />}
             <span className="text-[12px] tabular-nums">{t(skip.side === 'back' ? 'files.video.skippedBack' : 'files.video.skippedForward', { n: skip.secs })}</span>
           </div>
+        )}
+        {stream && (
+          <span className={cn('pointer-events-none absolute top-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11.5px] text-white/85 transition-opacity', shown || !playing ? 'opacity-100' : 'opacity-0')}>
+            {t('files.video.converted')}
+          </span>
         )}
         {waiting && !failed && <LoaderCircle className="pointer-events-none absolute size-10 animate-spin text-white/80" aria-hidden />}
         {failed && (
@@ -316,10 +385,10 @@ export default function VideoPlayer({ src, name, autoPlay = true }: { src: strin
             <Btn label={playing ? t('files.video.pause') : t('files.video.play')} onClick={toggle}>
               {playing ? <Pause className="fill-white" /> : <Play className="fill-white" />}
             </Btn>
-            <Btn label={t('files.video.back10')} onClick={() => seek(v().currentTime - 10)}>
+            <Btn label={t('files.video.back10')} onClick={() => seek(position() - 10)}>
               <RotateCcw />
             </Btn>
-            <Btn label={t('files.video.forward10')} onClick={() => seek(v().currentTime + 10)}>
+            <Btn label={t('files.video.forward10')} onClick={() => seek(position() + 10)}>
               <RotateCw />
             </Btn>
             <div className="group/vol flex items-center">

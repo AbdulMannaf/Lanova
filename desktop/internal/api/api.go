@@ -128,6 +128,8 @@ func New(d Deps) *Handler {
 	priv("GET /api/files/{id}/type", a.fileType)
 	priv("GET /api/files/{id}/archive", a.archiveContents)
 	priv("GET /api/files/{id}/thumbnail", a.thumbnail)
+	priv("GET /api/files/{id}/stream", a.stream)
+	priv("GET /api/files/{id}/stream/info", a.streamInfo)
 	priv("POST /api/files/{id}/duplicate", a.duplicate)
 	priv("POST /api/files/{id}/reveal", a.revealFile)
 	priv("GET /api/files/{id}/link-target", a.linkTarget)

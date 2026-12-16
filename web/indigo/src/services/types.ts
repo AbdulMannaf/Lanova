@@ -1,3 +1,4 @@
+import type { VideoStreamInfo } from '../types';
 import type { PendingUpload } from '../utils/pendingUploads';
 import type {
   FileKind,
@@ -139,6 +140,10 @@ export interface FileService {
   getThumbnailUrl(item: FileItem, size?: number): string | undefined;
   /** Synchronous URL of the file's content (same origin), e.g. to decode HEIC in the browser. */
   getContentUrl(item: FileItem): string | undefined;
+  /** Length and codecs of a video the host can convert; 501 not_supported where it cannot. */
+  getVideoStreamInfo(id: string): Promise<VideoStreamInfo>;
+  /** URL of the video converted to MP4 from `start` seconds (played by <video>, the cookie authorizes it). */
+  getVideoStreamUrl(id: string, start: number): string;
 }
 
 /** Background file tasks on the host with progress (docs/API.md "Background tasks"). */

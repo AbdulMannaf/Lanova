@@ -1,5 +1,5 @@
 import { Sha256, sha256Blob } from '../../utils/sha256';
-import type { ItemChoice, FileHash, ArchiveListing, FolderSummary, FolderSizes, SizeEntry, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import type { ItemChoice, FileHash, ArchiveListing, FolderSummary, FolderSizes, SizeEntry, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor, VideoStreamInfo } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -707,6 +707,13 @@ export class MockFileService implements FileService {
     let u = this.blobUrls.get(item.id);
     if (!u) this.blobUrls.set(item.id, (u = URL.createObjectURL(blob)));
     return u;
+  }
+  /** Demo mode cannot convert videos, like a host without ffmpeg. */
+  async getVideoStreamInfo(): Promise<VideoStreamInfo> {
+    throw new ServiceError('UNKNOWN', 'This host cannot convert videos.', undefined, { apiCode: 'not_supported', status: 501 });
+  }
+  getVideoStreamUrl() {
+    return '';
   }
   getThumbnailUrl(item: FileItem) {
     if (getFileKind(item) !== 'image') return undefined;

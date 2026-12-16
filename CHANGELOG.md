@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Changed (1.1.0 line)
+- **Videos the browser cannot play** (AVI, WMV, some MKV and HEVC files) play anyway on the desktop host: it converts them with ffmpeg while they are watched, and seeking anywhere works. Nothing is stored on the host. Needs ffmpeg installed; the Android host cannot convert and still offers the download.
 - **Size map:** a new page under Clean up shows what takes up the space in a drive or folder as a treemap, each block as large as the space it uses, with the same items listed by size below. Click a folder to look inside it, or a file to show it in Files. Hosts measure the folder with the new `GET /folders/{id}/sizes`.
 - **Resumable uploads:** a lost connection no longer fails an upload. The task shows "Waiting for connection" and continues from the bytes the host already has when the connection is back. Uploads interrupted by closing or reloading the page are offered again on the next visit: pick the same files and they continue where they stopped, or discard them. Hosts keep unfinished uploads for 24 hours instead of 1 (not across a host restart).
 - **[all]** Compress: choose how hard to compress (None, Fast, Normal, Maximum) for ZIP and TAR.GZ; the choice is remembered in the browser. None is fastest and suits photos and videos. API: optional `level` on the `compress` task (`store`, `fast`, `normal`, `max`; default `normal`).

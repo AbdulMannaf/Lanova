@@ -476,6 +476,14 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             respondItem(item)
         }
     }
+    // Video streaming (docs/API.md): this host has no video converter, so the player keeps the
+    // original file and tells the user the format cannot be played in this browser.
+    for (path in listOf("/files/{id}/stream", "/files/{id}/stream/info")) {
+        authed(auth, path, HttpMethod.Get) { c ->
+            if (!need(c, Perm.READ)) return@authed
+            respondError(HttpStatusCode.NotImplemented, "This host cannot convert videos.", "not_supported")
+        }
+    }
     authed(auth, "/files/{id}/thumbnail", HttpMethod.Get) { c ->
         if (!need(c, Perm.READ)) return@authed
         files {

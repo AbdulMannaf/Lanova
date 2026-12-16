@@ -24,6 +24,7 @@ import type {
   SharePermission,
   StorageInfo,
   UploadDescriptor,
+  VideoStreamInfo,
   ArchiveListing,
   FolderSummary,
   FolderSizes,
@@ -449,6 +450,12 @@ export class ApiFileService implements FileService {
   }
   getContentUrl(item: FileItem) {
     return item.type === 'folder' ? undefined : this.contentUrl(item.id);
+  }
+  getVideoStreamInfo(id: string) {
+    return this.http.get<VideoStreamInfo>(`/files/${enc(id)}/stream/info`);
+  }
+  getVideoStreamUrl(id: string, start: number) {
+    return this.http.url(`/files/${enc(id)}/stream${qs({ start: start > 0 ? start.toFixed(2) : undefined })}`);
   }
   getThumbnailUrl(item: FileItem, size = 320) {
     if (item.type === 'folder' || !THUMB_KINDS.has(getFileKind(item))) return undefined;

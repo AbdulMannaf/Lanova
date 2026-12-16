@@ -319,7 +319,8 @@
     "cannotPlayFormat": "This browser can't play {{ext}} videos. Download the file to watch it in a video player.",
     "brightness": "Brightness",
     "skippedBack": "−{{n}} s",
-    "skippedForward": "+{{n}} s"
+    "skippedForward": "+{{n}} s",
+    "converted": "Converted for this browser"
   },
   "archive": {
     "show": "Show contents",

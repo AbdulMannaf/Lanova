@@ -108,6 +108,10 @@ The old database is not changed, so you can switch back. In the desktop window
   - Otherwise every Lanova table is replaced in one verified transaction. A `pre-restore-*.lanova.jsonl.gz` of the current data is written first.
 - Backups go to `<dataDir>/backups` by default.
 
+## Optional: ffmpeg
+
+With `ffmpeg` on `PATH`, the host makes thumbnails for videos and converts videos the browser cannot play while they are watched (docs/API.md "Video streaming"; at most three at once). Without it, those videos can only be downloaded.
+
 ## Security in this stage
 
 - Only clients from loopback, private (RFC 1918 / ULA) or link-local addresses are accepted. Anything else gets 403.

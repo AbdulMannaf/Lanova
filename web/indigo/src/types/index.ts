@@ -450,3 +450,10 @@ export interface DropZoneState extends FileBrowserState {
   width: number;
   mobileSize: 'collapsed' | 'default' | 'expanded';
 }
+
+/** A video converted while it is watched (docs/API.md "Video streaming"); duration in seconds. */
+export interface VideoStreamInfo {
+  duration: number;
+  videoCodec: string;
+  audioCodec: string;
+}
