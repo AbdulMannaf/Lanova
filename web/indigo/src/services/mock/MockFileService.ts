@@ -1,5 +1,5 @@
 import { Sha256, sha256Blob } from '../../utils/sha256';
-import type { ItemChoice, FileHash, ArchiveListing, FolderSummary, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
+import type { ItemChoice, FileHash, ArchiveListing, FolderSummary, FolderSizes, SizeEntry, ConflictResolution, FileItem, FilePreviewData, FileTypeInfo, LinkTarget, MoveConflict, MoveValidation, SearchOptions, UploadDescriptor } from '../../types';
 import type { FileService } from '../types';
 import { ConflictError, ServiceError } from '../errors';
 import { emitChange } from '../events';
@@ -635,6 +635,21 @@ export class MockFileService implements FileService {
     };
     walk(root.id);
     return out;
+  }
+  async getFolderSizes(id: string): Promise<FolderSizes> {
+    const sum = await this.getFolderSummary(id);
+    const total = (it: FileItem): { size: number; files: number } =>
+      it.type !== 'folder'
+        ? { size: it.size, files: 1 }
+        : db.children(it.id).reduce((a, c) => {
+            const x = total(c);
+            return { size: a.size + x.size, files: a.files + x.files };
+          }, { size: 0, files: 0 });
+    const items: SizeEntry[] = db
+      .children(id)
+      .map((it) => ({ id: it.id, name: it.name, type: it.type === 'folder' ? ('folder' as const) : ('file' as const), ...total(it) }))
+      .sort((a, b) => b.size - a.size || a.name.localeCompare(b.name));
+    return { ...sum, items: items.slice(0, 500), otherSize: items.slice(500).reduce((s, x) => s + x.size, 0), otherCount: Math.max(0, items.length - 500) };
   }
   async getArchiveContents(id: string): Promise<ArchiveListing> {
     await delay(150);

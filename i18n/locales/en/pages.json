@@ -294,5 +294,36 @@
     "clear": "Clear list",
     "empty": "No recently visited folders",
     "emptyHint": "Folders you open appear here, newest first."
+  },
+  "sizeMap": {
+    "title": "Size map",
+    "description": "See what takes up the space in a folder.",
+    "choose": "Choose folder…",
+    "measure": "Measure",
+    "pickInside": "Choose a drive or a folder, not the top level.",
+    "refresh": "Measure again",
+    "openInFiles": "Open in Files",
+    "emptyTitle": "Choose a drive or folder",
+    "emptyBody": "Its contents are measured and shown as blocks as large as the space they use. Click a folder to look inside it.",
+    "path": "Folder path",
+    "measuring": "Measuring the folder…",
+    "totals": "{{size}} in {{files}} files and {{folders}} folders",
+    "partial": "Measuring took too long and stopped early, so the sizes are lower than they are.",
+    "skipped": {
+      "one": "{{count}} item could not be read and is not counted.",
+      "other": "{{count}} items could not be read and are not counted."
+    },
+    "nothing": "This folder holds no data.",
+    "mapLabel": "Size map of the folder",
+    "listLabel": "Items by size",
+    "tile": "{{name}}, {{size}}, {{pct}}%",
+    "others": {
+      "one": "{{count}} smaller item · {{size}}",
+      "other": "{{count}} smaller items · {{size}}"
+    },
+    "files": {
+      "one": "{{count}} file",
+      "other": "{{count}} files"
+    }
   }
 }

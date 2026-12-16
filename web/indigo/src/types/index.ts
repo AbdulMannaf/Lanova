@@ -298,6 +298,23 @@ export interface FolderSummary {
   partial: boolean;
 }
 
+/** One direct child of a folder with everything inside it (docs/API.md "Folder sizes"). */
+export interface SizeEntry {
+  id: string;
+  name: string;
+  type: 'file' | 'folder';
+  size: number;
+  /** Files inside (1 for a file). */
+  files: number;
+}
+/** A folder's totals and its direct children, largest first, for the size map. */
+export interface FolderSizes extends FolderSummary {
+  /** At most 500; smaller children are summed in otherSize / otherCount. */
+  items: SizeEntry[];
+  otherSize: number;
+  otherCount: number;
+}
+
 /** Formats hosts can write (compress); ZIP is the default. */
 export type ArchiveFormat = 'zip' | 'tar' | 'tgz';
 

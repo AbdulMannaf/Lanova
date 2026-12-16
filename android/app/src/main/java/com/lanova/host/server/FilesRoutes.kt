@@ -204,6 +204,15 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
             respondModel(HttpStatusCode.OK, com.lanova.host.files.FolderSummaryJson.serializer(), summary)
         }
     }
+    authed(auth, "/folders/{id}/sizes", HttpMethod.Get) { c ->
+        if (!need(c, Perm.BROWSE)) return@authed
+        files {
+            val r = svc.resolveFolder(c.user, parameters["id"])
+                ?: throw FileOpException(400, "invalid", "Open a volume or folder first.")
+            val sizes = withContext(Dispatchers.IO) { com.lanova.host.files.FolderSizes.walk(r.provider, r.loc, r.entry.ref) }
+            respondModel(HttpStatusCode.OK, com.lanova.host.files.FolderSizesJson.serializer(), sizes)
+        }
+    }
     authed(auth, "/folders/tree", HttpMethod.Get) { c ->
         if (!need(c, Perm.BROWSE)) return@authed
         files { respondItems(svc.tree(c.user)) }

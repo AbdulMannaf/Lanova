@@ -572,6 +572,27 @@ class TasksApiTest {
         assertEquals(HttpStatusCode.BadRequest, s.c.get("/api/folders/root/summary").status)
     }
 
+    @Test fun folderSizes() = run { login ->
+        val s = login("root", "root")
+        val res = s.c.get("/api/folders/${id("Docs")}/sizes")
+        assertEquals(HttpStatusCode.OK, res.status)
+        val j = json(res.bodyAsText())
+        val docs = File(root, "Docs")
+        assertEquals(docs.walk().filter { it.isFile }.sumOf { it.length() }, j.n("size"))
+        val items = (j["items"] as kotlinx.serialization.json.JsonArray).map { it as kotlinx.serialization.json.JsonObject }
+        val direct = docs.listFiles()!!
+        assertEquals(direct.size, items.size)
+        val sizes = items.map { it.n("size") }
+        assertEquals(sizes.sortedDescending(), sizes)
+        for (it in items) {
+            val f = File(docs, it.s("name")!!)
+            assertEquals(f.walk().filter { x -> x.isFile }.sumOf { x -> x.length() }, it.n("size"))
+            assertEquals(if (f.isDirectory) "folder" else "file", it.s("type"))
+            assertEquals(id("Docs/${f.name}"), it.s("id"))
+        }
+        assertEquals(HttpStatusCode.BadRequest, s.c.get("/api/folders/root/sizes").status)
+    }
+
     @Test fun hostPaths() = run { login ->
         val s = login("root", "root")
         val res = s.post("/api/files/paths", """{"ids":["${id("Docs/a.txt")}"]}""")

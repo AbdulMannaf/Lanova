@@ -866,3 +866,34 @@ func (a *API) folderSummary(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	defer cancel()
 	writeJSON(w, http.StatusOK, files.Summarize(ctx, dir))
 }
+
+// folderSizes: a folder's direct children with everything inside each, largest first, for the
+// size map (docs/API.md "Folder sizes"). Same walk and limits as the folder summary.
+func (a *API) folderSizes(w http.ResponseWriter, r *http.Request, c *reqCtx) {
+	if !need(w, c, auth.PermBrowse) {
+		return
+	}
+	dir, err := resolveFolder(c, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if dir == "" {
+		writeErr(w, http.StatusBadRequest, "invalid", "Open a drive or folder first.")
+		return
+	}
+	if fi, err := os.Stat(dir); err != nil {
+		fail(w, err)
+		return
+	} else if !fi.IsDir() {
+		writeErr(w, http.StatusBadRequest, "invalid", "This item is not a folder.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), folderSummaryLimit)
+	defer cancel()
+	s := files.Sizes(ctx, dir)
+	for i := range s.Items {
+		s.Items[i].ID = fsx.EncodeID(s.Items[i].Path)
+	}
+	writeJSON(w, http.StatusOK, s)
+}

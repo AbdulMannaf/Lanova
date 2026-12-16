@@ -4,6 +4,7 @@ import type {
   Activity,
   ArchiveListing,
   FolderSummary,
+  FolderSizes,
   AppSettings,
   ConflictResolution,
   Device,
@@ -119,6 +120,8 @@ export interface FileService {
   getPreview(id: string, as?: FileKind): Promise<FilePreviewData>;
   /** Counts files, folders and total size inside a folder (slow on big trees; only on request). */
   getFolderSummary(id: string): Promise<FolderSummary>;
+  /** The folder's direct children with their total sizes, largest first (size map). */
+  getFolderSizes(id: string): Promise<FolderSizes>;
   /** Absolute paths on the host, in its own format (C:\… on Windows, /… elsewhere), in the order of `ids`. */
   getHostPaths(ids: string[]): Promise<string[]>;
   /** The item at a typed host path; ServiceError NOT_FOUND when nothing the user can open exists there. */

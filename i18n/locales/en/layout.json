@@ -14,7 +14,8 @@
     "recentFolders": "Recent Folders",
     "empty": "Empty Files & Folders",
     "tools": "Clean up",
-    "large": "Large Files"
+    "large": "Large Files",
+    "sizes": "Size map"
   },
   "sidebar": {
     "recentTasks": "Recent tasks",

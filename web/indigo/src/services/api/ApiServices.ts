@@ -26,6 +26,7 @@ import type {
   UploadDescriptor,
   ArchiveListing,
   FolderSummary,
+  FolderSizes,
   FileHash,
 } from '../../types';
 import type { UserActivity, ActivityService, AuthService, DeviceService, DuplicateService, FileService, TaskService, TransferOptions, SettingsService, ShareService, StorageService, UploadOptions, UploadProgress } from '../types';
@@ -421,6 +422,9 @@ export class ApiFileService implements FileService {
   }
   getFolderSummary(folderId: string) {
     return this.http.get<FolderSummary>(`/folders/${enc(folderId)}/summary`);
+  }
+  getFolderSizes(folderId: string) {
+    return this.http.get<FolderSizes>(`/folders/${enc(folderId)}/sizes`);
   }
   async getHostPaths(ids: string[]) {
     return (await this.http.post<{ paths: string[] }>('/files/paths', { ids })).paths;

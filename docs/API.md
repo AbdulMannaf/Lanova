@@ -72,6 +72,12 @@ Requests from outside loopback/private/link-local ranges get `403`; an unknown `
 - Links are not followed; staged uploads are left out. `skipped` counts entries that could not be read.
 - `partial`: `true` when the host stopped after its time limit (2 minutes) or because the request went away; the numbers are then a lower bound.
 - The top level (`root`) and files → 400.
+
+**Folder sizes** — **`GET /folders/{id}/sizes`** (`files.browse`) measures a folder for the size map: one walk with the same rules and time limit as the folder summary, which adds every file to the direct child it is in. Returns `FolderSizes` `{ files, folders, size, skipped, partial, items, otherSize, otherCount }`:
+- The first five fields are the folder's `FolderSummary`.
+- `items`: the direct children as `SizeEntry` `{ id, name, type: "file" | "folder", size, files }` (`size` = everything inside, `files` = how many files that is; 1 for a file), largest first, then by name. Empty folders are listed with size 0.
+- At most 500 items; `otherSize` and `otherCount` sum the smaller children left out (0 otherwise).
+- The top level (`root`) and files → 400. Clients open a child folder with its `id`.
 - **Transfers:** `POST /files/move`, `/files/copy`, `/files/delete` and `DELETE /trash` still run synchronously (older clients). The web interface runs these operations, and archive extraction and compression, as background tasks with progress: see "Background tasks".
 - **Shares:** `GET /shares` and `/files/shared` return `[]`, and creating a share returns `501 not_implemented`.
 - **Error codes:** `invalid_name`, `exists` (409), `invalid_move`, `read_only`, `outside_scope`, `os_denied` (the OS refused access), `trash_unavailable`, `too_large` (413), `not_found`, `conflict` (409 with `conflicts`).
