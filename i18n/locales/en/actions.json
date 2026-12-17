@@ -155,6 +155,18 @@
       "later": "Later",
       "noMatch": "Not the same files",
       "noMatchBody": "Choose the files that were being uploaded: same name and size."
+    },
+    "zip": {
+      "title": {
+        "one": "Upload {{count}} item",
+        "other": "Upload {{count}} items"
+      },
+      "how": "How to upload",
+      "asIs": "As they are",
+      "asIsHint": "Files and folders arrive one by one, as now.",
+      "packed": "As one archive file",
+      "packedHint": "Everything is packed into one ZIP (or TAR) file here.",
+      "confirm": "Upload"
     }
   },
   "star": {

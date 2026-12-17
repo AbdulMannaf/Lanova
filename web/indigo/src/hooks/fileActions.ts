@@ -4,7 +4,7 @@ import { planTransfer } from './transferPlan';
 import { describeTransfer, type InfoPart, type InfoRef } from '../stores/taskInfo';
 import { ConflictError, ServiceError, UploadBatchError, errorMessage } from '../services/errors';
 import { useBrowser } from '../stores/browserStore';
-import { dialogs } from '../stores/dialogStore';
+import { dialogs, type CompressChoice } from '../stores/dialogStore';
 import { useSettings } from '../stores/settingsStore';
 import { toast } from '../stores/toastStore';
 import { startScan } from '../stores/duplicateStore';
@@ -103,6 +103,60 @@ function simulateTransfer(kind: 'upload' | 'download', name: string, total: numb
 const ref = (i: Pick<FileItem, 'id' | 'name'>): InfoRef => ({ id: i.id, name: i.name });
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+/**
+ * Upload packed into one archive: the files go into a hidden working folder in the destination,
+ * the host compresses them into the destination (a background task), and the working folder is
+ * removed whatever the outcome. Only existing endpoints are used, so every host supports it.
+ */
+async function uploadPacked(descriptors: UploadDescriptor[], parentId: string | null, choice: CompressChoice) {
+  const { name: archive, format, level } = choice;
+  let work: FileItem;
+  try {
+    work = await fileService.createFolder(makeId('.lanova-upload'), parentId);
+  } catch (e) {
+    return report(e, t('actions.upload.failed'));
+  }
+  const cleanup = async () => {
+    try {
+      await fileService.deleteItems([work.id], { permanent: true });
+    } catch {
+      // Without permission to delete permanently, the working folder goes to the Trash.
+      await fileService.deleteItems([work.id]).catch(() => {});
+    }
+    emitChange('files');
+  };
+  const total = descriptors.reduce((s, d) => s + d.size, 0);
+  const info: InfoPart[] = [{ label: 'from', values: descriptors.map((d) => d.relativePath || d.name) }, { label: 'to', refs: [{ id: parentId, name: '' }] }, { label: 'archive', values: [archive] }];
+  if (USE_MOCK_API && !(await simulateTransfer('upload', archive, Math.max(total, 1), info))) {
+    await cleanup();
+    return void toast.info(t('actions.upload.cancelled'), archive);
+  }
+  const tr = USE_MOCK_API ? null : trackTransfer('upload', archive, total, descriptors.length, info);
+  try {
+    await fileService.uploadFiles(descriptors, work.id, tr ? { onUpload: tr.upload, signal: tr.signal } : undefined);
+    tr?.finish('done');
+  } catch (e) {
+    await cleanup();
+    if (isAbort(e) || (e instanceof UploadBatchError && e.outcome === 'cancelled')) {
+      tr?.finish('cancelled');
+      return void toast.info(t('actions.upload.cancelled'), archive);
+    }
+    tr?.finish('error', errorMessage(e));
+    if (e instanceof UploadBatchError) return void dialogs.alert({ title: t('actions.upload.failed'), message: e.message, detail: e.details });
+    return report(e, t('actions.upload.failed'));
+  }
+  const items = await fileService.getFiles(work.id).catch(() => [] as FileItem[]);
+  if (!items.length) return cleanup();
+  const started = await runTask(
+    { type: 'compress', itemIds: items.map((i) => i.id), destinationFolderId: parentId, name: archive, format, ...(format === 'tar' ? {} : { level }) },
+    archive,
+    undefined,
+    [{ label: 'to', refs: [{ id: parentId, name: '' }] }, { label: 'archive', values: [archive] }],
+    () => void cleanup(),
+  );
+  if (!started) await cleanup();
+}
 
 /**
  * A real upload or download in the task list: progress from the browser, cancel through an
@@ -622,8 +676,12 @@ export const fileActions = {
     }
   },
 
-  /** Uploads files into a folder; resolves with the files that arrived (undefined when nothing was sent). */
-  async upload(files: File[], parentId: string | null, relativePaths = false): Promise<FileItem[] | undefined> {
+  /**
+   * Uploads files into a folder; resolves with the files that arrived (undefined when nothing was
+   * sent, or when they were packed into one archive). With `offerArchive`, a folder or several files
+   * may instead be packed into one archive.
+   */
+  async upload(files: File[], parentId: string | null, relativePaths = false, offerArchive = false): Promise<FileItem[] | undefined> {
     if (!files.length || !guardWrite('files.upload')) return;
     const descriptors: UploadDescriptor[] = files.map((f) => ({
       name: f.name,
@@ -633,6 +691,14 @@ export const fileActions = {
       relativePath: relativePaths ? (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name : undefined,
       file: f,
     }));
+    // A folder or several files: sent as they are, or packed into one archive on the host.
+    if (offerArchive && (files.length > 1 || relativePaths) && can('files.archive')) {
+      const tops = new Set(descriptors.map((d) => (d.relativePath ?? d.name).split('/')[0]));
+      const base = relativePaths && tops.size === 1 ? [...tops][0] : t('actions.compress.defaultName');
+      const choice = await dialogs.uploadChoice({ title: t('actions.upload.zip.title', { count: files.length }), base });
+      if (!choice) return void toast.info(t('actions.upload.cancelled'), t('actions.upload.files', { count: files.length }));
+      if (!choice.asIs) return void (await uploadPacked(descriptors, parentId, choice));
+    }
     // Names already taken in the destination: merge, rename, replace or skip; exact copies are found here.
     const planned = await planUpload(descriptors, parentId, await folderName(parentId));
     if (!planned) return void toast.info(t('actions.upload.cancelled'), t('actions.upload.files', { count: files.length }));

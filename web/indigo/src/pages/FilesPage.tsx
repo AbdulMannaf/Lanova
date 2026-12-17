@@ -205,7 +205,7 @@ export default function FilesPage() {
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = '';
-          void fileActions.upload(files, folderId);
+          void fileActions.upload(files, folderId, false, true);
         }}
       />
       <input
@@ -218,7 +218,7 @@ export default function FilesPage() {
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = '';
-          void fileActions.upload(files, folderId, true);
+          void fileActions.upload(files, folderId, true, true);
         }}
       />
     </div>

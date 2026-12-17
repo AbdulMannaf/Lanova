@@ -166,11 +166,17 @@ function CompressDialog({ r }: { r: R<'compress'> }) {
     return (COMPRESS_LEVELS as string[]).includes(v ?? '') ? (v as CompressLevel) : 'normal';
   });
   const [touched, setTouched] = useState(false);
+  // Upload only: send the items as they are (the default) or packed into one archive.
+  const [packed, setPacked] = useState(false);
+  const asIs = !!r.upload && !packed;
   const ref = useRef<HTMLInputElement>(null);
   const name = base.trim() + ARCHIVE_EXT[format];
   const err = base.trim() ? validateName(name) : validateName('');
-  useEffect(() => ref.current?.select(), []);
+  useEffect(() => {
+    if (!asIs) ref.current?.select();
+  }, [asIs]);
   const submit = () => {
+    if (asIs) return r.resolve({ name, format, level, asIs: true });
     setTouched(true);
     if (err) return;
     try {
@@ -185,15 +191,34 @@ function CompressDialog({ r }: { r: R<'compress'> }) {
       title={r.title}
       onClose={() => r.resolve(null)}
       onSubmit={submit}
-      submitDisabled={!!err && touched}
+      submitDisabled={!asIs && !!err && touched}
       size="sm"
       footer={
         <>
           <Button onClick={() => r.resolve(null)}>{t('common.actions.cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={!!err && touched}>{t('actions.compress.confirm')}</Button>
+          <Button type="submit" variant="primary" disabled={!asIs && !!err && touched}>{r.upload ? t('actions.upload.zip.confirm') : t('actions.compress.confirm')}</Button>
         </>
       }
     >
+      {r.upload && (
+        <div role="radiogroup" aria-label={t('actions.upload.zip.how')} className="mb-3 grid gap-1.5">
+          {[false, true].map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              role="radio"
+              aria-checked={packed === v}
+              onClick={() => setPacked(v)}
+              className={cn('rounded-lg border px-3 py-2 text-left', packed === v ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover')}
+            >
+              <span className={cn('block text-[13px] font-medium', packed === v && 'text-accent')}>{t(v ? 'actions.upload.zip.packed' : 'actions.upload.zip.asIs')}</span>
+              <span className="block text-[12px] text-muted">{t(v ? 'actions.upload.zip.packedHint' : 'actions.upload.zip.asIsHint')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!asIs && (
+        <>
       <label htmlFor="compress-name" className="mb-1.5 block text-[12.5px] font-medium text-muted">{t('actions.compress.label')}</label>
       <div className="flex items-center gap-2">
         <Input id="compress-name" ref={ref} value={base} onChange={(e) => (setBase(e.target.value), setTouched(true))} aria-invalid={!!err && touched} className="min-w-0 flex-1" />
@@ -223,6 +248,8 @@ function CompressDialog({ r }: { r: R<'compress'> }) {
         ))}
       </div>
       <p className="mt-1.5 text-[12px] text-muted">{format === 'tar' ? t('actions.compress.levelTar') : t(`actions.compress.levelHints.${level}`)}</p>
+        </>
+      )}
     </Modal>
   );
 }

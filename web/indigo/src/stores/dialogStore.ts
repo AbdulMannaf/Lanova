@@ -34,11 +34,19 @@ export interface UploadClash {
   op?: 'upload' | 'move' | 'copy';
 }
 
+/** A compress dialog's answer; `asIs` only when an upload is sent as it is, not packed into one archive. */
+export interface CompressChoice {
+  name: string;
+  format: ArchiveFormat;
+  level: CompressLevel;
+  asIs?: boolean;
+}
+
 export type DialogRequest =
   | { type: 'confirm'; title: string; message: string; confirmLabel?: string; danger?: boolean; detail?: string[]; resolve: (ok: boolean) => void }
   | { type: 'alert'; title: string; message: string; detail?: string[]; resolve: (ok: boolean) => void }
   | { type: 'prompt'; title: string; label: string; initial: string; confirmLabel?: string; selectBaseName?: boolean; validate?: (v: string) => string | null; resolve: (v: string | null) => void }
-  | { type: 'compress'; title: string; base: string; resolve: (v: { name: string; format: ArchiveFormat; level: CompressLevel } | null) => void }
+  | { type: 'compress'; title: string; base: string; upload?: boolean; resolve: (v: CompressChoice | null) => void }
   | { type: 'conflict'; conflicts: MoveConflict[]; destinationName: string; mode: ConflictMode; suggestions: Record<string, string>; resolve: (r: ConflictChoice | null) => void }
   | { type: 'folderPicker'; title: string; confirmLabel: string; excludeIds: string[]; initialFolderId: string | null; resolve: (id: string | null | undefined) => void }
   | { type: 'share'; item: FileItem; resolve: (ok: boolean) => void }
@@ -86,7 +94,9 @@ export const dialogs = {
   alert: (o: { title: string; message: string; detail?: string[] }) => open<boolean>({ type: 'alert', ...o }),
   prompt: (o: { title: string; label: string; initial?: string; confirmLabel?: string; selectBaseName?: boolean; validate?: (v: string) => string | null }) =>
     open<string | null>({ type: 'prompt', initial: '', ...o }),
-  compress: (o: { title: string; base: string }) => open<{ name: string; format: ArchiveFormat; level: CompressLevel } | null>({ type: 'compress', ...o }),
+  compress: (o: { title: string; base: string }) => open<CompressChoice | null>({ type: 'compress', ...o }),
+  /** Before uploading a folder or several files: send them as they are, or as one archive (built on the host). */
+  uploadChoice: (o: { title: string; base: string }) => open<CompressChoice | null>({ type: 'compress', upload: true, ...o }),
   conflict: (o: { conflicts: MoveConflict[]; destinationName: string; mode: ConflictMode; suggestions: Record<string, string> }) => open<ConflictChoice | null>({ type: 'conflict', ...o }),
   pickFolder: (o: { title: string; confirmLabel: string; excludeIds: string[]; initialFolderId: string | null }) => open<string | null | undefined>({ type: 'folderPicker', ...o }),
   share: (item: FileItem) => open<boolean>({ type: 'share', item }),

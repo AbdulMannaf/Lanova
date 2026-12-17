@@ -23,6 +23,8 @@ interface Pending {
   task: HostTask;
   title: string;
   onDone?: (task: HostTask) => void;
+  /** Called once the task has ended in any way (done, failed or cancelled). */
+  onEnd?: (task: HostTask) => void;
 }
 const tracked = new Map<string, Pending>();
 
@@ -51,6 +53,7 @@ function apply(s: HostTask) {
   if (!wasActive || active(s)) return;
   // Finished: the folders on screen are refreshed and the user is told.
   emitChange('files', 'storage', 'activity');
+  p?.onEnd?.(s);
   if (s.status === 'done') {
     if (s.resultIds.length) useUi.getState().flash(s.resultIds);
     p?.onDone?.(s);
@@ -86,12 +89,12 @@ async function poll() {
  * Starts a task. Returns once it is accepted by the host (not when it finishes), so the caller can
  * clear the selection and the user can keep working. onDone replaces the default "done" toast.
  */
-export async function runTask(req: TaskRequest, title: string, onDone?: (task: HostTask) => void, info?: InfoPart[]): Promise<HostTask | null> {
+export async function runTask(req: TaskRequest, title: string, onDone?: (task: HostTask) => void, info?: InfoPart[], onEnd?: (task: HostTask) => void): Promise<HostTask | null> {
   // Paths are read first: once a move or delete runs they change or are gone.
   const details = info?.length ? await resolveInfo(info) : null;
   try {
     const s = await taskService.startTask(req);
-    tracked.set(s.id, { task: { ...s, status: 'queued' }, title, onDone });
+    tracked.set(s.id, { task: { ...s, status: 'queued' }, title, onDone, onEnd });
     apply(s);
     if (details) useUi.getState().setTransferInfo(taskId(s.id), details);
     schedule();

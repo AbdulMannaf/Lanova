@@ -320,7 +320,7 @@ export function useDropTarget({ folderId, chainIds, readOnly, nested }: DropTarg
         const ids: string[] = raw ? JSON.parse(raw) : dragging!.ids;
         void fileActions.transferItems(ids, folderId, (e.ctrlKey || e.altKey) && canWrite('files.copy') ? 'copy' : 'move');
       } else if (e.dataTransfer.files.length) {
-        void fileActions.upload([...e.dataTransfer.files], folderId);
+        void fileActions.upload([...e.dataTransfer.files], folderId, false, true);
       }
     },
     [folderId, validity, nested],
