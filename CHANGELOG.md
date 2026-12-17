@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Changed (1.1.0 line)
+- **Volume cards:** clicking anywhere on a volume card above the line opens it (an arrow at the top right shows this); the Open button is gone. "Open in Drop Zone" is replaced by an "Open in" menu with Drop Zone and Size map, next to Clean up.
 - **Upload as one archive:** after choosing a folder or several files to upload (or dropping them), a dialog offers to send them as they are, as before, or packed into one ZIP, TAR or TAR.GZ file with a chosen name and compression level. The files are uploaded into a temporary folder, compressed on the host with the existing background task and the temporary folder is removed afterwards; no API change. Gallery album uploads are unchanged.
 - **Videos the browser cannot play** (AVI, WMV, some MKV and HEVC files) play anyway on the desktop host: it converts them with ffmpeg while they are watched, and seeking anywhere works. Nothing is stored on the host. Needs ffmpeg installed; the Android host cannot convert and still offers the download.
 - **Size map:** a new page under Clean up shows what takes up the space in a drive or folder as a treemap, each block as large as the space it uses, with the same items listed by size below. Click a folder to look inside it, or a file to show it in Files. Hosts measure the folder with the new `GET /folders/{id}/sizes`.

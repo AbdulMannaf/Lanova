@@ -83,7 +83,10 @@
     "used": "{{size}} उपयोग किया गया",
     "freeOf": "{{total}} में से {{free}} खाली",
     "open": "खोलें",
-    "openInDropZone": "ड्रॉप ज़ोन में खोलें"
+    "openInDropZone": "ड्रॉप ज़ोन में खोलें",
+    "openIn": "इसमें खोलें",
+    "dropZone": "ड्रॉप ज़ोन",
+    "openHint": "{{name}} खोलें"
   },
   "recent": {
     "title": "हाल की फ़ाइलें",

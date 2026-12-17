@@ -83,7 +83,10 @@
     "used": "{{size}} used",
     "freeOf": "{{free}} free of {{total}}",
     "open": "Open",
-    "openInDropZone": "Open in Drop Zone"
+    "openInDropZone": "Open in Drop Zone",
+    "openIn": "Open in",
+    "dropZone": "Drop Zone",
+    "openHint": "Open {{name}}"
   },
   "recent": {
     "title": "Recent Files",

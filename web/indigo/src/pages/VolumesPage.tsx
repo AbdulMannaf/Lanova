@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, ChevronDown, CopyCheck, FolderOpen, FolderX, Wrench, HardDrive, Lock, PanelRight, Usb, Cpu, Network } from 'lucide-react';
+import { ArrowDownWideNarrow, ChevronDown, ChevronRight, CopyCheck, FolderX, LayoutDashboard, Wrench, HardDrive, Lock, PanelRight, SquareArrowOutUpRight, Usb, Cpu, Network } from 'lucide-react';
 import { useServerInfo, useStorageInfo } from '../hooks/useAppData';
 import { canWrite, fileActions } from '../hooks/fileActions';
 import { Badge, Button, Card, LoadingState, PageHeader, Progress } from '../components/common/ui';
@@ -8,6 +8,7 @@ import type { Volume } from '../types';
 import { formatBytes } from '../utils/files';
 import { goTo } from '../utils/navigation';
 import { useT } from '../i18n';
+import { cn } from '../utils/format';
 
 const root = (v: Volume) => ({ id: v.rootFolderId as string, name: v.name });
 
@@ -34,7 +35,12 @@ export default function VolumesPage() {
             const pct = (v.usedBytes / v.totalBytes) * 100;
             const I = ICON[v.kind] ?? HardDrive;
             return (
-              <Card key={v.id} className="flex min-w-0 flex-col p-4">
+              <Card key={v.id} className="flex min-w-0 flex-col p-0">
+                {/* Everything above the line opens the volume; the arrow is the keyboard target. */}
+                <div
+                  className={cn('group/vol flex-1 rounded-t-[inherit] p-4 pb-0', v.rootFolderId && 'cursor-pointer hover:bg-hover/50')}
+                  onClick={(e) => v.rootFolderId && !(e.target as HTMLElement).closest('button') && fileActions.openFolderInMain(v.rootFolderId)}
+                >
                 <div className="flex items-start gap-3">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
                     <I className="size-5" />
@@ -47,6 +53,17 @@ export default function VolumesPage() {
                     <p className="font-mono text-[12px] text-muted [overflow-wrap:anywhere]">{v.mountPath}</p>
                   </div>
                   <Badge className="shrink-0">{t(`pages.volumes.kind.${v.kind}`)}</Badge>
+                  {v.rootFolderId && (
+                    <button
+                      type="button"
+                      onClick={() => fileActions.openFolderInMain(v.rootFolderId)}
+                      aria-label={t('pages.volumes.openHint', { name: v.name })}
+                      title={t('pages.volumes.open')}
+                      className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted group-hover/vol:text-accent hover:bg-hover"
+                    >
+                      <ChevronRight className="size-4.5" />
+                    </button>
+                  )}
                 </div>
                 <div className="mt-4">
                   <Progress value={pct} tone={pct > 90 ? 'danger' : pct > 75 ? 'warning' : 'accent'} />
@@ -60,9 +77,20 @@ export default function VolumesPage() {
                   <span>{v.fileSystem}</span>
                   {v.note && <span className="text-faint">· {v.note}</span>}
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
-                  <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => fileActions.openFolderInMain(v.rootFolderId)}>{t('pages.volumes.open')}</Button>
-                  <Button size="sm" variant="ghost" icon={<PanelRight className="size-3.5" />} onClick={() => fileActions.openInDropZone(v.rootFolderId)}>{t('pages.volumes.openInDropZone')}</Button>
+                </div>
+                <div className="mx-4 mt-4 mb-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                  <DropdownMenu
+                    trigger={({ onClick, open }) => (
+                      <Button size="sm" variant="ghost" icon={<SquareArrowOutUpRight className="size-3.5" />} aria-expanded={open} disabled={!v.rootFolderId} onClick={onClick}>
+                        {t('pages.volumes.openIn')}
+                        <ChevronDown className="size-3.5" />
+                      </Button>
+                    )}
+                    items={[
+                      { key: 'drop', label: t('pages.volumes.dropZone'), icon: <PanelRight />, onSelect: () => fileActions.openInDropZone(v.rootFolderId) },
+                      { key: 'sizes', label: t('layout.nav.sizes'), icon: <LayoutDashboard />, onSelect: () => v.rootFolderId && goTo(`/sizes?folder=${encodeURIComponent(v.rootFolderId)}`) },
+                    ]}
+                  />
                   <DropdownMenu
                     trigger={({ onClick, open }) => (
                       <Button size="sm" variant="ghost" icon={<Wrench className="size-3.5" />} aria-expanded={open} disabled={!v.rootFolderId || !canWrite('files.read')} onClick={onClick}>
