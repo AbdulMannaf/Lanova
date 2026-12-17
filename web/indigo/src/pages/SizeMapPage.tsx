@@ -65,8 +65,12 @@ export default function SizeMapPage() {
     if (id === null) return void dialogs.alert({ title: t('pages.sizeMap.choose'), message: t('pages.sizeMap.pickInside') });
     open(id);
   };
-  const sizes = useServiceQuery(() => (folder ? fileService.getFolderSizes(folder) : Promise.resolve(null)), [folder]);
-  const path = useServiceQuery(() => (folder ? fileService.getFolderPath(folder) : Promise.resolve([])), [folder]);
+  // Results carry the folder they belong to: another folder's map or path is never shown while the
+  // new one loads (a refresh of the same folder keeps it on screen).
+  const sizes = useServiceQuery(() => (folder ? fileService.getFolderSizes(folder).then((data) => ({ folder, data })) : Promise.resolve(null)), [folder]);
+  const path = useServiceQuery(() => (folder ? fileService.getFolderPath(folder).then((data) => ({ folder, data })) : Promise.resolve(null)), [folder]);
+  const map = sizes.data?.folder === folder ? sizes.data.data : null;
+  const crumbs = path.data?.folder === folder ? path.data.data : [];
 
   return (
     <div className="flex h-full flex-col">
@@ -97,7 +101,7 @@ export default function SizeMapPage() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-3 md:px-6">
           <nav aria-label={t('pages.sizeMap.path')} className="flex flex-wrap items-center gap-0.5 text-[13px]">
-            {(path.data ?? []).map((p, i, all) => (
+            {crumbs.map((p, i, all) => (
               <span key={p.id} className="flex items-center gap-0.5">
                 {i > 0 && <ChevronRight className="size-3.5 text-faint" />}
                 {i === all.length - 1 ? (
@@ -110,13 +114,13 @@ export default function SizeMapPage() {
               </span>
             ))}
           </nav>
-          {sizes.loading && !sizes.data ? (
-            <LoadingState label={t('pages.sizeMap.measuring')} />
-          ) : sizes.error ? (
+          {sizes.error ? (
             <ErrorState message={sizes.error} onRetry={sizes.refetch} />
-          ) : sizes.data ? (
-            <MapView data={sizes.data} onFolder={open} folderId={folder} />
-          ) : null}
+          ) : map ? (
+            <MapView data={map} onFolder={open} folderId={folder} />
+          ) : (
+            <LoadingState label={t('pages.sizeMap.measuring')} />
+          )}
         </div>
       )}
     </div>

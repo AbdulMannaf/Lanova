@@ -17,6 +17,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Duplicate Files, Empty Files & Folders and Large Files load the next results automatically while scrolling instead of a "Show more" button (a small button stays for keyboards).
 
 ### Fixed (1.1.0 line)
+- **Size map:** choosing another folder cleared nothing until the new map was measured, so the previous folder's map stayed on screen. It is now cleared at once and "Measuring" is shown.
 - **Edit from the preview:** pressing Edit on a text or code file in the preview opened the editor and then the preview again on top of it. The editor now stays open.
 - **[frontend]** Folder picker: drive and volume roots can be chosen as the destination again; Recent destinations is now an entry in the folder list that opens all of them; a long destination name wraps on its own line instead of pushing the buttons apart.
 
