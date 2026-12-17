@@ -342,7 +342,9 @@ export const fileActions = {
     const q = new URLSearchParams(query);
     if (q.has('preview')) {
       q.delete('preview');
-      window.history.replaceState(window.history.state, '', `#${path}${q.size ? `?${q}` : ''}`);
+      // Through location (not history.replaceState) so the router sees the change; otherwise it
+      // still reads ?preview= and opens the preview again over the editor.
+      window.location.replace(`#${path}${q.size ? `?${q}` : ''}`);
     }
   },
 
