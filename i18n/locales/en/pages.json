@@ -327,6 +327,8 @@
     "files": {
       "one": "{{count}} file",
       "other": "{{count}} files"
-    }
+    },
+    "legend": "Colour key",
+    "legendOther": "Smaller items"
   }
 }

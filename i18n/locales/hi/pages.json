@@ -327,6 +327,8 @@
     "files": {
       "one": "{{count}} फ़ाइल",
       "other": "{{count}} फ़ाइलें"
-    }
+    },
+    "legend": "रंगों का अर्थ",
+    "legendOther": "छोटे आइटम"
   }
 }

@@ -38,6 +38,33 @@ const FILL: Record<FileKind, string> = {
 
 const kindOf = (e: SizeEntry): FileKind => getFileKind({ type: e.type, name: e.name });
 
+/**
+ * Folders take turns through these colours (largest first), so neighbouring folders are told apart.
+ * Hues the file kinds do not use, so a folder is never mistaken for a kind of file.
+ */
+const FOLDER_FILLS = [
+  'bg-sky-500/30 hover:bg-sky-500/45',
+  'bg-teal-500/30 hover:bg-teal-500/45',
+  'bg-indigo-500/30 hover:bg-indigo-500/45',
+  'bg-lime-500/30 hover:bg-lime-500/45',
+  'bg-cyan-500/30 hover:bg-cyan-500/45',
+];
+const FOLDER_SWATCH = ['bg-sky-500/60', 'bg-teal-500/60', 'bg-indigo-500/60', 'bg-lime-500/60', 'bg-cyan-500/60'];
+const SWATCH: Record<FileKind, string> = {
+  folder: 'bg-sky-500/60',
+  pdf: 'bg-red-500/60',
+  image: 'bg-emerald-500/60',
+  video: 'bg-fuchsia-500/60',
+  audio: 'bg-orange-500/60',
+  text: 'bg-slate-500/60',
+  document: 'bg-blue-500/60',
+  spreadsheet: 'bg-green-500/60',
+  presentation: 'bg-amber-500/60',
+  archive: 'bg-yellow-500/60',
+  code: 'bg-violet-500/60',
+  unknown: 'bg-zinc-500/60',
+};
+
 function useBoxSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -140,6 +167,17 @@ function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<Retur
     const rects = squarify([...big.map((e) => e.size), ...(other > 0 ? [other] : [])], { x: 0, y: 0, w: size.w, h: size.h });
     return { big, rects, other, count };
   }, [data, size.w, size.h]);
+  // Each folder's turn in FOLDER_FILLS, and the kinds shown, by the space they take on the map.
+  const { folderIdx, legend } = useMemo(() => {
+    const folderIdx = new Map<string, number>();
+    const bytes = new Map<FileKind, number>();
+    for (const e of tiles.big) {
+      const k = kindOf(e);
+      if (k === 'folder') folderIdx.set(e.id, folderIdx.size);
+      bytes.set(k, (bytes.get(k) ?? 0) + e.size);
+    }
+    return { folderIdx, legend: [...bytes.entries()].sort((x, y) => y[1] - x[1]).map(([k]) => k) };
+  }, [tiles.big]);
   const pct = (n: number) => (data.size ? (n / data.size) * 100 : 0);
   const activate = (e: SizeEntry) => (e.type === 'folder' ? onFolder(e.id) : fileActions.showInFolder({ id: e.id, parentId: folderId }));
 
@@ -157,6 +195,7 @@ function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<Retur
       {data.size === 0 ? (
         <EmptyState title={t('pages.sizeMap.nothing')} />
       ) : (
+        <>
         <div ref={box} className="relative h-[55vh] min-h-64 w-full shrink-0 overflow-hidden rounded-lg border border-line bg-surface-2" role="group" aria-label={t('pages.sizeMap.mapLabel')}>
           {tiles.big.map((e, i) => {
             const r = tiles.rects[i];
@@ -169,7 +208,7 @@ function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<Retur
                 onClick={() => activate(e)}
                 title={`${e.name} · ${formatBytes(e.size)} · ${pct(e.size).toFixed(1)}%`}
                 aria-label={t('pages.sizeMap.tile', { name: e.name, size: formatBytes(e.size), pct: pct(e.size).toFixed(1) })}
-                className={cn('absolute flex flex-col items-start justify-start overflow-hidden rounded-[3px] p-1.5 text-left ring-1 ring-black/35 transition-colors ring-inset dark:ring-black/60 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-accent', FILL[kindOf(e)])}
+                className={cn('absolute flex flex-col items-start justify-start overflow-hidden rounded-[3px] p-1.5 text-left ring-1 ring-black/35 transition-colors ring-inset dark:ring-black/60 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-accent', kindOf(e) === 'folder' ? FOLDER_FILLS[folderIdx.get(e.id)! % FOLDER_FILLS.length] : FILL[kindOf(e)])}
                 style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
               >
                 {label && (
@@ -195,6 +234,30 @@ function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<Retur
               );
             })()}
         </div>
+        {/* What the colours mean: only the kinds on the map, in the order of the space they take. */}
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-muted" aria-label={t('pages.sizeMap.legend')}>
+          {legend.map((k) => (
+            <li key={k} className="flex items-center gap-1.5">
+              {k === 'folder' ? (
+                <span className="flex overflow-hidden rounded-[3px]">
+                  {FOLDER_SWATCH.map((c) => (
+                    <span key={c} className={cn('h-3 w-1.5', c)} />
+                  ))}
+                </span>
+              ) : (
+                <span className={cn('size-3 rounded-[3px]', SWATCH[k])} />
+              )}
+              {t(`files.filterKinds.${k}`)}
+            </li>
+          ))}
+          {tiles.other > 0 && (
+            <li className="flex items-center gap-1.5">
+              <span className="size-3 rounded-[3px] bg-zinc-500/25" />
+              {t('pages.sizeMap.legendOther')}
+            </li>
+          )}
+        </ul>
+        </>
       )}
       <ul className="divide-y divide-line rounded-lg border border-line" aria-label={t('pages.sizeMap.listLabel')}>
         {data.items.map((e) => (
