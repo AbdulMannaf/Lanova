@@ -29,6 +29,7 @@ import {
   X,
   Link2,
   MonitorUp,
+  LayoutDashboard,
 } from 'lucide-react';
 import type { MenuItem } from '../common/Menu';
 import type { FileItem, PanelId } from '../../types';
@@ -89,6 +90,7 @@ export function buildItemMenu({ item, selection, panel, siblings, readOnly }: It
     { key: 'extract', label: t('files.contextMenu.extract'), icon: <PackageOpen />, hidden: multi || item.type !== 'file' || !isArchive(item), disabled: !write || !canWrite('files.extract'), onSelect: () => fileActions.extract(item) },
     { key: 'compress', label: multi ? t('files.contextMenu.compressMany', { count: sel.length }) : t('files.contextMenu.compress'), icon: <FileArchive />, disabled: !write || !canWrite('files.archive'), onSelect: () => fileActions.compress(sel) },
     { key: 's3', separator: true },
+    { key: 'sizes', label: t('files.contextMenu.sizeMap'), icon: <LayoutDashboard />, hidden: multi || item.type !== 'folder', onSelect: () => fileActions.openInSizeMap(item.id) },
     { key: 'dupes', label: t('duplicates.find'), icon: <CopyCheck />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicates(sel) },
     { key: 'empty', label: t('duplicates.emptyItems.find'), icon: <FolderX />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findEmpty(sel) },
     { key: 'large', label: t('duplicates.largeItems.find'), icon: <ArrowDownWideNarrow />, hidden: !sel.every((s) => s.type === 'folder'), disabled: !canWrite('files.read'), onSelect: () => fileActions.findLarge(sel) },
@@ -127,6 +129,7 @@ export function buildBackgroundMenu(c: BgMenuCtx): MenuItem[] {
     { key: 'all', label: t('files.contextMenu.selectAll'), icon: <SquareCheck />, shortcut: `${MOD}A`, onSelect: c.onSelectAll },
     { key: 'grid', label: t('files.contextMenu.gridView'), icon: <LayoutGrid />, checked: c.viewMode === 'grid', onSelect: () => c.onViewMode('grid') },
     { key: 'list', label: t('files.contextMenu.listView'), icon: <List />, checked: c.viewMode === 'list', onSelect: () => c.onViewMode('list') },
+    { key: 'sizes', label: t('files.contextMenu.sizeMapHere'), icon: <LayoutDashboard />, hidden: !c.folderId, onSelect: () => c.folderId && fileActions.openInSizeMap(c.folderId) },
     { key: 'dupes', label: t('duplicates.findHere'), icon: <CopyCheck />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findDuplicatesIn(c.folderId) },
     { key: 'empty', label: t('duplicates.emptyItems.findHere'), icon: <FolderX />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findEmptyIn(c.folderId) },
     { key: 'large', label: t('duplicates.largeItems.findHere'), icon: <ArrowDownWideNarrow />, disabled: !canWrite('files.read'), onSelect: () => fileActions.findLargeIn(c.folderId) },

@@ -187,7 +187,13 @@ export function FileBrowser(props: FileBrowserProps) {
     if (lastPointer.current === 'touch') return;
     if (folderId === undefined) return;
     setActivePanel(panel);
-    useBrowser.getState().clearSelection(panel);
+    // With items selected, a right-click anywhere in the panel (gaps between tiles included) acts on
+    // them instead of dropping the selection; Escape or a click on empty space clears it first.
+    const sel = getItems(useBrowser.getState()[panel].selectedIds);
+    if (sel.length) {
+      setMenu({ x: e.clientX, y: e.clientY, items: buildItemMenu({ item: sel[0], selection: sel, panel, siblings: itemsRef.current, readOnly }) });
+      return;
+    }
     setMenu({
       x: e.clientX,
       y: e.clientY,

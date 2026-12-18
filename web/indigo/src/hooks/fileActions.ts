@@ -348,6 +348,11 @@ export const fileActions = {
     }
   },
 
+  /** Opens the size map on a folder. */
+  openInSizeMap(folderId: string) {
+    goTo(`/sizes?folder=${encodeURIComponent(folderId)}`);
+  },
+
   preview(item: FileItem, siblings: FileItem[] = [], source?: PreviewSource) {
     const files = siblings.filter((s) => s.type === 'file');
     useUi.getState().set({ preview: { item, siblings: files.length ? files : [item], source } });

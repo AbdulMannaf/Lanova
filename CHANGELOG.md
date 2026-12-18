@@ -6,6 +6,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Changed (1.1.0 line)
+- **Size map from the context menu:** "Open in size map" on a folder, and "Size map of this folder" on a folder's empty space.
+- **Size map from the context menu:** "Open in size map" on a folder, and "Size map of this folder" on a folder's empty space.
 - **Size map colours:** folders no longer all share one colour; they take turns through five colours (unused by file types) so neighbouring folders stand apart. A colour key under the map lists the kinds shown, largest first.
 - **Volume cards:** clicking anywhere on a volume card above the line opens it (an arrow at the top right shows this); the Open button is gone. "Open in Drop Zone" is replaced by an "Open in" menu with Drop Zone and Size map, next to Clean up.
 - **Upload as one archive:** after choosing a folder or several files to upload (or dropping them), a dialog offers to send them as they are, as before, or packed into one ZIP, TAR or TAR.GZ file with a chosen name and compression level. The files are uploaded into a temporary folder, compressed on the host with the existing background task and the temporary folder is removed afterwards; no API change. Gallery album uploads are unchanged.
@@ -18,6 +20,8 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Duplicate Files, Empty Files & Folders and Large Files load the next results automatically while scrolling instead of a "Show more" button (a small button stays for keyboards).
 
 ### Fixed (1.1.0 line)
+- **Right-click with a selection:** right-clicking empty space between or around the selected files no longer clears the selection; it opens the menu for the selected items.
+- **Trash wording:** the selection toolbar and the preview said "Delete" for moving to the Trash; every such button now reads "Move to Trash".
 - **Size map:** choosing another folder cleared nothing until the new map was measured, so the previous folder's map stayed on screen. It is now cleared at once and "Measuring" is shown.
 - **Edit from the preview:** pressing Edit on a text or code file in the preview opened the editor and then the preview again on top of it. The editor now stays open.
 - **[frontend]** Folder picker: drive and volume roots can be chosen as the destination again; Recent destinations is now an entry in the folder list that opens all of them; a long destination name wraps on its own line instead of pushing the buttons apart.

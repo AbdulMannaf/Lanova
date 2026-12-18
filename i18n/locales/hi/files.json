@@ -98,7 +98,9 @@
     "renameMany": {
       "one": "{{count}} आइटम का नाम बदलें…",
       "other": "{{count}} आइटम के नाम बदलें…"
-    }
+    },
+    "sizeMap": "साइज़ मैप में खोलें",
+    "sizeMapHere": "इस फ़ोल्डर का साइज़ मैप"
   },
   "preview": {
     "zoomOut": "ज़ूम आउट (-)",
@@ -135,7 +137,7 @@
     "inTrash": "ट्रैश में",
     "navigation": "पिछली और अगली फ़ाइल",
     "counter": "{{index}} / {{total}}",
-    "delete": "हटाएँ (ट्रैश में ले जाएँ)",
+    "delete": "ट्रैश में ले जाएँ",
     "deletePermanently": "स्थायी रूप से हटाएँ",
     "moreActions": "और विकल्प",
     "why": {
@@ -251,7 +253,7 @@
     "rename": "नाम बदलें",
     "share": "साझा करें",
     "info": "जानकारी",
-    "delete": "हटाएँ",
+    "delete": "ट्रैश में ले जाएँ",
     "deletePermanently": "स्थायी रूप से हटाएँ",
     "moreActions": "और कार्रवाइयाँ",
     "copyToDropZone": "ड्रॉप ज़ोन में कॉपी करें"
