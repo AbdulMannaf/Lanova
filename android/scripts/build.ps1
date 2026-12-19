@@ -4,7 +4,7 @@
   1. Verifies translations and builds every web theme (web/<theme>/dist, indigo first).
   2. Regenerates icons from branding/icon.svg.
   3. Builds APK + AAB for both flavors (play, full).
-  4. Copies the output to dist/android/<version>/.
+  4. Moves the output to dist/android/<version>/ (no copy is left under android/).
 
   Usage:  android\scripts\build.ps1 [-Debug] [-SkipWeb] [-SkipIcons]
   -SkipWeb / -SkipIcons reuse web/<theme>/dist and the generated icons (the root build.ps1 builds them once).
@@ -67,6 +67,8 @@ foreach ($f in $outputs) {
   # app-play-release.apk -> lanova-android-1.0.0-play-release.apk
   $name = $f.Name -replace '^app-', "lanova-android-$version-"
   if (-not $Debug -and $localSigned) { $name = $name -replace '-release\.', '-release-localsigned.' }
-  Copy-Item $f.FullName (Join-Path $dest $name) -Force
+  Move-Item $f.FullName (Join-Path $dest $name) -Force
   Write-Host "  dist\android\$version\$name"
 }
+# dist holds the only copy: drop Gradle's output folders (the APKs and bundles are large).
+foreach ($d in 'app\build\outputs\apk', 'app\build\outputs\bundle') { $p = Join-Path $android $d; if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
