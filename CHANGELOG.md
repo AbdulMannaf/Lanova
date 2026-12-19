@@ -20,6 +20,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 - **[frontend]** Duplicate Files, Empty Files & Folders and Large Files load the next results automatically while scrolling instead of a "Show more" button (a small button stays for keyboards).
 
 ### Fixed (1.1.0 line)
+- **Size map stopped early:** large drives got "Measuring took too long and stopped early" after 2 minutes, with sizes too low. Both hosts now measure until the folder is complete (stopping only if the page is left); the desktop host measures the top-level folders in parallel, and the page shows how long it has been measuring.
 - **Right-click with a selection:** right-clicking empty space between or around the selected files no longer clears the selection; it opens the menu for the selected items.
 - **Trash wording:** the selection toolbar and the preview said "Delete" for moving to the Trash; every such button now reads "Move to Trash".
 - **Size map:** choosing another folder cleared nothing until the new map was measured, so the previous folder's map stayed on screen. It is now cleared at once and "Measuring" is shown.

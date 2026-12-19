@@ -146,12 +146,25 @@ export default function SizeMapPage() {
           ) : map ? (
             <MapView data={map} onFolder={open} folderId={folder} />
           ) : (
-            <LoadingState label={t('pages.sizeMap.measuring')} />
+            <Measuring key={folder} />
           )}
         </div>
       )}
     </div>
   );
+}
+
+/** "Measuring…" with the time it has taken so far, once it takes longer than a few seconds. */
+function Measuring() {
+  const { t } = useT();
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const id = window.setInterval(() => setSecs(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  return <LoadingState label={secs < 5 ? t('pages.sizeMap.measuring') : t('pages.sizeMap.measuringFor', { time })} />;
 }
 
 function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<ReturnType<typeof fileService.getFolderSizes>>>; onFolder: (id: string) => void; folderId: string }) {

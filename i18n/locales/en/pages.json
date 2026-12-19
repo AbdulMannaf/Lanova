@@ -329,6 +329,7 @@
       "other": "{{count}} files"
     },
     "legend": "Colour key",
-    "legendOther": "Smaller items"
+    "legendOther": "Smaller items",
+    "measuringFor": "Measuring the folder… {{time}}. Large drives can take several minutes."
   }
 }

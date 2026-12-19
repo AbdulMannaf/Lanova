@@ -868,7 +868,8 @@ func (a *API) folderSummary(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 }
 
 // folderSizes: a folder's direct children with everything inside each, largest first, for the
-// size map (docs/API.md "Folder sizes"). Same walk and limits as the folder summary.
+// size map (docs/API.md "Folder sizes"). Same walk as the folder summary, but no time limit: a
+// map of a whole drive is only useful when complete. It stops when the client goes away.
 func (a *API) folderSizes(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 	if !need(w, c, auth.PermBrowse) {
 		return
@@ -889,9 +890,7 @@ func (a *API) folderSizes(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 		writeErr(w, http.StatusBadRequest, "invalid", "This item is not a folder.")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), folderSummaryLimit)
-	defer cancel()
-	s := files.Sizes(ctx, dir)
+	s := files.Sizes(r.Context(), dir)
 	for i := range s.Items {
 		s.Items[i].ID = fsx.EncodeID(s.Items[i].Path)
 	}

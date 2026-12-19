@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // MaxSizeEntries is how many children a size map lists; smaller ones are summed in Other*.
@@ -30,56 +31,71 @@ type FolderSizes struct {
 	OtherCount int64       `json:"otherCount"`
 }
 
-// Sizes walks dir once, like Summarize, and adds every file to the direct child it is in.
+// sizeWalkers is how many top-level folders are measured at once (disks answer several
+// directory reads in parallel much faster than one after another).
+const sizeWalkers = 8
+
+// Sizes measures every direct child of dir (everything inside each, recursively) for the size
+// map. There is no time limit: it stops only when ctx ends (the client went away), then Partial.
+// Top-level folders are walked in parallel.
 func Sizes(ctx context.Context, dir string) FolderSizes {
 	var s FolderSizes
 	byChild := map[string]*SizeEntry{}
-	n := 0
-	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if n++; n%256 == 0 && ctx.Err() != nil {
-			s.Partial = true
-			return filepath.SkipAll
+	list, err := os.ReadDir(dir)
+	if err != nil {
+		s.Skipped++
+		list = nil
+	}
+	type result struct {
+		e                       *SizeEntry
+		files, folders, skipped int64
+		size                    int64
+		partial                 bool
+	}
+	out := make(chan result)
+	sem := make(chan struct{}, sizeWalkers)
+	var wg sync.WaitGroup
+	for _, d := range list {
+		name := d.Name()
+		p := filepath.Join(dir, name)
+		if d.Type()&fs.ModeSymlink != 0 {
+			continue
 		}
-		if err != nil {
-			if p != dir {
+		if !d.IsDir() {
+			if !d.Type().IsRegular() || strings.HasPrefix(name, UploadStagingPrefix) {
+				continue
+			}
+			info, err := d.Info()
+			if err != nil {
 				s.Skipped++
+				continue
 			}
-			if d != nil && d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
+			s.Files++
+			s.Size += info.Size()
+			byChild[name] = &SizeEntry{Path: p, Name: name, Type: "file", Size: info.Size(), Files: 1}
+			continue
 		}
-		if p == dir || d.Type()&fs.ModeSymlink != 0 {
-			return nil
-		}
-		rel, _ := filepath.Rel(dir, p)
-		top := strings.SplitN(rel, string(os.PathSeparator), 2)[0]
-		e := byChild[top]
-		if d.IsDir() {
-			s.Folders++
-			if e == nil && top == rel {
-				byChild[top] = &SizeEntry{Path: p, Name: top, Type: "folder"}
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() || strings.HasPrefix(d.Name(), UploadStagingPrefix) {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			s.Skipped++
-			return nil
-		}
-		s.Files++
-		s.Size += info.Size()
-		if e == nil {
-			e = &SizeEntry{Path: p, Name: top, Type: "file"}
-			byChild[top] = e
-		}
-		e.Size += info.Size()
-		e.Files++
-		return nil
-	})
+		s.Folders++
+		e := &SizeEntry{Path: p, Name: name, Type: "folder"}
+		byChild[name] = e
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			sub := Summarize(ctx, p)
+			out <- result{e: e, files: sub.Files, folders: sub.Folders, skipped: sub.Skipped, size: sub.Size, partial: sub.Partial}
+		}()
+	}
+	go func() { wg.Wait(); close(out) }()
+	for r := range out {
+		r.e.Size, r.e.Files = r.size, r.files
+		s.Files += r.files
+		s.Folders += r.folders
+		s.Skipped += r.skipped
+		s.Size += r.size
+		s.Partial = s.Partial || r.partial
+	}
 	s.Items = make([]SizeEntry, 0, len(byChild))
 	for _, e := range byChild {
 		s.Items = append(s.Items, *e)

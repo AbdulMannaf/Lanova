@@ -20,7 +20,8 @@ data class FolderSizesJson(
 
 /**
  * Walks a folder once, like [FolderSummary], and adds every file to the direct child it is in.
- * Same rules and limits; same result as the desktop host (files/sizes.go).
+ * Same rules as the summary, but no time limit: it stops only when the client goes away
+ * (the request's coroutine is cancelled). Same result as the desktop host (files/sizes.go).
  */
 object FolderSizes {
     const val MAX_ENTRIES = 500
@@ -28,8 +29,7 @@ object FolderSizes {
 
     private class Acc(val name: String, val folder: Boolean, var size: Long = 0, var files: Long = 0)
 
-    suspend fun walk(p: StorageProvider, dir: Location, ref: String?, now: () -> Long = System::currentTimeMillis): FolderSizesJson {
-        val deadline = now() + FolderSummary.LIMIT_MS
+    suspend fun walk(p: StorageProvider, dir: Location, ref: String?): FolderSizesJson {
         var files = 0L
         var folders = 0L
         var size = 0L
@@ -43,7 +43,7 @@ object FolderSizes {
         val stack = ArrayDeque<Job>()
         stack.addLast(Job(dir.rel, ref, 0, null))
         while (stack.isNotEmpty()) {
-            if (!currentCoroutineContext().isActive || now() > deadline) {
+            if (!currentCoroutineContext().isActive) {
                 partial = true
                 break
             }
