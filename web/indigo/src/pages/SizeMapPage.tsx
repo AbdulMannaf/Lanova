@@ -8,14 +8,15 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, FolderOpen, FolderSearch, LayoutDashboard, RefreshCw, TriangleAlert } from 'lucide-react';
 import { fileService } from '../services';
 import { useServiceQuery } from '../hooks/useServiceQuery';
+import { errorMessage } from '../services/errors';
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader } from '../components/common/ui';
 import { FileIcon } from '../components/files/FileIcon';
 import { fileActions } from '../hooks/fileActions';
 import { dialogs } from '../stores/dialogStore';
 import { formatBytes, getFileKind } from '../utils/files';
-import { cn } from '../utils/format';
+import { cn, formatDate, relativeTime } from '../utils/format';
 import { squarify } from '../utils/treemap';
-import type { FileKind, SizeEntry } from '../types';
+import type { FileKind, FolderSizes, SizeEntry } from '../types';
 import { useT } from '../i18n';
 
 const LAST_KEY = 'lanova.sizeMapFolder';
@@ -94,14 +95,15 @@ export default function SizeMapPage() {
   };
   // Results carry the folder they belong to: another folder's map or path is never shown while the
   // new one loads (a refresh of the same folder keeps it on screen).
-  const sizes = useServiceQuery(() => (folder ? fileService.getFolderSizes(folder).then((data) => ({ folder, data })) : Promise.resolve(null)), [folder]);
+  const sizes = useFolderSizes(folder);
   const path = useServiceQuery(() => (folder ? fileService.getFolderPath(folder).then((data) => ({ folder, data })) : Promise.resolve(null)), [folder]);
-  const map = sizes.data?.folder === folder ? sizes.data.data : null;
+  const map = sizes.folder === folder ? sizes.data : null;
   const crumbs = path.data?.folder === folder ? path.data.data : [];
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
+        actionsBelow
         title={t('pages.sizeMap.title')}
         description={t('pages.sizeMap.description')}
         icon={<LayoutDashboard className="size-4" />}
@@ -126,8 +128,8 @@ export default function SizeMapPage() {
       {!folder ? (
         <EmptyState icon={<LayoutDashboard className="size-6" />} title={t('pages.sizeMap.emptyTitle')} description={t('pages.sizeMap.emptyBody')} action={<Button variant="primary" onClick={() => void choose()}>{t('pages.sizeMap.choose')}</Button>} />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-3 md:px-6">
-          <nav aria-label={t('pages.sizeMap.path')} className="flex flex-wrap items-center gap-0.5 text-[13px]">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 pb-3 md:px-6">
+          <nav aria-label={t('pages.sizeMap.path')} className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-0.5 border-b border-line bg-bg/95 px-4 py-2 text-[13px] backdrop-blur md:-mx-6 md:px-6">
             {crumbs.map((p, i, all) => (
               <span key={p.id} className="flex items-center gap-0.5">
                 {i > 0 && <ChevronRight className="size-3.5 text-faint" />}
@@ -144,7 +146,7 @@ export default function SizeMapPage() {
           {sizes.error ? (
             <ErrorState message={sizes.error} onRetry={sizes.refetch} />
           ) : map ? (
-            <MapView data={map} onFolder={open} folderId={folder} />
+            <MapView data={map} onFolder={open} folderId={folder} checking={sizes.checking} />
           ) : (
             <Measuring key={folder} />
           )}
@@ -152,6 +154,44 @@ export default function SizeMapPage() {
       )}
     </div>
   );
+}
+
+/**
+ * The folder's size map: the host's saved measurement first when it has one (shown at once), then a
+ * fresh measurement in the background that replaces it, so changes made outside Lanova show up too.
+ * `refetch` measures again and keeps the current map on screen meanwhile. Leaving the folder (or the
+ * page) cancels the request, which also stops the host measuring.
+ */
+function useFolderSizes(folder: string | null) {
+  const [state, setState] = useState<{ folder: string | null; data: FolderSizes | null; checking: boolean; error: string | null }>({ folder: null, data: null, checking: false, error: null });
+  const [run, setRun] = useState(0);
+  const forced = useRef(false);
+  useEffect(() => {
+    if (!folder) return;
+    const ac = new AbortController();
+    const force = forced.current;
+    forced.current = false;
+    setState((s) => (s.folder === folder ? { ...s, checking: true, error: null } : { folder, data: null, checking: false, error: null }));
+    const fail = (e: unknown) => !ac.signal.aborted && setState((s) => ({ ...s, folder, checking: false, error: errorMessage(e) }));
+    void (async () => {
+      try {
+        const first = await fileService.getFolderSizes(folder, { cached: !force, signal: ac.signal });
+        if (ac.signal.aborted) return;
+        setState({ folder, data: first, checking: !!first.cached, error: null });
+        if (!first.cached) return;
+        const fresh = await fileService.getFolderSizes(folder, { signal: ac.signal });
+        if (!ac.signal.aborted) setState({ folder, data: fresh, checking: false, error: null });
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'AbortError')) fail(e);
+      }
+    })();
+    return () => ac.abort();
+  }, [folder, run]);
+  const refetch = () => {
+    forced.current = true;
+    setRun((n) => n + 1);
+  };
+  return { ...state, refetch };
 }
 
 /** "Measuring…" with the time it has taken so far, once it takes longer than a few seconds. */
@@ -167,7 +207,7 @@ function Measuring() {
   return <LoadingState label={secs < 5 ? t('pages.sizeMap.measuring') : t('pages.sizeMap.measuringFor', { time })} />;
 }
 
-function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<ReturnType<typeof fileService.getFolderSizes>>>; onFolder: (id: string) => void; folderId: string }) {
+function MapView({ data, onFolder, folderId, checking }: { data: FolderSizes; onFolder: (id: string) => void; folderId: string; checking: boolean }) {
   const { t } = useT();
   const [box, size] = useBoxSize();
   // Rectangles too small to see are drawn as one "smaller items" tile.
@@ -198,6 +238,18 @@ function MapView({ data, onFolder, folderId }: { data: NonNullable<Awaited<Retur
     <>
       <p className="text-[13px] text-muted">
         {t('pages.sizeMap.totals', { size: formatBytes(data.size), files: data.files, folders: data.folders })}
+        {data.measuredAt && (
+          <span className="ml-2 inline-flex items-center gap-1 text-faint">
+            · <time dateTime={data.measuredAt} title={formatDate(data.measuredAt, true)}>{t('pages.sizeMap.savedAgo', { time: relativeTime(data.measuredAt) })}</time>
+            {checking && (
+              <>
+                {' · '}
+                <RefreshCw className="size-3 animate-spin" aria-hidden />
+                {t('pages.sizeMap.checking')}
+              </>
+            )}
+          </span>
+        )}
       </p>
       {(data.partial || data.skipped > 0) && (
         <p className="flex items-center gap-1.5 text-[12.5px] text-amber-600 dark:text-amber-400" role="status">

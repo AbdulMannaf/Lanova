@@ -424,8 +424,8 @@ export class ApiFileService implements FileService {
   getFolderSummary(folderId: string) {
     return this.http.get<FolderSummary>(`/folders/${enc(folderId)}/summary`);
   }
-  getFolderSizes(folderId: string) {
-    return this.http.get<FolderSizes>(`/folders/${enc(folderId)}/sizes`);
+  getFolderSizes(folderId: string, opts: { cached?: boolean; signal?: AbortSignal } = {}) {
+    return this.http.request<FolderSizes>('GET', `/folders/${enc(folderId)}/sizes${opts.cached ? '?cached=true' : ''}`, undefined, { signal: opts.signal });
   }
   async getHostPaths(ids: string[]) {
     return (await this.http.post<{ paths: string[] }>('/files/paths', { ids })).paths;

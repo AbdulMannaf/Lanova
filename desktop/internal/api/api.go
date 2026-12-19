@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"lanova/desktop/internal/activity"
@@ -57,6 +58,7 @@ type API struct {
 	uploads  *uploadStore
 	thumbs   *thumbs.Generator
 	shutdown *shutdownCtl
+	sizes    *sizeCache
 }
 
 // Handler is the /api handler plus lifecycle hooks for the web server.
@@ -78,13 +80,21 @@ const thumbCacheBytes = 512 << 20
 
 // New builds the /api handler.
 func New(d Deps) *Handler {
-	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore(), thumbs: thumbs.New(d.ThumbDir, thumbCacheBytes), shutdown: newShutdownCtl()}
+	a := &API{Deps: d, events: newEvents(), live: newLive(), dups: dups.NewManager(), tasks: newTaskRunner(), uploads: newUploadStore(), thumbs: thumbs.New(d.ThumbDir, thumbCacheBytes), shutdown: newShutdownCtl(), sizes: newSizeCache()}
 	if a.Power == nil {
 		a.Power = hostpower.System()
 	}
 	mux := http.NewServeMux()
 	pub := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, h) }
 	priv := func(pattern string, h func(http.ResponseWriter, *http.Request, *reqCtx)) {
+		if !strings.HasPrefix(pattern, "GET ") {
+			// Anything that may change files makes the saved size maps out of date.
+			inner := h
+			h = func(w http.ResponseWriter, r *http.Request, c *reqCtx) {
+				a.sizes.clear()
+				inner(w, r, c)
+			}
+		}
 		mux.Handle(pattern, a.authed(h))
 	}
 

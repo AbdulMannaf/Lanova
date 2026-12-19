@@ -192,10 +192,11 @@ export function Kbd({ children }: { children: ReactNode }) {
 }
 
 /** `stackActions`: on phones the actions go on their own row below the heading, aligned right. */
-export function PageHeader({ title, description, icon, actions, stackActions }: { title: string; description?: ReactNode; icon?: ReactNode; actions?: ReactNode; stackActions?: boolean }) {
+/** `actionsBelow`: the actions get their own row under the title on every screen size. */
+export function PageHeader({ title, description, icon, actions, stackActions, actionsBelow }: { title: string; description?: ReactNode; icon?: ReactNode; actions?: ReactNode; stackActions?: boolean; actionsBelow?: boolean }) {
   return (
     // Actions stay beside the title on phones too (the title and description shrink and wrap).
-    <div className={cn('flex items-start justify-between gap-3 border-b border-line px-4 py-4 md:px-6', stackActions && 'max-sm:flex-col max-sm:items-stretch')}>
+    <div className={cn('flex items-start justify-between gap-3 border-b border-line px-4 py-4 md:px-6', stackActions && 'max-sm:flex-col max-sm:items-stretch', actionsBelow && 'flex-col items-stretch')}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {icon && <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted">{icon}</div>}
         <div className="min-w-0">
@@ -203,7 +204,7 @@ export function PageHeader({ title, description, icon, actions, stackActions }: 
           {description && <p className="text-[13px] text-muted">{description}</p>}
         </div>
       </div>
-      {actions && <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2', stackActions && 'max-sm:shrink max-sm:self-stretch')}>{actions}</div>}
+      {actions && <div className={cn('flex shrink-0 flex-wrap items-center gap-2', actionsBelow ? 'justify-start' : 'justify-end', stackActions && 'max-sm:shrink max-sm:self-stretch')}>{actions}</div>}
     </div>
   );
 }

@@ -330,6 +330,8 @@
     },
     "legend": "Colour key",
     "legendOther": "Smaller items",
-    "measuringFor": "Measuring the folder… {{time}}. Large drives can take several minutes."
+    "measuringFor": "Measuring the folder… {{time}}. Large drives can take several minutes.",
+    "savedAgo": "Measured {{time}}",
+    "checking": "Checking for changes…"
   }
 }

@@ -6,6 +6,7 @@ Tag entries with the platform: **[frontend]**, **[desktop]**, **[android]**, **[
 ## [Unreleased]
 
 ### Changed (1.1.0 line)
+- **Size map:** the page header puts the title on the first row and the buttons on the second, so it no longer breaks on phones, and the folder path stays at the top while scrolling. Both hosts keep finished measurements in memory (24 hours, 50 folders, cleared by any change made through Lanova), so opening a folder measured before shows its map at once with when it was measured; it is measured again in the background and updated if anything changed (`GET /folders/{id}/sizes?cached=true`, `measuredAt`, `cached`).
 - **Size map from the context menu:** "Open in size map" on a folder, and "Size map of this folder" on a folder's empty space.
 - **Size map from the context menu:** "Open in size map" on a folder, and "Size map of this folder" on a folder's empty space.
 - **Size map colours:** folders no longer all share one colour; they take turns through five colours (unused by file types) so neighbouring folders stand apart. A colour key under the map lists the kinds shown, largest first.

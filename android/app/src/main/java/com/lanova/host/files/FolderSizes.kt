@@ -7,6 +7,36 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
 
+/**
+ * Saved size maps (docs/API.md "Folder sizes"): a finished measurement is kept in memory so
+ * opening the folder again shows it at once. Entries expire after [TTL_MS], at most [MAX] are
+ * kept (oldest dropped first), and every change made through the API clears them all; changes
+ * made outside Lanova are caught by the client measuring again in the background.
+ */
+object FolderSizeCache {
+    const val TTL_MS = 24L * 60 * 60 * 1000
+    const val MAX = 50
+    private class Entry(val sizes: FolderSizesJson, val at: Long)
+    private val map = LinkedHashMap<String, Entry>()
+
+    @Synchronized fun get(key: String, now: Long = System.currentTimeMillis()): Pair<FolderSizesJson, Long>? {
+        val e = map[key] ?: return null
+        if (now - e.at > TTL_MS) {
+            map.remove(key)
+            return null
+        }
+        return e.sizes to e.at
+    }
+
+    @Synchronized fun put(key: String, sizes: FolderSizesJson, at: Long) {
+        map.remove(key)
+        map[key] = Entry(sizes, at)
+        while (map.size > MAX) map.remove(map.minByOrNull { it.value.at }!!.key)
+    }
+
+    @Synchronized fun clear() = map.clear()
+}
+
 /** One direct child of a folder with everything inside it (docs/API.md "Folder sizes"). */
 @Serializable
 data class SizeEntryJson(val id: String, val name: String, val type: String, val size: Long, val files: Long)
@@ -16,6 +46,8 @@ data class SizeEntryJson(val id: String, val name: String, val type: String, val
 data class FolderSizesJson(
     val files: Long, val folders: Long, val size: Long, val skipped: Long, val partial: Boolean,
     val items: List<SizeEntryJson>, val otherSize: Long, val otherCount: Long,
+    /** When the folder was measured (ISO-8601 UTC) and whether this is a saved measurement. */
+    val measuredAt: String = "", val cached: Boolean = false,
 )
 
 /**

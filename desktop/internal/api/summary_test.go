@@ -67,3 +67,44 @@ func TestFolderSizes(t *testing.T) {
 		t.Fatalf("root: %d", r.Code)
 	}
 }
+
+func TestFolderSizesCache(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("alice", "pw-alice")
+	dir := filepath.Join(e.root, "cached")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "x.txt"), make([]byte, 100), 0o644)
+	url := "/api/folders/" + fsx.EncodeID(dir) + "/sizes"
+	type res struct {
+		Size       int64
+		Cached     bool
+		MeasuredAt string
+	}
+	get := func(u string) res {
+		r := c.do("GET", u, nil)
+		var s res
+		json.Unmarshal(r.Body.Bytes(), &s)
+		if r.Code != 200 || s.MeasuredAt == "" {
+			t.Fatalf("%s: %d %s", u, r.Code, r.Body.String())
+		}
+		return s
+	}
+	if s := get(url + "?cached=true"); s.Cached || s.Size != 100 {
+		t.Fatalf("first: %+v", s)
+	}
+	// Changed outside Lanova: the saved map is still returned, a fresh measurement sees the change.
+	os.WriteFile(filepath.Join(dir, "y.txt"), make([]byte, 50), 0o644)
+	if s := get(url + "?cached=true"); !s.Cached || s.Size != 100 {
+		t.Fatalf("saved: %+v", s)
+	}
+	if s := get(url); s.Cached || s.Size != 150 {
+		t.Fatalf("fresh: %+v", s)
+	}
+	// A change through the API clears the saved maps.
+	if r := c.do("POST", "/api/folders", map[string]any{"name": "new", "parentId": fsx.EncodeID(dir)}); r.Code >= 300 {
+		t.Fatalf("create: %d %s", r.Code, r.Body.String())
+	}
+	if s := get(url + "?cached=true"); s.Cached {
+		t.Fatalf("after change: %+v", s)
+	}
+}

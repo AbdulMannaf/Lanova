@@ -209,7 +209,17 @@ fun Route.filesRoutes(auth: AuthService, h: HostServices, maxUploadBytes: () -> 
         files {
             val r = svc.resolveFolder(c.user, parameters["id"])
                 ?: throw FileOpException(400, "invalid", "Open a volume or folder first.")
-            val sizes = withContext(Dispatchers.IO) { com.lanova.host.files.FolderSizes.walk(r.provider, r.loc, r.entry.ref) }
+            val key = parameters["id"].orEmpty()
+            val iso = { ms: Long -> java.time.Instant.ofEpochMilli(ms).toString() }
+            // ?cached=true: a saved measurement (cached: true, measuredAt) when there is one.
+            if (request.queryParameters["cached"] == "true") {
+                com.lanova.host.files.FolderSizeCache.get(key)?.let { (saved, at) ->
+                    return@files respondModel(HttpStatusCode.OK, com.lanova.host.files.FolderSizesJson.serializer(), saved.copy(measuredAt = iso(at), cached = true))
+                }
+            }
+            val at = System.currentTimeMillis()
+            val sizes = withContext(Dispatchers.IO) { com.lanova.host.files.FolderSizes.walk(r.provider, r.loc, r.entry.ref) }.copy(measuredAt = iso(at))
+            if (!sizes.partial) com.lanova.host.files.FolderSizeCache.put(key, sizes, at)
             respondModel(HttpStatusCode.OK, com.lanova.host.files.FolderSizesJson.serializer(), sizes)
         }
     }

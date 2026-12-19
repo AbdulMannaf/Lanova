@@ -166,6 +166,7 @@ fun Route.hostRoutes(auth: AuthService, h: HostServices) {
         }
     }
     delete("/trash") {
+        com.lanova.host.files.FolderSizeCache.clear()
         val c = call.authenticate(auth) ?: return@delete
         if (!call.need(c, Perm.DELETE_PERMANENT)) return@delete
         val n = h.ops.emptyTrash(h.ops.trashToEmpty(c.user), c.actor())

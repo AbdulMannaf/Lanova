@@ -88,6 +88,9 @@ export function checkRenames(conflicts: MoveConflict[], destinationFolderId: str
   if (still.length) throw new ConflictError(still);
 }
 
+/** Saved size maps, like the hosts keep them (in memory, for this page load). */
+const mockSizeCache = new Map<string, FolderSizes>();
+
 export class MockFileService implements FileService {
   async getFiles(folderId: string | null) {
     await delay();
@@ -636,7 +639,9 @@ export class MockFileService implements FileService {
     walk(root.id);
     return out;
   }
-  async getFolderSizes(id: string): Promise<FolderSizes> {
+  async getFolderSizes(id: string, opts: { cached?: boolean } = {}): Promise<FolderSizes> {
+    const saved = opts.cached ? mockSizeCache.get(id) : undefined;
+    if (saved) return { ...saved, cached: true };
     const sum = await this.getFolderSummary(id);
     const total = (it: FileItem): { size: number; files: number } =>
       it.type !== 'folder'
@@ -649,7 +654,9 @@ export class MockFileService implements FileService {
       .children(id)
       .map((it) => ({ id: it.id, name: it.name, type: it.type === 'folder' ? ('folder' as const) : ('file' as const), ...total(it) }))
       .sort((a, b) => b.size - a.size || a.name.localeCompare(b.name));
-    return { ...sum, items: items.slice(0, 500), otherSize: items.slice(500).reduce((s, x) => s + x.size, 0), otherCount: Math.max(0, items.length - 500) };
+    const out: FolderSizes = { ...sum, items: items.slice(0, 500), otherSize: items.slice(500).reduce((s, x) => s + x.size, 0), otherCount: Math.max(0, items.length - 500), measuredAt: new Date().toISOString() };
+    mockSizeCache.set(id, out);
+    return out;
   }
   async getArchiveContents(id: string): Promise<ArchiveListing> {
     await delay(150);

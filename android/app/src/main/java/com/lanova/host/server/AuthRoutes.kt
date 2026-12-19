@@ -211,7 +211,13 @@ fun Route.authRoutes(auth: AuthService, log: com.lanova.host.files.ActivityLog) 
 
 /** Registers [handler] for [path]/[method] behind [authenticate]. */
 fun Route.authed(auth: AuthService, path: String, method: HttpMethod, handler: suspend ApplicationCall.(CallContext) -> Unit) {
-    val body: suspend io.ktor.server.routing.RoutingContext.() -> Unit = { call.authenticate(auth)?.let { c -> call.handler(c) } }
+    val body: suspend io.ktor.server.routing.RoutingContext.() -> Unit = {
+        call.authenticate(auth)?.let { c ->
+            // Anything that may change files makes the saved size maps out of date.
+            if (method != HttpMethod.Get) com.lanova.host.files.FolderSizeCache.clear()
+            call.handler(c)
+        }
+    }
     when (method) {
         HttpMethod.Get -> get(path, body)
         HttpMethod.Post -> post(path, body)

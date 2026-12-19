@@ -194,9 +194,10 @@ export function Kbd({ children }: { children: ReactNode }) {
 }
 
 /** `stackActions`: on phones the actions go on their own row below the heading, aligned right. */
-export function PageHeader({ title, description, icon, actions, stackActions }: { title: string; description?: ReactNode; icon?: ReactNode; actions?: ReactNode; stackActions?: boolean }) {
+/** `actionsBelow`: the actions get their own row under the title on every screen size. */
+export function PageHeader({ title, description, icon, actions, stackActions, actionsBelow }: { title: string; description?: ReactNode; icon?: ReactNode; actions?: ReactNode; stackActions?: boolean; actionsBelow?: boolean }) {
   return (
-    <div className={cn('flex flex-wrap items-start justify-between gap-3 px-4 pt-6 pb-4 md:px-8', stackActions && 'max-sm:flex-col max-sm:items-stretch')}>
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 px-4 pt-6 pb-4 md:px-8', stackActions && 'max-sm:flex-col max-sm:items-stretch', actionsBelow && 'flex-col items-stretch')}>
       <div className="flex min-w-0 items-center gap-3">
         {icon && <div className="flex size-12 items-center justify-center rounded-lg bg-accent-soft text-accent">{icon}</div>}
         <div className="min-w-0">

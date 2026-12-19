@@ -890,9 +890,20 @@ func (a *API) folderSizes(w http.ResponseWriter, r *http.Request, c *reqCtx) {
 		writeErr(w, http.StatusBadRequest, "invalid", "This item is not a folder.")
 		return
 	}
+	// ?cached=true: a saved measurement (cached: true, measuredAt) when there is one.
+	if r.URL.Query().Get("cached") == "true" {
+		if s, at, ok := a.sizes.get(dir); ok {
+			writeJSON(w, http.StatusOK, sizesJSON(s, at, true))
+			return
+		}
+	}
+	at := time.Now().UTC()
 	s := files.Sizes(r.Context(), dir)
 	for i := range s.Items {
 		s.Items[i].ID = fsx.EncodeID(s.Items[i].Path)
 	}
-	writeJSON(w, http.StatusOK, s)
+	if !s.Partial {
+		a.sizes.put(dir, s, at)
+	}
+	writeJSON(w, http.StatusOK, sizesJSON(s, at, false))
 }

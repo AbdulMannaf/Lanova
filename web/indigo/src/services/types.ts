@@ -122,7 +122,8 @@ export interface FileService {
   /** Counts files, folders and total size inside a folder (slow on big trees; only on request). */
   getFolderSummary(id: string): Promise<FolderSummary>;
   /** The folder's direct children with their total sizes, largest first (size map). */
-  getFolderSizes(id: string): Promise<FolderSizes>;
+  /** `cached`: a saved measurement when the host has one (instant); otherwise measures. */
+  getFolderSizes(id: string, opts?: { cached?: boolean; signal?: AbortSignal }): Promise<FolderSizes>;
   /** Absolute paths on the host, in its own format (C:\… on Windows, /… elsewhere), in the order of `ids`. */
   getHostPaths(ids: string[]): Promise<string[]>;
   /** The item at a typed host path; ServiceError NOT_FOUND when nothing the user can open exists there. */

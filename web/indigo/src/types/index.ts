@@ -313,6 +313,10 @@ export interface FolderSizes extends FolderSummary {
   items: SizeEntry[];
   otherSize: number;
   otherCount: number;
+  /** When the folder was measured (ISO-8601 UTC); hosts before saved maps leave it out. */
+  measuredAt?: string;
+  /** A saved measurement returned for `cached: true`; measure again to catch changes. */
+  cached?: boolean;
 }
 
 /** Formats hosts can write (compress); ZIP is the default. */

@@ -593,6 +593,28 @@ class TasksApiTest {
         assertEquals(HttpStatusCode.BadRequest, s.c.get("/api/folders/root/sizes").status)
     }
 
+    @Test fun folderSizesCache() = run { login ->
+        com.lanova.host.files.FolderSizeCache.clear()
+        val s = login("root", "root")
+        val url = "/api/folders/${id("Docs")}/sizes"
+        fun get(u: String) = json(kotlinx.coroutines.runBlocking { s.c.get(u).bodyAsText() })
+        fun cached(j: kotlinx.serialization.json.JsonObject) = j["cached"]!!.jsonPrimitive.content == "true"
+        val first = get("$url?cached=true")
+        assertEquals(false, cached(first))
+        assertTrue(first.s("measuredAt")!!.isNotEmpty())
+        // Changed outside Lanova: the saved map is still returned, a fresh measurement sees it.
+        File(root, "Docs/extra.bin").writeBytes(ByteArray(70))
+        val saved = get("$url?cached=true")
+        assertEquals(true, cached(saved))
+        assertEquals(first.n("size"), saved.n("size"))
+        val fresh = get(url)
+        assertEquals(false, cached(fresh))
+        assertEquals(first.n("size") + 70, fresh.n("size"))
+        // A change through the API clears the saved maps.
+        s.post("/api/folders", """{"name":"new","parentId":"${id("Docs")}"}""")
+        assertEquals(false, cached(get("$url?cached=true")))
+    }
+
     @Test fun hostPaths() = run { login ->
         val s = login("root", "root")
         val res = s.post("/api/files/paths", """{"ids":["${id("Docs/a.txt")}"]}""")
